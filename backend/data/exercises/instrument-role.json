@@ -1,0 +1,32 @@
+[
+  {
+    "id": "instr-role-1",
+    "module": "instrument-role",
+    "prompt": "Concentre-toi sur la basse dans ce mix. Quelle est sa fonction dans l'arrangement ?",
+    "audioUrl": "/audio/mix/pop_track_bass_focus_01.mp3",
+    "options": [
+      { "id": "melody", "label": "Mélodie" },
+      { "id": "harmony", "label": "Harmonie" },
+      { "id": "bassline", "label": "Ligne de basse" },
+      { "id": "rhythm", "label": "Rythmique" },
+      { "id": "texture", "label": "Texture / pad" }
+    ],
+    "answer": { "optionId": "bassline" },
+    "explanation": "La basse joue les fondamentales de l'harmonie en suivant le rythme — c'est la ligne de basse classique."
+  },
+  {
+    "id": "instr-role-2",
+    "module": "instrument-role",
+    "prompt": "Concentre-toi sur les cordes dans ce mix. Quelle est leur fonction dans l'arrangement ?",
+    "audioUrl": "/audio/mix/ballad_strings_focus_01.mp3",
+    "options": [
+      { "id": "melody", "label": "Mélodie" },
+      { "id": "harmony", "label": "Harmonie" },
+      { "id": "bassline", "label": "Ligne de basse" },
+      { "id": "rhythm", "label": "Rythmique" },
+      { "id": "texture", "label": "Texture / pad" }
+    ],
+    "answer": { "optionId": "texture" },
+    "explanation": "Les cordes jouent des nappes longues et soutenues, sans motif rythmique marqué : c'est une fonction de texture/pad."
+  }
+]

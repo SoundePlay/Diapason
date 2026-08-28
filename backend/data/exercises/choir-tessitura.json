@@ -1,0 +1,30 @@
+[
+  {
+    "id": "choir-1",
+    "module": "choir-tessitura",
+    "prompt": "Écoute cet extrait choral. Quelle est la tessiture de la voix mise en avant ?",
+    "audioUrl": "/audio/choir/extract_soprano_01.mp3",
+    "options": [
+      { "id": "soprano", "label": "Soprano" },
+      { "id": "alto", "label": "Alto" },
+      { "id": "tenor", "label": "Ténor" },
+      { "id": "bass", "label": "Basse" }
+    ],
+    "answer": { "optionId": "soprano" },
+    "explanation": "La voix mise en avant chante dans le registre aigu (env. C4–A5), typique de la tessiture soprano."
+  },
+  {
+    "id": "choir-2",
+    "module": "choir-tessitura",
+    "prompt": "Écoute cet extrait choral. Quelle est la tessiture de la voix mise en avant ?",
+    "audioUrl": "/audio/choir/extract_bass_01.mp3",
+    "options": [
+      { "id": "soprano", "label": "Soprano" },
+      { "id": "alto", "label": "Alto" },
+      { "id": "tenor", "label": "Ténor" },
+      { "id": "bass", "label": "Basse" }
+    ],
+    "answer": { "optionId": "bass" },
+    "explanation": "Le registre grave et la couleur sombre de la voix indiquent une tessiture de basse (env. E2–E4)."
+  }
+]

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "instr-rec-1",
+    "module": "instrument-recognition",
+    "prompt": "Écoute ce mix. Quels instruments reconnais-tu ? (plusieurs réponses possibles)",
+    "audioUrl": "/audio/mix/rock_band_01.mp3",
+    "options": [
+      { "id": "electric-guitar", "label": "Guitare électrique" },
+      { "id": "acoustic-guitar", "label": "Guitare acoustique" },
+      { "id": "bass", "label": "Basse" },
+      { "id": "drums", "label": "Batterie" },
+      { "id": "piano", "label": "Piano" },
+      { "id": "synth", "label": "Synthétiseur" },
+      { "id": "saxophone", "label": "Saxophone" },
+      { "id": "strings", "label": "Cordes (orchestrales)" }
+    ],
+    "answer": { "optionIds": ["electric-guitar", "bass", "drums"] },
+    "explanation": "Le mix contient guitare électrique, basse et batterie — une formation power trio classique."
+  },
+  {
+    "id": "instr-rec-2",
+    "module": "instrument-recognition",
+    "prompt": "Écoute ce mix. Quels instruments reconnais-tu ? (plusieurs réponses possibles)",
+    "audioUrl": "/audio/mix/jazz_combo_01.mp3",
+    "options": [
+      { "id": "electric-guitar", "label": "Guitare électrique" },
+      { "id": "acoustic-guitar", "label": "Guitare acoustique" },
+      { "id": "bass", "label": "Basse" },
+      { "id": "drums", "label": "Batterie" },
+      { "id": "piano", "label": "Piano" },
+      { "id": "synth", "label": "Synthétiseur" },
+      { "id": "saxophone", "label": "Saxophone" },
+      { "id": "strings", "label": "Cordes (orchestrales)" }
+    ],
+    "answer": { "optionIds": ["piano", "bass", "drums", "saxophone"] },
+    "explanation": "Formation combo jazz classique : piano, contrebasse, batterie et saxophone."
+  }
+]

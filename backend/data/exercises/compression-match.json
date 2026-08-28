@@ -1,0 +1,64 @@
+[
+  {
+    "id": "comp-1",
+    "module": "compression-match",
+    "prompt": "Règle threshold / ratio / attack / release pour faire correspondre le rendu à la référence en écoute A/B.",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 100,
+      "thresholdDbMin": -40,
+      "thresholdDbMax": 0,
+      "ratioMin": 1,
+      "ratioMax": 20,
+      "attackSecMin": 0.001,
+      "attackSecMax": 0.3,
+      "releaseSecMin": 0.01,
+      "releaseSecMax": 1.0,
+      "targetParams": {
+        "thresholdDb": -18,
+        "ratio": 4,
+        "attackSec": 0.01,
+        "releaseSec": 0.25
+      }
+    },
+    "answer": {
+      "thresholdDb": -18,
+      "ratio": 4,
+      "attackSec": 0.01,
+      "releaseSec": 0.25
+    },
+    "explanation": "Compression modérée (ratio 4:1) avec une attaque rapide pour contrôler les transitoires et un release moyen pour rester naturel.",
+    "tolerance": 0.15
+  },
+  {
+    "id": "comp-2",
+    "module": "compression-match",
+    "prompt": "Règle threshold / ratio / attack / release pour faire correspondre le rendu à la référence en écoute A/B.",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 90,
+      "thresholdDbMin": -40,
+      "thresholdDbMax": 0,
+      "ratioMin": 1,
+      "ratioMax": 20,
+      "attackSecMin": 0.001,
+      "attackSecMax": 0.3,
+      "releaseSecMin": 0.01,
+      "releaseSecMax": 1.0,
+      "targetParams": {
+        "thresholdDb": -24,
+        "ratio": 10,
+        "attackSec": 0.001,
+        "releaseSec": 0.08
+      }
+    },
+    "answer": {
+      "thresholdDb": -24,
+      "ratio": 10,
+      "attackSec": 0.001,
+      "releaseSec": 0.08
+    },
+    "explanation": "Compression \"écrasée\" façon parallèle : ratio élevé, attaque quasi instantanée, release court — effet pompant volontaire.",
+    "tolerance": 0.15
+  }
+]

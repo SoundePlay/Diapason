@@ -1,0 +1,38 @@
+[
+  {
+    "id": "presence-1",
+    "module": "presence-detection",
+    "prompt": "Est-ce qu'il y a un piano dans cet extrait ?",
+    "audioUrl": "/audio/mix/pop_track_01.mp3",
+    "options": [
+      { "id": "yes", "label": "Oui" },
+      { "id": "no", "label": "Non" }
+    ],
+    "answer": { "present": true },
+    "explanation": "Un piano acoustique joue des accords en arrière-plan à partir de la deuxième mesure."
+  },
+  {
+    "id": "presence-2",
+    "module": "presence-detection",
+    "prompt": "Est-ce qu'il y a un saxophone dans cet extrait ?",
+    "audioUrl": "/audio/mix/rock_band_01.mp3",
+    "options": [
+      { "id": "yes", "label": "Oui" },
+      { "id": "no", "label": "Non" }
+    ],
+    "answer": { "present": false },
+    "explanation": "Aucun saxophone n'est présent — la formation est un power trio guitare/basse/batterie."
+  },
+  {
+    "id": "presence-3",
+    "module": "presence-detection",
+    "prompt": "Est-ce qu'il y a une guitare acoustique dans cet extrait ?",
+    "audioUrl": "/audio/mix/folk_track_01.mp3",
+    "options": [
+      { "id": "yes", "label": "Oui" },
+      { "id": "no", "label": "Non" }
+    ],
+    "answer": { "present": true },
+    "explanation": "La guitare acoustique porte l'essentiel de l'accompagnement harmonique et rythmique."
+  }
+]

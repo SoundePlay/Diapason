@@ -1,0 +1,44 @@
+[
+  {
+    "id": "choir-tessitura",
+    "title": "Tessiture dans une chorale",
+    "description": "Identifier la tessiture (soprano / alto / ténor / basse) d'une voix mise en avant dans un extrait choral.",
+    "kind": "sample-based"
+  },
+  {
+    "id": "instrument-recognition",
+    "title": "Reconnaissance d'instruments dans un mix",
+    "description": "Sélectionner tous les instruments présents dans un extrait multi-instrumental.",
+    "kind": "sample-based"
+  },
+  {
+    "id": "instrument-role",
+    "title": "Rôle d'un instrument dans l'arrangement",
+    "description": "Identifier la fonction d'un instrument mis en avant : mélodie, harmonie, ligne de basse, rythmique ou texture.",
+    "kind": "sample-based"
+  },
+  {
+    "id": "presence-detection",
+    "title": "Détection de présence",
+    "description": "Un instrument donné est-il présent dans cet extrait ? Oui / Non.",
+    "kind": "sample-based"
+  },
+  {
+    "id": "frequency-id",
+    "title": "Identification de fréquences (ear training EQ)",
+    "description": "Repérer la zone de fréquence boostée ou coupée sur du bruit rose ou un extrait musical, en temps réel via BiquadFilterNode.",
+    "kind": "synthesis-based"
+  },
+  {
+    "id": "drum-eq-match",
+    "title": "Égalisation d'une batterie",
+    "description": "Régler plusieurs bandes EQ pour se rapprocher d'une courbe cible appliquée à un extrait de batterie.",
+    "kind": "synthesis-based"
+  },
+  {
+    "id": "compression-match",
+    "title": "Pratique de la compression",
+    "description": "Régler threshold / ratio / attack / release pour faire correspondre le rendu à une référence en écoute A/B.",
+    "kind": "synthesis-based"
+  }
+]

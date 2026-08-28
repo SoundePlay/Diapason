@@ -1,0 +1,21 @@
+# Local dev / smoke-test only. In production, Coolify builds each service
+# from its own Dockerfile and wires Traefik routing itself — this file is
+# not consumed by Coolify, it's just the fastest way to run both
+# containers together on a laptop before pushing.
+services:
+  api:
+    build: ./backend
+    ports:
+      - "8080:8080"
+    environment:
+      DIAPASON_ALLOWED_ORIGIN: "http://localhost:5173"
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: "http://localhost:8080"
+    ports:
+      - "5173:80"
+    depends_on:
+      - api

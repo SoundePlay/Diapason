@@ -1,0 +1,167 @@
+[
+  {
+    "id": "freq-defect-nasal-1",
+    "module": "frequency-id",
+    "prompt": "Ce bruit rose a été traité avec un boost marqué. Quel défaut typique reconnais-tu ?",
+    "params": {
+      "noiseType": "pink",
+      "filterType": "peaking",
+      "centerFreqHz": 1000,
+      "gainDb": 9,
+      "qFactor": 1.4,
+      "answerMode": "qcm"
+    },
+    "options": [
+      { "id": "boomy", "label": "Boomy / trop de basses (60–150 Hz)" },
+      { "id": "muddy", "label": "Boueux / manque de clarté (200–500 Hz)" },
+      { "id": "nasal", "label": "Nasillard (800 Hz – 1,2 kHz)" },
+      { "id": "honky", "label": "Criard / agressif (2,5–4 kHz)" },
+      { "id": "sibilant", "label": "Sifflantes / sibilance (5–8 kHz)" },
+      { "id": "harsh-air", "label": "Air excessif / strident (> 8 kHz)" }
+    ],
+    "answer": { "optionId": "nasal" },
+    "explanation": "Un boost autour de 800 Hz – 1,2 kHz donne un timbre nasillard, typique d'un excès dans le médium bas-haut.",
+    "tolerance": 0
+  },
+  {
+    "id": "freq-defect-sibilant-1",
+    "module": "frequency-id",
+    "prompt": "Ce bruit rose a été traité avec un boost marqué. Quel défaut typique reconnais-tu ?",
+    "params": {
+      "noiseType": "pink",
+      "filterType": "peaking",
+      "centerFreqHz": 6500,
+      "gainDb": 10,
+      "qFactor": 1.8,
+      "answerMode": "qcm"
+    },
+    "options": [
+      { "id": "boomy", "label": "Boomy / trop de basses (60–150 Hz)" },
+      { "id": "muddy", "label": "Boueux / manque de clarté (200–500 Hz)" },
+      { "id": "nasal", "label": "Nasillard (800 Hz – 1,2 kHz)" },
+      { "id": "honky", "label": "Criard / agressif (2,5–4 kHz)" },
+      { "id": "sibilant", "label": "Sifflantes / sibilance (5–8 kHz)" },
+      { "id": "harsh-air", "label": "Air excessif / strident (> 8 kHz)" }
+    ],
+    "answer": { "optionId": "sibilant" },
+    "explanation": "Un boost entre 5 kHz et 8 kHz accentue les sifflantes (\"s\", \"ch\") — c'est la zone de la sibilance.",
+    "tolerance": 0
+  },
+  {
+    "id": "freq-defect-harsh-1",
+    "module": "frequency-id",
+    "prompt": "Ce bruit rose a été traité avec un boost marqué. Quel défaut typique reconnais-tu ?",
+    "params": {
+      "noiseType": "pink",
+      "filterType": "peaking",
+      "centerFreqHz": 3200,
+      "gainDb": 9,
+      "qFactor": 1.5,
+      "answerMode": "qcm"
+    },
+    "options": [
+      { "id": "boomy", "label": "Boomy / trop de basses (60–150 Hz)" },
+      { "id": "muddy", "label": "Boueux / manque de clarté (200–500 Hz)" },
+      { "id": "nasal", "label": "Nasillard (800 Hz – 1,2 kHz)" },
+      { "id": "honky", "label": "Criard / agressif (2,5–4 kHz)" },
+      { "id": "sibilant", "label": "Sifflantes / sibilance (5–8 kHz)" },
+      { "id": "harsh-air", "label": "Air excessif / strident (> 8 kHz)" }
+    ],
+    "answer": { "optionId": "honky" },
+    "explanation": "Un excès entre 2,5 kHz et 4 kHz donne un son criard/agressif, souvent fatigant à l'écoute prolongée.",
+    "tolerance": 0
+  },
+  {
+    "id": "freq-defect-muddy-1",
+    "module": "frequency-id",
+    "prompt": "Ce bruit rose a été traité avec un boost marqué. Quel défaut typique reconnais-tu ?",
+    "params": {
+      "noiseType": "pink",
+      "filterType": "peaking",
+      "centerFreqHz": 350,
+      "gainDb": 9,
+      "qFactor": 1.2,
+      "answerMode": "qcm"
+    },
+    "options": [
+      { "id": "boomy", "label": "Boomy / trop de basses (60–150 Hz)" },
+      { "id": "muddy", "label": "Boueux / manque de clarté (200–500 Hz)" },
+      { "id": "nasal", "label": "Nasillard (800 Hz – 1,2 kHz)" },
+      { "id": "honky", "label": "Criard / agressif (2,5–4 kHz)" },
+      { "id": "sibilant", "label": "Sifflantes / sibilance (5–8 kHz)" },
+      { "id": "harsh-air", "label": "Air excessif / strident (> 8 kHz)" }
+    ],
+    "answer": { "optionId": "muddy" },
+    "explanation": "Un excès entre 200 Hz et 500 Hz donne un son boueux, qui manque de clarté et de définition.",
+    "tolerance": 0
+  },
+  {
+    "id": "freq-slider-boost-easy-1",
+    "module": "frequency-id",
+    "prompt": "Où se situe le boost appliqué sur ce bruit rose ? Place le curseur le plus précisément possible.",
+    "params": {
+      "noiseType": "pink",
+      "filterType": "peaking",
+      "centerFreqHz": 2500,
+      "gainDb": 12,
+      "qFactor": 2.0,
+      "answerMode": "slider",
+      "sliderRangeHz": [20, 20000]
+    },
+    "answer": { "frequencyHz": 2500 },
+    "explanation": "Le boost était centré à 2,5 kHz, avec un Q assez serré pour une localisation précise.",
+    "tolerance": 0.5
+  },
+  {
+    "id": "freq-slider-boost-easy-2",
+    "module": "frequency-id",
+    "prompt": "Où se situe le boost appliqué sur ce bruit rose ? Place le curseur le plus précisément possible.",
+    "params": {
+      "noiseType": "pink",
+      "filterType": "peaking",
+      "centerFreqHz": 120,
+      "gainDb": 12,
+      "qFactor": 2.0,
+      "answerMode": "slider",
+      "sliderRangeHz": [20, 20000]
+    },
+    "answer": { "frequencyHz": 120 },
+    "explanation": "Le boost était centré à 120 Hz, dans le bas du spectre (fondamentales des instruments graves).",
+    "tolerance": 0.5
+  },
+  {
+    "id": "freq-slider-cut-hard-1",
+    "module": "frequency-id",
+    "prompt": "Une coupe a été appliquée sur ce bruit rose. Où se situe-t-elle ?",
+    "params": {
+      "noiseType": "pink",
+      "filterType": "peaking",
+      "centerFreqHz": 8000,
+      "gainDb": -12,
+      "qFactor": 1.0,
+      "answerMode": "slider",
+      "sliderRangeHz": [20, 20000]
+    },
+    "answer": { "frequencyHz": 8000 },
+    "explanation": "La coupe était centrée à 8 kHz — un Q plus large rend l'exercice plus difficile qu'un boost étroit.",
+    "tolerance": 0.35
+  },
+  {
+    "id": "freq-slider-music-1",
+    "module": "frequency-id",
+    "prompt": "Un boost a été appliqué sur cet extrait musical (et non un bruit rose). Où se situe-t-il ?",
+    "params": {
+      "noiseType": "music",
+      "sourceUrl": "/audio/frequency-id/full_mix_dry.mp3",
+      "filterType": "peaking",
+      "centerFreqHz": 5000,
+      "gainDb": 8,
+      "qFactor": 1.6,
+      "answerMode": "slider",
+      "sliderRangeHz": [20, 20000]
+    },
+    "answer": { "frequencyHz": 5000 },
+    "explanation": "Repérer un boost sur un mix complet est plus difficile que sur du bruit rose : le contenu musical masque certaines bandes.",
+    "tolerance": 0.5
+  }
+]
