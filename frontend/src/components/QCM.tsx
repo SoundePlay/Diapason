@@ -27,7 +27,7 @@ export function QCM({ options, multiple = false, disabled = false, onSubmit }: Q
   }
 
   return (
-    <div className="qcm">
+    <div>
       <div className="qcm-options" role={multiple ? "group" : "radiogroup"}>
         {options.map((opt) => (
           <button
@@ -44,7 +44,7 @@ export function QCM({ options, multiple = false, disabled = false, onSubmit }: Q
       </div>
       <button
         type="button"
-        className="btn btn--primary"
+        className="submit"
         disabled={disabled || selected.size === 0}
         onClick={() => onSubmit(Array.from(selected))}
       >

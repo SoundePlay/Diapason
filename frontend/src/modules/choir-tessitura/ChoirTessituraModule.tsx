@@ -4,7 +4,7 @@ export function ChoirTessituraModule() {
   return (
     <SampleBasedModule
       moduleId="choir-tessitura"
-      title="Tessiture dans une chorale"
+      crumb="Module 1 · Tessiture chorale"
       multiple={false}
       buildAnswer={([optionId]) => ({ optionId })}
     />

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 import { randomExercise, submitAnswer } from "../api/client";
 import type { AnswerResult, ModuleId, PublicExercise } from "../api/types";
 import { QCM } from "../components/QCM";
@@ -9,7 +11,7 @@ import { recordAttempt } from "../state/sessionScore";
 
 interface SampleBasedModuleProps {
   moduleId: ModuleId;
-  title: string;
+  crumb: string;
   /** Multi-select (module 2) vs single-select (modules 1, 3, 4). */
   multiple: boolean;
   /** Maps the raw QCM selection into the JSON shape the API expects for
@@ -17,11 +19,13 @@ interface SampleBasedModuleProps {
   buildAnswer: (selectedIds: string[]) => unknown;
 }
 
+const WAVE_HEIGHTS = [40, 65, 30, 72, 50, 85, 45, 60, 35, 78, 55, 42, 68, 32, 58, 48];
+
 /** Shared runner for the four sample-based recognition modules (1-4): they
  * all share the same shape — play a static audio extract, answer a QCM,
  * get graded server-side. Only the answer JSON shape and single/multi
  * selection differ, which the caller supplies. */
-export function SampleBasedModule({ moduleId, title, multiple, buildAnswer }: SampleBasedModuleProps) {
+export function SampleBasedModule({ moduleId, crumb, multiple, buildAnswer }: SampleBasedModuleProps) {
   const [exercise, setExercise] = useState<PublicExercise | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,20 +56,33 @@ export function SampleBasedModule({ moduleId, title, multiple, buildAnswer }: Sa
     recordAttempt(moduleId, res.correct, res.score);
   }
 
-  if (loading) return <p>Chargement de l'exercice…</p>;
-  if (error) return <p className="error">Erreur : {error}</p>;
+  if (loading) return <p className="exercise-page">Chargement de l'exercice…</p>;
+  if (error) return <p className="exercise-page error">Erreur : {error}</p>;
   if (!exercise) return null;
 
   return (
-    <section className="exercise">
-      <header className="exercise-header">
-        <h2>{title}</h2>
+    <div className="exercise-page">
+      <Link to="/" className="exercise-back">
+        <ArrowLeft className="icon" size={15} />
+        Retour aux modules
+      </Link>
+
+      <div className="exercise-header">
+        <p className="exercise-crumb">{crumb}</p>
         <ScoreBadge moduleId={moduleId} />
-      </header>
+      </div>
+      <h1 className="exercise-title">{exercise.prompt}</h1>
 
-      <p className="exercise-prompt">{exercise.prompt}</p>
-
-      {exercise.audioUrl && <SamplePlayer url={exercise.audioUrl} />}
+      {exercise.audioUrl && (
+        <div className="game-panel">
+          <div className="wave">
+            {WAVE_HEIGHTS.map((h, i) => (
+              <div key={i} className="bar" style={{ height: `${h}%` }} />
+            ))}
+          </div>
+          <SamplePlayer url={exercise.audioUrl} />
+        </div>
+      )}
 
       {!result && exercise.options && (
         <QCM options={exercise.options} multiple={multiple} onSubmit={onSubmit} />
@@ -79,6 +96,6 @@ export function SampleBasedModule({ moduleId, title, multiple, buildAnswer }: Sa
           onNext={() => void loadExercise()}
         />
       )}
-    </section>
+    </div>
   );
 }

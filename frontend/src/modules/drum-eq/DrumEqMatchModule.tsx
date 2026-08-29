@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowLeft, Play } from "lucide-react";
 import { randomExercise, submitAnswer } from "../../api/client";
 import type { AnswerResult, DrumEqMatchParams, EqMatchAnswer, PublicExercise } from "../../api/types";
 import { useAudioEngine } from "../../audio/useAudioEngine";
@@ -91,35 +93,42 @@ export function DrumEqMatchModule() {
     recordAttempt("drum-eq-match", res.correct, res.score);
   }
 
-  if (loading) return <p>Chargement de l'exercice…</p>;
-  if (error) return <p className="error">Erreur : {error}</p>;
+  if (loading) return <p className="exercise-page">Chargement de l'exercice…</p>;
+  if (error) return <p className="exercise-page error">Erreur : {error}</p>;
   if (!exercise?.params) return null;
 
   return (
-    <section className="exercise">
-      <header className="exercise-header">
-        <h2>Égalisation d'une batterie</h2>
+    <div className="exercise-page">
+      <Link to="/" className="exercise-back">
+        <ArrowLeft className="icon" size={15} />
+        Retour aux modules
+      </Link>
+
+      <div className="exercise-header">
+        <p className="exercise-crumb">Module 6 · Égalisation d'une batterie</p>
         <ScoreBadge moduleId="drum-eq-match" />
-      </header>
-
-      <p className="exercise-prompt">{exercise.prompt}</p>
-
-      <div className="listen-controls">
-        <button type="button" className={`btn${mode === "reference" ? " btn--active" : ""}`} onClick={() => void play("reference")}>
-          ▶ Référence (cible)
-        </button>
-        <button type="button" className={`btn${mode === "yours" ? " btn--active" : ""}`} onClick={() => void play("yours")}>
-          ▶ Ton réglage
-        </button>
       </div>
+      <h1 className="exercise-title">{exercise.prompt}</h1>
 
-      {!result && (
-        <div className="eq-bands">
+      <div className="game-panel">
+        <div className="panel-row">
+          <button type="button" className={`panel-btn${mode === "reference" ? " active" : ""}`} onClick={() => void play("reference")}>
+            <Play className="icon" size={16} />
+            Référence (cible)
+          </button>
+          <button type="button" className={`panel-btn${mode === "yours" ? " active" : ""}`} onClick={() => void play("yours")}>
+            <Play className="icon" size={16} />
+            Ton réglage
+          </button>
+        </div>
+
+        <div className="eq-bands" style={{ marginTop: 22 }}>
           {exercise.params.userBands.map((freq, i) => (
             <div key={freq} className="eq-band">
               <label>{formatFreq(freq)}</label>
               <input
                 type="range"
+                className="bare"
                 min={exercise.params!.gainRangeDbMin}
                 max={exercise.params!.gainRangeDbMax}
                 step={0.5}
@@ -129,10 +138,13 @@ export function DrumEqMatchModule() {
               <span>{(gains[i] ?? 0).toFixed(1)} dB</span>
             </div>
           ))}
-          <button type="button" className="btn btn--primary" onClick={() => void onSubmit()}>
-            Valider
-          </button>
         </div>
+      </div>
+
+      {!result && (
+        <button type="button" className="submit" onClick={() => void onSubmit()}>
+          Valider
+        </button>
       )}
 
       {result && (
@@ -143,6 +155,6 @@ export function DrumEqMatchModule() {
           onNext={() => void loadExercise()}
         />
       )}
-    </section>
+    </div>
   );
 }

@@ -4,7 +4,7 @@ export function PresenceDetectionModule() {
   return (
     <SampleBasedModule
       moduleId="presence-detection"
-      title="Détection de présence"
+      crumb="Module 4 · Détection de présence"
       multiple={false}
       buildAnswer={([optionId]) => ({ present: optionId === "yes" })}
     />

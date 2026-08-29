@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
 import { useAudioEngine } from "../audio/useAudioEngine";
 
 /** Custom Web Audio API player for a static audio file (modules 1-4) — a
@@ -29,8 +30,9 @@ export function SamplePlayer({ url }: { url: string }) {
   }
 
   return (
-    <button type="button" className={`btn${playing ? " btn--active" : ""}`} onClick={() => void toggle()}>
-      {playing ? "⏸ Pause" : "▶ Écouter l'extrait"}
+    <button type="button" className={`panel-btn${playing ? " active" : ""}`} onClick={() => void toggle()}>
+      {playing ? <Pause className="icon" size={16} /> : <Play className="icon" size={16} />}
+      {playing ? "En lecture…" : "Écouter l'extrait"}
     </button>
   );
 }

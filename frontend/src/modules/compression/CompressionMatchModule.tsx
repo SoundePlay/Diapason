@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowLeft, Play } from "lucide-react";
 import { randomExercise, submitAnswer } from "../../api/client";
 import type { AnswerResult, CompressionMatchParams, CompressorAnswer, PublicExercise } from "../../api/types";
 import { useAudioEngine } from "../../audio/useAudioEngine";
@@ -86,55 +88,64 @@ export function CompressionMatchModule() {
     recordAttempt("compression-match", res.correct, res.score);
   }
 
-  if (loading) return <p>Chargement de l'exercice…</p>;
-  if (error) return <p className="error">Erreur : {error}</p>;
+  if (loading) return <p className="exercise-page">Chargement de l'exercice…</p>;
+  if (error) return <p className="exercise-page error">Erreur : {error}</p>;
   if (!exercise?.params) return null;
   const p = exercise.params;
 
   return (
-    <section className="exercise">
-      <header className="exercise-header">
-        <h2>Pratique de la compression</h2>
+    <div className="exercise-page">
+      <Link to="/" className="exercise-back">
+        <ArrowLeft className="icon" size={15} />
+        Retour aux modules
+      </Link>
+
+      <div className="exercise-header">
+        <p className="exercise-crumb">Module 7 · Pratique de la compression</p>
         <ScoreBadge moduleId="compression-match" />
-      </header>
-
-      <p className="exercise-prompt">{exercise.prompt}</p>
-
-      <div className="listen-controls">
-        <button type="button" className={`btn${mode === "reference" ? " btn--active" : ""}`} onClick={() => void play("reference")}>
-          ▶ Référence (cible)
-        </button>
-        <button type="button" className={`btn${mode === "yours" ? " btn--active" : ""}`} onClick={() => void play("yours")}>
-          ▶ Ton réglage
-        </button>
       </div>
+      <h1 className="exercise-title">{exercise.prompt}</h1>
 
-      {!result && (
-        <div className="compressor-controls">
+      <div className="game-panel">
+        <div className="panel-row">
+          <button type="button" className={`panel-btn${mode === "reference" ? " active" : ""}`} onClick={() => void play("reference")}>
+            <Play className="icon" size={16} />
+            Référence (cible)
+          </button>
+          <button type="button" className={`panel-btn${mode === "yours" ? " active" : ""}`} onClick={() => void play("yours")}>
+            <Play className="icon" size={16} />
+            Ton réglage
+          </button>
+        </div>
+
+        <div className="compressor-controls" style={{ marginTop: 22 }}>
           <label>
             Threshold: {params.thresholdDb.toFixed(1)} dB
-            <input type="range" min={p.thresholdDbMin} max={p.thresholdDbMax} step={0.5}
+            <input type="range" className="bare" min={p.thresholdDbMin} max={p.thresholdDbMax} step={0.5}
               value={params.thresholdDb} onChange={(e) => updateParam("thresholdDb", Number(e.target.value))} />
           </label>
           <label>
             Ratio: {params.ratio.toFixed(1)}:1
-            <input type="range" min={p.ratioMin} max={p.ratioMax} step={0.5}
+            <input type="range" className="bare" min={p.ratioMin} max={p.ratioMax} step={0.5}
               value={params.ratio} onChange={(e) => updateParam("ratio", Number(e.target.value))} />
           </label>
           <label>
             Attack: {Math.round(params.attackSec * 1000)} ms
-            <input type="range" min={p.attackSecMin} max={p.attackSecMax} step={0.001}
+            <input type="range" className="bare" min={p.attackSecMin} max={p.attackSecMax} step={0.001}
               value={params.attackSec} onChange={(e) => updateParam("attackSec", Number(e.target.value))} />
           </label>
           <label>
             Release: {Math.round(params.releaseSec * 1000)} ms
-            <input type="range" min={p.releaseSecMin} max={p.releaseSecMax} step={0.01}
+            <input type="range" className="bare" min={p.releaseSecMin} max={p.releaseSecMax} step={0.01}
               value={params.releaseSec} onChange={(e) => updateParam("releaseSec", Number(e.target.value))} />
           </label>
-          <button type="button" className="btn btn--primary" onClick={() => void onSubmit()}>
-            Valider
-          </button>
         </div>
+      </div>
+
+      {!result && (
+        <button type="button" className="submit" onClick={() => void onSubmit()}>
+          Valider
+        </button>
       )}
 
       {result && (
@@ -145,6 +156,6 @@ export function CompressionMatchModule() {
           onNext={() => void loadExercise()}
         />
       )}
-    </section>
+    </div>
   );
 }

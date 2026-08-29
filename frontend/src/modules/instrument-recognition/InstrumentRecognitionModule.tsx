@@ -4,7 +4,7 @@ export function InstrumentRecognitionModule() {
   return (
     <SampleBasedModule
       moduleId="instrument-recognition"
-      title="Reconnaissance d'instruments dans un mix"
+      crumb="Module 2 · Instruments dans le mix"
       multiple={true}
       buildAnswer={(optionIds) => ({ optionIds })}
     />

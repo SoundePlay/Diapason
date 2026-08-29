@@ -28,7 +28,7 @@ export function App() {
 
   return (
     <Routes>
-      <Route element={<Layout modules={modules} />}>
+      <Route element={<Layout />}>
         <Route index element={<HomePage modules={modules} />} />
         <Route path="choir-tessitura" element={<ChoirTessituraModule />} />
         <Route path="instrument-recognition" element={<InstrumentRecognitionModule />} />

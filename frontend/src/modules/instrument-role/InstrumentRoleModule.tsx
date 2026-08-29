@@ -4,7 +4,7 @@ export function InstrumentRoleModule() {
   return (
     <SampleBasedModule
       moduleId="instrument-role"
-      title="Rôle d'un instrument dans l'arrangement"
+      crumb="Module 3 · Rôle dans l'arrangement"
       multiple={false}
       buildAnswer={([optionId]) => ({ optionId })}
     />

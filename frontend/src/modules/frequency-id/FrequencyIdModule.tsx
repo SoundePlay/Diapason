@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowLeft, Headphones, Volume2 } from "lucide-react";
 import { randomExercise, submitAnswer } from "../../api/client";
 import type { AnswerResult, FrequencyIdAnswer, FrequencyIdParams, PublicExercise } from "../../api/types";
 import { useAudioEngine } from "../../audio/useAudioEngine";
@@ -10,6 +12,8 @@ import { recordAttempt } from "../../state/sessionScore";
 import { FrequencySlider } from "./FrequencySlider";
 
 type Listen = "reference" | "probe";
+
+const WAVE_HEIGHTS = [28, 52, 38, 68, 82, 58, 92, 72, 48, 62, 34, 78, 88, 52, 42, 68, 58, 32, 48, 72, 82, 38, 28, 52];
 
 export function FrequencyIdModule() {
   const engine = useAudioEngine();
@@ -107,43 +111,52 @@ export function FrequencyIdModule() {
     recordAttempt("frequency-id", res.correct, res.score);
   }
 
-  if (loading) return <p>Chargement de l'exercice…</p>;
-  if (error) return <p className="error">Erreur : {error}</p>;
+  if (loading) return <p className="exercise-page">Chargement de l'exercice…</p>;
+  if (error)
+    return (
+      <p className="exercise-page error">Erreur : {error}</p>
+    );
   if (!exercise?.params) return null;
 
   const params = exercise.params;
 
   return (
-    <section className="exercise">
-      <header className="exercise-header">
-        <h2>Identification de fréquences</h2>
+    <div className="exercise-page">
+      <Link to="/" className="exercise-back">
+        <ArrowLeft className="icon" size={15} />
+        Retour aux modules
+      </Link>
+
+      <div className="exercise-header">
+        <p className="exercise-crumb">Module 5 · Ear training EQ</p>
         <ScoreBadge moduleId="frequency-id" />
-      </header>
+      </div>
+      <h1 className="exercise-title">{exercise.prompt}</h1>
+      <p className="exercise-sub">
+        Écoute la référence, puis balaye ta sonde jusqu'à retrouver la même zone avant de valider.
+      </p>
 
-      <p className="exercise-prompt">{exercise.prompt}</p>
+      <div className="game-panel">
+        <div className="wave">
+          {WAVE_HEIGHTS.map((h, i) => (
+            <div key={i} className={`bar${listening ? " bar--live" : ""}`} style={{ height: `${h}%` }} />
+          ))}
+        </div>
 
-      <div className="listen-controls">
-        <button
-          type="button"
-          className={`btn${listening === "reference" ? " btn--active" : ""}`}
-          onClick={() => void listenTo("reference")}
-        >
-          ▶ Écouter la référence
-        </button>
-        {params.answerMode === "slider" && (
-          <button
-            type="button"
-            className={`btn${listening === "probe" ? " btn--active" : ""}`}
-            onClick={() => void listenTo("probe")}
-          >
-            ▶ Écouter ta zone (déplace le curseur pour comparer)
+        <div className="panel-row">
+          <button type="button" className={`panel-btn${listening === "reference" ? " active" : ""}`} onClick={() => void listenTo("reference")}>
+            <Volume2 className="icon" size={16} />
+            Écouter la référence
           </button>
-        )}
-        {listening && (
-          <button type="button" className="btn" onClick={() => void listenTo(listening)}>
-            ⏸ (relire)
-          </button>
-        )}
+          {params.answerMode === "slider" && (
+            <button type="button" className={`panel-btn${listening === "probe" ? " active" : ""}`} onClick={() => void listenTo("probe")}>
+              <Headphones className="icon" size={16} />
+              Écouter ta zone
+            </button>
+          )}
+        </div>
+
+        {params.answerMode === "slider" && <FrequencySlider valueHz={probeFreq} onChange={onProbeChange} />}
       </div>
 
       {!result && params.answerMode === "qcm" && exercise.options && (
@@ -151,12 +164,9 @@ export function FrequencyIdModule() {
       )}
 
       {!result && params.answerMode === "slider" && (
-        <div className="slider-answer">
-          <FrequencySlider valueHz={probeFreq} onChange={onProbeChange} />
-          <button type="button" className="btn btn--primary" onClick={() => void onSubmit({ frequencyHz: probeFreq })}>
-            Valider
-          </button>
-        </div>
+        <button type="button" className="submit" onClick={() => void onSubmit({ frequencyHz: probeFreq })}>
+          Valider ma réponse
+        </button>
       )}
 
       {result && (
@@ -167,6 +177,6 @@ export function FrequencyIdModule() {
           onNext={() => void loadExercise()}
         />
       )}
-    </section>
+    </div>
   );
 }
