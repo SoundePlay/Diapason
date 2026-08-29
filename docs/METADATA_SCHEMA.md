@@ -117,8 +117,60 @@ Toujours deux options `yes`/`no` ; `answer.present` est un booléen. Mélanger v
 }
 ```
 
+## Outils d'import — `SOURCES.json`
+
+`backend/data/audio/SOURCES.json` est le registre de provenance/licence de chaque fichier audio — séparé des `exercises/*.json` que sert l'API. Chaque entrée :
+
+```ts
+interface SourceEntry {
+  file: string;          // chemin relatif à data/audio/, ex: "choir/12345.mp3"
+  source: string;        // "freesound" | "zenodo:musdb18" | "zenodo:medleydb"
+  sourceId: string;      // id Freesound du son, id du record Zenodo, etc.
+  sourceUrl: string;     // lien permanent vers la page d'origine (attribution)
+  license: string;       // telle que rapportée par la source, verbatim
+  author?: string;       // pseudo/artiste — obligatoire pour respecter une licence CC-BY
+  tags?: string[];
+  durationSec?: number;
+  downloadedAt: string;  // RFC3339
+  reviewed: boolean;     // false tant qu'un humain n'a pas écouté et catégorisé le fichier
+}
+```
+
+Deux CLI dans `backend/cmd/` alimentent ce registre automatiquement — aucun des deux n'écrit dans `exercises/*.json` : catégoriser un extrait (quelle tessiture, quels instruments, quelle bonne réponse) reste une décision humaine après écoute.
+
+### `importer-freesound` — modules 1-4 via l'[API Freesound](https://freesound.org/docs/api/)
+
+```bash
+export FREESOUND_API_KEY=xxxx   # clé gratuite : https://freesound.org/apiv2/apply/
+cd backend
+go run ./cmd/importer-freesound \
+  -query "choir soprano solo" \
+  -filter 'license:"Creative Commons 0"' \
+  -out ./data/audio/choir \
+  -limit 10
+```
+
+Télécharge les previews mp3 correspondant à la recherche, et ajoute une entrée par fichier dans `SOURCES.json` (licence, auteur, tags, lien permalien).
+
+### `importer-zenodo` — MUSDB18 / MedleyDB via l'[API Zenodo](https://developers.zenodo.org)
+
+Ces deux datasets sont hébergés sur Zenodo mais leur accès est **soumis à approbation manuelle** : demander l'accès sur la page Zenodo du dataset (ex. [MUSDB18](https://zenodo.org/records/1117372)) avant de pouvoir télécharger — l'outil ne peut pas contourner cette étape.
+
+```bash
+export ZENODO_ACCESS_TOKEN=xxxx  # seulement nécessaire une fois l'accès approuvé
+cd backend
+go run ./cmd/importer-zenodo \
+  -record 1117372 \
+  -out ./data/audio/_imports/musdb18 \
+  -files "Track01.stem.mp4" \
+  -source-label "zenodo:musdb18"
+```
+
+MUSDB18 fournit chaque morceau en conteneur `.stem.mp4` (5 pistes audio muxées : mixture, batterie, basse, autres, voix). L'outil les démixe automatiquement en 5 WAV séparés via `ffmpeg` (à installer au préalable — sans lui, le `.stem.mp4` brut est quand même téléchargé). Ces stems ne sont pas des instruments individuels : "autres" regroupe tout ce qui n'est ni batterie/basse/voix — utile pour des exercices simples de présence/rôle, insuffisant pour distinguer piano de saxophone par exemple.
+
 ## Ajouter un exercice
 
-1. Déposer le fichier audio (libre de droits) dans le sous-dossier `backend/data/audio/` correspondant.
-2. Ajouter une entrée dans le fichier `backend/data/exercises/<module>.json` correspondant (id unique, `audioUrl` pointant vers le fichier).
-3. Redémarrer le serveur (le store est chargé une fois au démarrage, pas de rechargement à chaud).
+1. Déposer le fichier audio (libre de droits, tracé dans `SOURCES.json`) dans le sous-dossier `backend/data/audio/` correspondant.
+2. L'écouter et confirmer manuellement la bonne réponse (tessiture, instruments présents, rôle…) — puis passer `"reviewed": true` sur son entrée dans `SOURCES.json`.
+3. Ajouter une entrée dans le fichier `backend/data/exercises/<module>.json` correspondant (id unique, `audioUrl` pointant vers le fichier).
+4. Redémarrer le serveur (le store est chargé une fois au démarrage, pas de rechargement à chaud).

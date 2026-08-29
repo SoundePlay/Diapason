@@ -8,4 +8,6 @@ Ce dossier contient les fichiers audio statiques servis sous `/audio/...`.
 
 Les fichiers référencés dans `data/exercises/*.json` (ex: `/audio/choir/extract_soprano_01.mp3`) sont des **placeholders** : il faut fournir de vrais enregistrements libres de droits (production propre, banque libre de droits, ou Creative Commons compatible avec un usage pédagogique) avant la mise en production.
 
+`SOURCES.json` trace la provenance/licence de chaque fichier — alimenté automatiquement par `backend/cmd/importer-freesound` et `backend/cmd/importer-zenodo` (voir `docs/METADATA_SCHEMA.md`, section "Outils d'import").
+
 Voir `docs/METADATA_SCHEMA.md` pour la structure de métadonnées attendue.
