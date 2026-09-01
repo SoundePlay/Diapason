@@ -58,5 +58,65 @@
     },
     "explanation": "Courbe orientée \"vintage\" : basses réduites, boxy nettement coupé, présence de la caisse claire renforcée, aigu adouci.",
     "tolerance": 2.0
+  },
+  {
+    "id": "drum-eq-3",
+    "module": "drum-eq-match",
+    "prompt": "Règle les 5 bandes d'EQ pour te rapprocher de la courbe cible sur cette boucle de batterie synthétisée.",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 90,
+      "userBands": [60, 300, 1200, 4000, 12000],
+      "gainRangeDbMin": -12,
+      "gainRangeDbMax": 12,
+      "targetCurve": [
+        { "freq": 60, "gainDb": 5 },
+        { "freq": 300, "gainDb": -4 },
+        { "freq": 1200, "gainDb": 0 },
+        { "freq": 4000, "gainDb": -2 },
+        { "freq": 12000, "gainDb": 5 }
+      ]
+    },
+    "answer": {
+      "bands": [
+        { "freq": 60, "gainDb": 5 },
+        { "freq": 300, "gainDb": -4 },
+        { "freq": 1200, "gainDb": 0 },
+        { "freq": 4000, "gainDb": -2 },
+        { "freq": 12000, "gainDb": 5 }
+      ]
+    },
+    "explanation": "Courbe \"trap moderne\" : sub-kick très présent (60 Hz), boxy nettoyé, médium neutre, attaque de caisse claire adoucie, cymbales très brillantes (12 kHz).",
+    "tolerance": 2.0
+  },
+  {
+    "id": "drum-eq-4",
+    "module": "drum-eq-match",
+    "prompt": "Règle les 5 bandes d'EQ pour te rapprocher de la courbe cible sur cette boucle de batterie synthétisée.",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 140,
+      "userBands": [80, 250, 900, 3000, 9000],
+      "gainRangeDbMin": -12,
+      "gainRangeDbMax": 12,
+      "targetCurve": [
+        { "freq": 80, "gainDb": 1 },
+        { "freq": 250, "gainDb": 0 },
+        { "freq": 900, "gainDb": 3 },
+        { "freq": 3000, "gainDb": 5 },
+        { "freq": 9000, "gainDb": 1 }
+      ]
+    },
+    "answer": {
+      "bands": [
+        { "freq": 80, "gainDb": 1 },
+        { "freq": 250, "gainDb": 0 },
+        { "freq": 900, "gainDb": 3 },
+        { "freq": 3000, "gainDb": 5 },
+        { "freq": 9000, "gainDb": 1 }
+      ]
+    },
+    "explanation": "Courbe \"punchy médium\" : basses discrètes, boxy neutre, médium et attaque de caisse claire fortement poussés pour percer dans un mix dense, aigu contenu.",
+    "tolerance": 2.0
   }
 ]

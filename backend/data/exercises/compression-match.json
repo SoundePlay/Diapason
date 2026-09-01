@@ -60,5 +60,98 @@
     },
     "explanation": "Compression \"écrasée\" façon parallèle : ratio élevé, attaque quasi instantanée, release court — effet pompant volontaire.",
     "tolerance": 0.15
+  },
+  {
+    "id": "comp-3",
+    "module": "compression-match",
+    "prompt": "Règle threshold / ratio / attack / release pour faire correspondre le rendu à la référence en écoute A/B.",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 100,
+      "thresholdDbMin": -40,
+      "thresholdDbMax": 0,
+      "ratioMin": 1,
+      "ratioMax": 20,
+      "attackSecMin": 0.001,
+      "attackSecMax": 0.3,
+      "releaseSecMin": 0.01,
+      "releaseSecMax": 1.0,
+      "targetParams": {
+        "thresholdDb": -8,
+        "ratio": 2,
+        "attackSec": 0.03,
+        "releaseSec": 0.4
+      }
+    },
+    "answer": {
+      "thresholdDb": -8,
+      "ratio": 2,
+      "attackSec": 0.03,
+      "releaseSec": 0.4
+    },
+    "explanation": "Compression \"glue\" légère façon bus : faible ratio, seuil haut, attaque et release lents pour rester quasi inaudible et juste souder le groupe.",
+    "tolerance": 0.15
+  },
+  {
+    "id": "comp-4",
+    "module": "compression-match",
+    "prompt": "Règle threshold / ratio / attack / release pour faire correspondre le rendu à la référence en écoute A/B.",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 110,
+      "thresholdDbMin": -40,
+      "thresholdDbMax": 0,
+      "ratioMin": 1,
+      "ratioMax": 20,
+      "attackSecMin": 0.001,
+      "attackSecMax": 0.3,
+      "releaseSecMin": 0.01,
+      "releaseSecMax": 1.0,
+      "targetParams": {
+        "thresholdDb": -20,
+        "ratio": 6,
+        "attackSec": 0.005,
+        "releaseSec": 0.15
+      }
+    },
+    "answer": {
+      "thresholdDb": -20,
+      "ratio": 6,
+      "attackSec": 0.005,
+      "releaseSec": 0.15
+    },
+    "explanation": "Compression de nivellement façon voix lead : seuil bas, ratio assez élevé, attaque rapide pour contrôler les pics, release court pour rester réactif.",
+    "tolerance": 0.15
+  },
+  {
+    "id": "comp-5",
+    "module": "compression-match",
+    "prompt": "Règle threshold / ratio / attack / release pour faire correspondre le rendu à la référence en écoute A/B.",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 128,
+      "thresholdDbMin": -40,
+      "thresholdDbMax": 0,
+      "ratioMin": 1,
+      "ratioMax": 20,
+      "attackSecMin": 0.001,
+      "attackSecMax": 0.3,
+      "releaseSecMin": 0.01,
+      "releaseSecMax": 1.0,
+      "targetParams": {
+        "thresholdDb": -16,
+        "ratio": 8,
+        "attackSec": 0.05,
+        "releaseSec": 0.6
+      }
+    },
+    "answer": {
+      "thresholdDb": -16,
+      "ratio": 8,
+      "attackSec": 0.05,
+      "releaseSec": 0.6
+    },
+    "explanation": "Attaque volontairement lente : les premières transitoires passent sans être compressées, ce qui laisse le kick \"claquer\" avant que le release ample crée un effet de pompage.",
+    "tolerance": 0.15
   }
 ]
