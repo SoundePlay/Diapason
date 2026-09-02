@@ -50,10 +50,21 @@ Les modules 1 à 4 ont besoin d'une vraie banque de samples (voir `backend/data/
 
 ## Déploiement Coolify/Traefik
 
-Chaque service (`backend/`, `frontend/`) a son propre `Dockerfile` et peut être déployé comme une application Coolify distincte pointant sur ce repo (build context = sous-dossier). Traefik route `votredomaine.com/api/*` et `/audio/*` vers le service backend, et le reste vers le service frontend (nginx statique). Variables d'env à définir dans Coolify :
+Chaque service (`backend/`, `frontend/`) a son propre `Dockerfile` et se déploie comme **deux applications Coolify distinctes** pointant sur ce repo (build context = sous-dossier `backend/` ou `frontend/`).
 
-- Backend : `DIAPASON_ALLOWED_ORIGIN` (origine du frontend déployé, ex: `https://diapason.example.com`)
-- Frontend (build-time) : `VITE_API_BASE_URL` (laisser vide pour du same-origin derrière Traefik)
+**Un sous-domaine par service** — c'est l'approche recommandée : Traefik route nativement chaque sous-domaine vers son service sans configuration additionnelle, contrairement à un routing par chemin (`/api/*` vs le reste) sur un domaine unique, qui demanderait d'écrire des règles Traefik custom dans Coolify.
+
+| Service | Domaine (exemple) | Port |
+|---|---|---|
+| Frontend | `diapason.example.com` | 80 |
+| Backend | `api.diapason.example.com` | 8080 |
+
+Variables d'env à définir dans Coolify :
+
+- Backend : `DIAPASON_ALLOWED_ORIGIN=https://diapason.example.com` (l'origine du frontend, pour CORS — s'applique à `/api/*` et `/audio/*`)
+- Frontend (build-time) : `VITE_API_BASE_URL=https://api.diapason.example.com` (l'URL du backend — **jamais** la même valeur que le domaine du frontend : les deux services se disputeraient alors le même hostname et Traefik ne saurait plus lequel router, ce qui se manifeste par une erreur "no available server")
+
+Après tout changement sur `VITE_API_BASE_URL`, redéployer le frontend : c'est une variable build-time, compilée dans le bundle JS, pas lue à l'exécution.
 
 ---
 

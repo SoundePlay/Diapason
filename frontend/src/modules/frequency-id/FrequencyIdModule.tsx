@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Headphones, Volume2 } from "lucide-react";
-import { randomExercise, submitAnswer } from "../../api/client";
+import { assetUrl, randomExercise, submitAnswer } from "../../api/client";
 import type { AnswerResult, FrequencyIdAnswer, FrequencyIdParams, PublicExercise } from "../../api/types";
 import { useAudioEngine } from "../../audio/useAudioEngine";
 import { FilteredVoice } from "../../audio/AudioEngine";
@@ -66,7 +66,7 @@ export function FrequencyIdModule() {
     if (!referenceVoice.current) {
       const buffer =
         params.noiseType === "music" && params.sourceUrl
-          ? await engine.loadMusicBuffer(params.sourceUrl)
+          ? await engine.loadMusicBuffer(assetUrl(params.sourceUrl))
           : engine.getPinkNoiseBuffer();
 
       referenceVoice.current = new FilteredVoice(engine.context, buffer, {
