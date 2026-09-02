@@ -1,0 +1,77 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":semanticCommits",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "timezone": "Europe/Paris",
+
+  "//": "Plafond de 5 PR par semaine : une seule fenêtre d'exécution hebdomadaire, 5 PR max par run et 5 PR Renovate ouvertes au maximum.",
+  "schedule": ["before 06:00 on monday"],
+  "prHourlyLimit": 5,
+  "prConcurrentLimit": 5,
+  "branchConcurrentLimit": 5,
+
+  "rangeStrategy": "bump",
+  "labels": ["dependencies"],
+  "rebaseWhen": "conflicted",
+
+  "postUpdateOptions": ["gomodTidy", "npmDedupe"],
+
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 06:00 on the first day of the month"]
+  },
+
+  "packageRules": [
+    {
+      "description": "Frontend : un seul PR groupé pour les mises à jour non-majeures",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "frontend (non-major)",
+      "semanticCommitScope": "frontend"
+    },
+    {
+      "description": "Frontend : les majeures restent isolées (breaking changes)",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["major"],
+      "semanticCommitScope": "frontend"
+    },
+    {
+      "description": "React et React DOM montent ensemble",
+      "matchPackageNames": [
+        "react",
+        "react-dom",
+        "@types/react",
+        "@types/react-dom"
+      ],
+      "groupName": "react"
+    },
+    {
+      "description": "Backend Go : un seul PR groupé",
+      "matchManagers": ["gomod"],
+      "groupName": "backend go",
+      "semanticCommitScope": "backend"
+    },
+    {
+      "description": "Images de base Docker (golang, node, nginx, alpine) groupées",
+      "matchManagers": ["dockerfile", "docker-compose"],
+      "groupName": "docker base images",
+      "semanticCommitScope": "docker"
+    },
+    {
+      "description": "Devcontainer : features et image de base groupées",
+      "matchManagers": ["devcontainer"],
+      "groupName": "devcontainer",
+      "semanticCommitScope": "devcontainer"
+    },
+    {
+      "description": "GitHub Actions groupées",
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions",
+      "semanticCommitScope": "ci"
+    }
+  ]
+}

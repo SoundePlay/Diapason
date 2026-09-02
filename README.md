@@ -12,22 +12,63 @@ Pas de compte utilisateur. Pas de base de données. La progression reste dans le
 
 ## Démarrer en local
 
+### Prérequis
+
+- Go 1.24+
+- Node.js 20+ (npm)
+
+### Backend — API sur `:8080`
+
 ```bash
-# Backend — API sur :8080
 cd backend
 go run ./cmd/server
+```
 
-# Frontend — Vite dev server sur :5173, proxy /api et /audio vers :8080
+Zéro config nécessaire : tout a une valeur par défaut, surchargeable par variable d'env si besoin.
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `DIAPASON_ADDR` | `:8080` | adresse d'écoute du serveur HTTP |
+| `DIAPASON_DATA_DIR` | `./data` | dossier contenant `modules.json`, `exercises/*.json` et `audio/*` |
+| `DIAPASON_ALLOWED_ORIGIN` | `*` | origine autorisée en CORS (à restreindre en production) |
+
+### Frontend — Vite dev server sur `:5173`
+
+```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Ou avec Docker Compose (smoke-test local, pas utilisé par Coolify) :
+Le backend doit tourner en parallèle : Vite proxifie `/api` et `/audio` vers `http://localhost:8080` (voir `frontend/vite.config.ts`).
+
+Ouvrir [http://localhost:5173](http://localhost:5173) — la page d'accueil liste les modules d'exercices.
+
+### Avec Docker Compose
+
+Smoke-test local des deux images Docker, pas utilisé par Coolify (voir [Déploiement](#déploiement-coolifytraefik) plus bas) :
 
 ```bash
 docker compose up --build
 ```
+
+Sert le frontend sur `http://localhost:5173` et l'API sur `http://localhost:8080`.
+
+### Devcontainer
+
+Le dépôt fournit un [devcontainer](.devcontainer/devcontainer.json) qui embarque les deux toolchains (Go 1.24 + Node 20, alignés sur les `Dockerfile`), Docker-in-Docker pour `docker compose`, et la CLI GitHub.
+
+Ouvrir le dossier dans VS Code → **Reopen in Container** (ou `devcontainer up --workspace-folder .` avec la CLI). Le script [`post-create.sh`](.devcontainer/post-create.sh) télécharge les modules Go et installe les dépendances npm.
+
+Ports forwardés : `8080` (API) et `5173` (Vite). Dans le conteneur, lancer Vite avec `--host` pour qu'il écoute sur toutes les interfaces :
+
+```bash
+cd frontend && npm run dev -- --host
+```
+
+**Claude Code** est installé dans le conteneur via la feature officielle `ghcr.io/anthropics/devcontainer-features/claude-code` — la commande `claude` est disponible directement dans le terminal, et l'extension VS Code `anthropic.claude-code` est ajoutée automatiquement.
+
+L'authentification (`claude login`) et l'historique sont stockés dans `~/.claude`, monté sur un volume Docker nommé scopé au projet : un rebuild du conteneur ne fait pas perdre la session. Si `ANTHROPIC_API_KEY` est exportée sur la machine hôte, elle est reprise dans le conteneur via `remoteEnv`.
 
 ## Documentation
 
@@ -47,6 +88,22 @@ C'est le cœur technique du projet, implémenté de bout en bout :
 ## Assets audio
 
 Les modules 1 à 4 ont besoin d'une vraie banque de samples (voir `backend/data/audio/README.md` et `docs/METADATA_SCHEMA.md`) — les fichiers référencés dans les JSON d'exercices sont des placeholders à remplacer par des enregistrements libres de droits avant la mise en production. Les modules 5 à 7 ne nécessitent aucun sample : tout est synthétisé en direct par la Web Audio API (bruit rose, boucle de batterie synthétisée par oscillateurs/bruit filtré).
+
+## Mises à jour des dépendances
+
+[Renovate](renovate.json) surveille npm, Go modules, les images Docker, les features du devcontainer et les GitHub Actions.
+
+**Plafond : 5 PR par semaine.** Il est obtenu par la combinaison de trois réglages dans `renovate.json` :
+
+| Réglage | Valeur | Effet |
+|---|---|---|
+| `schedule` | `before 06:00 on monday` | une seule fenêtre d'ouverture de PR par semaine |
+| `prHourlyLimit` | `5` | 5 PR maximum par exécution |
+| `prConcurrentLimit` | `5` | jamais plus de 5 PR Renovate ouvertes en même temps |
+
+Les mises à jour sont regroupées (frontend non-major, Go, images Docker, devcontainer, Actions) pour rester bien en dessous du plafond ; les majeures npm restent isolées pour pouvoir traiter les breaking changes une par une. Un [Dependency Dashboard](https://docs.renovatebot.com/key-concepts/dashboard/) listant tout ce qui est en attente est ouvert comme issue.
+
+Ce fichier est uniquement la **configuration** : il ne déclenche rien par lui-même. Pour que Renovate tourne, il faut soit activer l'[app GitHub Renovate](https://github.com/apps/renovate) sur le dépôt, soit l'exécuter en self-hosted (`renovatebot/github-action` ou l'image `renovate/renovate`) depuis la CI. Dans les deux cas `renovate.json` est lu à l'identique — la fenêtre hebdomadaire du `schedule` suppose juste que le runner déclenche au moins une fois entre 00:00 et 06:00 le lundi.
 
 ## Déploiement Coolify/Traefik
 

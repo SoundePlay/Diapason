@@ -1,0 +1,73 @@
+{
+  "$schema": "https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json",
+  "name": "Diapason",
+
+  // Go est le toolchain principal (backend/go.mod : go 1.24.7) ; Node arrive
+  // via une feature pour coller au node:20-alpine du Dockerfile frontend.
+  "build": {
+    "dockerfile": "Dockerfile",
+    "args": { "VARIANT": "1-1.24-bookworm" }
+  },
+
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "20"
+    },
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+
+    // CLI `claude` disponible dans le terminal du conteneur.
+    // La feature déclare installsAfter: node, l'ordre est donc garanti.
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
+  },
+
+  // L'auth et l'historique de Claude Code vivent dans ~/.claude : sans volume
+  // nommé, un rebuild du conteneur obligerait à refaire `claude login`.
+  // ${devcontainerId} scope le volume à ce projet.
+  "mounts": [
+    "source=diapason-claude-config-${devcontainerId},target=/home/vscode/.claude,type=volume"
+  ],
+
+  // Optionnel : si une clé API est exportée sur la machine hôte, elle est
+  // reprise dans le conteneur. Sinon Claude Code utilise `claude login`.
+  "remoteEnv": {
+    "ANTHROPIC_API_KEY": "${localEnv:ANTHROPIC_API_KEY}"
+  },
+
+  "forwardPorts": [8080, 5173],
+  "portsAttributes": {
+    "8080": { "label": "API Go", "onAutoForward": "notify" },
+    "5173": { "label": "Frontend Vite", "onAutoForward": "openBrowserOnce" }
+  },
+
+  "containerEnv": {
+    "DIAPASON_ADDR": ":8080",
+    "DIAPASON_DATA_DIR": "${containerWorkspaceFolder}/backend/data",
+    "DIAPASON_ALLOWED_ORIGIN": "http://localhost:5173",
+    "VITE_API_BASE_URL": "http://localhost:8080"
+  },
+
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "golang.go",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "ms-azuretools.vscode-docker",
+        "bradlc.vscode-tailwindcss"
+      ],
+      "settings": {
+        "go.toolsManagement.autoUpdate": false,
+        "gopls": { "formatting.gofumpt": false },
+        "[go]": { "editor.formatOnSave": true },
+        "eslint.workingDirectories": ["frontend"],
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  },
+
+  "remoteUser": "vscode"
+}
