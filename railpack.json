@@ -32,7 +32,6 @@
     ],
     "startCommand": "./server",
     "variables": {
-      "DIAPASON_ADDR": ":8080",
       "DIAPASON_DATA_DIR": "/app/backend/data",
       "DIAPASON_STATIC_DIR": "/app/frontend/dist"
     }

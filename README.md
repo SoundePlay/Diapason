@@ -28,7 +28,7 @@ Zéro config nécessaire : tout a une valeur par défaut, surchargeable par vari
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `DIAPASON_ADDR` | `:8080` | adresse d'écoute du serveur HTTP |
+| `DIAPASON_ADDR` | `:8080` | adresse d'écoute du serveur HTTP. `PORT`, si la plateforme l'injecte, est prioritaire |
 | `DIAPASON_DATA_DIR` | `./data` | dossier contenant `modules.json`, `exercises/*.json` et `audio/*` |
 | `DIAPASON_ALLOWED_ORIGIN` | `*` | origine autorisée en CORS (à restreindre en production) |
 | `DIAPASON_STATIC_DIR` | *(vide)* | dossier du bundle React à servir sur `/` ; vide = API seule (le dev local laisse Vite servir le front) |
@@ -116,12 +116,12 @@ C'est [`railpack.json`](railpack.json) à la racine qui décrit ce build : deux 
 |---|---|
 | Build strategy | Railpack |
 | Base directory | `/` |
-| Ports exposes | `8080` |
+| Ports exposes | `8080` — et si Coolify injecte un `PORT`, mets la même valeur des deux côtés (l'app suit `PORT`) |
 | Port mappings | *(vide — Traefik route par domaine)* |
 | Health check path | `/healthz` — la sonde dédiée (sur `/`, c'est le SPA qui répond) |
 | Watch paths | `backend/**`, `frontend/**`, `railpack.json` |
 
-**Aucune variable d'environnement à définir** : `railpack.json` fixe déjà `DIAPASON_ADDR`, `DIAPASON_DATA_DIR` et `DIAPASON_STATIC_DIR` pour le runtime.
+**Aucune variable d'environnement à définir** : `railpack.json` fixe déjà `DIAPASON_DATA_DIR` et `DIAPASON_STATIC_DIR` pour le runtime, et le port suit `PORT` ou `:8080` à défaut.
 
 `VITE_API_BASE_URL` ne doit surtout **pas** être définie ici : laissée vide, le frontend tape en relatif sur sa propre origine (`frontend/src/api/client.ts`), ce qui est précisément le but du déploiement mono-conteneur.
 
