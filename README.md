@@ -123,7 +123,9 @@ C'est [`railpack.json`](railpack.json) à la racine qui décrit ce build : deux 
 
 **Aucune variable d'environnement à définir** : `railpack.json` fixe déjà `DIAPASON_DATA_DIR` et `DIAPASON_STATIC_DIR` pour le runtime, et le port suit `PORT` ou `:8080` à défaut.
 
-`VITE_API_BASE_URL` ne doit surtout **pas** être définie ici : laissée vide, le frontend tape en relatif sur sa propre origine (`frontend/src/api/client.ts`), ce qui est précisément le but du déploiement mono-conteneur.
+`VITE_API_BASE_URL` n'a aucun effet ici, et c'est voulu : l'étape `web` de `railpack.json` build avec `env VITE_API_BASE_URL= `, ce qui neutralise la variable même si elle traîne encore dans l'environnement Coolify. Le frontend tape donc toujours en relatif sur sa propre origine (`frontend/src/api/client.ts`), ce qui est le but du déploiement mono-conteneur.
+
+Ce garde-fou est nécessaire parce que la variable est figée dans le bundle au moment du `vite build` : une valeur oubliée pointant vers un sous-domaine `api.` désormais inexistant produit un « Failed to fetch » côté navigateur, alors que le conteneur, lui, va parfaitement bien. (Un `variables` d'étape ne suffit pas : il ne masque pas l'environnement de la plateforme.)
 
 ### Repasser à deux services
 
