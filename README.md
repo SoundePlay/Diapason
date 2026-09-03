@@ -31,6 +31,7 @@ Zéro config nécessaire : tout a une valeur par défaut, surchargeable par vari
 | `DIAPASON_ADDR` | `:8080` | adresse d'écoute du serveur HTTP |
 | `DIAPASON_DATA_DIR` | `./data` | dossier contenant `modules.json`, `exercises/*.json` et `audio/*` |
 | `DIAPASON_ALLOWED_ORIGIN` | `*` | origine autorisée en CORS (à restreindre en production) |
+| `DIAPASON_STATIC_DIR` | *(vide)* | dossier du bundle React à servir sur `/` ; vide = API seule (le dev local laisse Vite servir le front) |
 
 ### Frontend — Vite dev server sur `:5173`
 
@@ -105,23 +106,33 @@ Les mises à jour sont regroupées (frontend non-major, Go, images Docker, devco
 
 Ce fichier est uniquement la **configuration** : il ne déclenche rien par lui-même. Pour que Renovate tourne, il faut soit activer l'[app GitHub Renovate](https://github.com/apps/renovate) sur le dépôt, soit l'exécuter en self-hosted (`renovatebot/github-action` ou l'image `renovate/renovate`) depuis la CI. Dans les deux cas `renovate.json` est lu à l'identique — la fenêtre hebdomadaire du `schedule` suppose juste que le runner déclenche au moins une fois entre 00:00 et 06:00 le lundi.
 
-## Déploiement Coolify/Traefik
+## Déploiement Coolify (Railpack, une seule application)
 
-Chaque service (`backend/`, `frontend/`) a son propre `Dockerfile` et se déploie comme **deux applications Coolify distinctes** pointant sur ce repo (build context = sous-dossier `backend/` ou `frontend/`).
+Le repo se déploie comme **une seule application Coolify**. Railpack construit le frontend et le backend dans la même image, et le serveur Go sert le bundle React en plus de l'API : un conteneur, un domaine, pas de CORS.
 
-**Un sous-domaine par service** — c'est l'approche recommandée : Traefik route nativement chaque sous-domaine vers son service sans configuration additionnelle, contrairement à un routing par chemin (`/api/*` vs le reste) sur un domaine unique, qui demanderait d'écrire des règles Traefik custom dans Coolify.
+C'est [`railpack.json`](railpack.json) à la racine qui décrit ce build : deux étapes (`web` — `npm ci` puis `vite build` ; `api` — `go build ./cmd/server`) fusionnées dans l'image finale via `deploy.inputs`.
 
-| Service | Domaine (exemple) | Port |
-|---|---|---|
-| Frontend | `diapason.example.com` | 80 |
-| Backend | `api.diapason.example.com` | 8080 |
+| Champ Coolify | Valeur |
+|---|---|
+| Build strategy | Railpack |
+| Base directory | `/` |
+| Ports exposes | `8080` |
+| Port mappings | *(vide — Traefik route par domaine)* |
+| Health check path | `/healthz` — la sonde dédiée (sur `/`, c'est le SPA qui répond) |
+| Watch paths | `backend/**`, `frontend/**`, `railpack.json` |
 
-Variables d'env à définir dans Coolify :
+**Aucune variable d'environnement à définir** : `railpack.json` fixe déjà `DIAPASON_ADDR`, `DIAPASON_DATA_DIR` et `DIAPASON_STATIC_DIR` pour le runtime.
 
-- Backend : `DIAPASON_ALLOWED_ORIGIN=https://diapason.example.com` (l'origine du frontend, pour CORS — s'applique à `/api/*` et `/audio/*`)
-- Frontend (build-time) : `VITE_API_BASE_URL=https://api.diapason.example.com` (l'URL du backend — **jamais** la même valeur que le domaine du frontend : les deux services se disputeraient alors le même hostname et Traefik ne saurait plus lequel router, ce qui se manifeste par une erreur "no available server")
+`VITE_API_BASE_URL` ne doit surtout **pas** être définie ici : laissée vide, le frontend tape en relatif sur sa propre origine (`frontend/src/api/client.ts`), ce qui est précisément le but du déploiement mono-conteneur.
 
-Après tout changement sur `VITE_API_BASE_URL`, redéployer le frontend : c'est une variable build-time, compilée dans le bundle JS, pas lue à l'exécution.
+### Repasser à deux services
+
+`backend/Dockerfile` et `frontend/Dockerfile` restent valides — ils servent au `docker compose up` local, et permettent de déployer **deux applications Coolify distinctes** (un sous-domaine chacune) si l'API et le front doivent évoluer séparément. Dans ce cas, et seulement dans ce cas :
+
+- Backend : `DIAPASON_ALLOWED_ORIGIN=https://diapason.example.com` (l'origine du frontend, pour CORS), et `DIAPASON_STATIC_DIR` laissée vide
+- Frontend (**build-time**) : `VITE_API_BASE_URL=https://api.diapason.example.com` — jamais la même valeur que le domaine du frontend, sinon les deux services se disputent le même hostname et Traefik renvoie « no available server »
+
+`VITE_API_BASE_URL` étant compilée dans le bundle, tout changement impose un redéploiement du frontend.
 
 ---
 

@@ -14,6 +14,11 @@ type Config struct {
 	// deployed frontend's origin in production; "*" is fine for local dev
 	// since there is no auth/cookies to leak.
 	AllowedOrigin string
+	// StaticDir holds the built frontend (Vite's dist/). When set, the
+	// server also serves the SPA at / — that's the single-container
+	// deployment. Empty (the default) keeps the server API-only, which is
+	// what local dev wants since Vite serves the frontend itself.
+	StaticDir string
 }
 
 func Load() Config {
@@ -21,6 +26,7 @@ func Load() Config {
 		Addr:          getEnv("DIAPASON_ADDR", ":8080"),
 		DataDir:       getEnv("DIAPASON_DATA_DIR", "./data"),
 		AllowedOrigin: getEnv("DIAPASON_ALLOWED_ORIGIN", "*"),
+		StaticDir:     getEnv("DIAPASON_STATIC_DIR", ""),
 	}
 }
 

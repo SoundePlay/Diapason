@@ -26,9 +26,9 @@ func main() {
 	}
 
 	api := handlers.New(store, log)
-	router := httpserver.NewRouter(api, cfg.DataDir, cfg.AllowedOrigin, log)
+	router := httpserver.NewRouter(api, cfg.DataDir, cfg.AllowedOrigin, cfg.StaticDir, log)
 
-	log.Info("diapason api starting", "addr", cfg.Addr, "dataDir", cfg.DataDir)
+	log.Info("diapason api starting", "addr", cfg.Addr, "dataDir", cfg.DataDir, "staticDir", cfg.StaticDir)
 	if err := http.ListenAndServe(cfg.Addr, router); err != nil {
 		log.Error("server stopped", "err", err)
 		os.Exit(1)
