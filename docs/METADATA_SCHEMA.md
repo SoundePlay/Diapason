@@ -1,6 +1,6 @@
 # Structure de métadonnées — modules 1 à 4 (reconnaissance)
 
-Chaque module a son propre fichier `backend/data/exercises/<module>.json` : un tableau d'objets `Exercise`. Le champ `audioUrl` pointe vers un fichier statique servi sous `/audio/...` (dossier `backend/data/audio/`).
+Chaque module a son propre fichier `frontend/src/data/exercises/<module>.json` : un tableau d'objets `Exercise`. Le champ `audioUrl` pointe vers un fichier statique servi sous `/audio/...` (dossier `frontend/public/audio/`).
 
 ## Champs communs
 
@@ -11,7 +11,7 @@ interface Exercise {
   prompt: string;        // question posée à l'utilisateur
   audioUrl: string;      // ex: "/audio/choir/extract_soprano_01.mp3"
   options: { id: string; label: string }[];
-  answer: unknown;       // forme dépendante du module, voir docs/API.md
+  answer: unknown;       // forme dépendante du module, voir frontend/src/api/grading.ts
   explanation: string;   // feedback pédagogique court affiché après réponse
   tolerance?: number;    // inutilisé pour les modules 1-4 (grading exact ou F1)
 }
@@ -19,7 +19,7 @@ interface Exercise {
 
 ## Tags recommandés par fichier audio source
 
-Avant de générer les entrées JSON, il est utile de garder une fiche de métadonnées par fichier audio brut (hors du JSON servi par l'API, juste pour organiser la banque de samples) :
+Avant de générer les entrées JSON, il est utile de garder une fiche de métadonnées par fichier audio brut (hors du JSON des exercices, juste pour organiser la banque de samples) :
 
 ```json
 {
@@ -34,7 +34,7 @@ Avant de générer les entrées JSON, il est utile de garder une fiche de métad
 }
 ```
 
-Ce fichier de traçabilité (par ex. `backend/data/audio/SOURCES.json`, à créer au fur et à mesure de l'ajout de vrais samples) permet de vérifier rapidement la licence de chaque extrait avant mise en prod — il n'est pas consommé par l'API, contrairement aux fichiers `exercises/*.json`.
+Ce fichier de traçabilité (par ex. `frontend/public/audio/SOURCES.json`, à créer au fur et à mesure de l'ajout de vrais samples) permet de vérifier rapidement la licence de chaque extrait avant mise en prod — il n'est pas lu par le site, contrairement aux fichiers `exercises/*.json`.
 
 ## Module 1 — `choir-tessitura`
 
@@ -119,11 +119,11 @@ Toujours deux options `yes`/`no` ; `answer.present` est un booléen. Mélanger v
 
 ## Outils d'import — `SOURCES.json`
 
-`backend/data/audio/SOURCES.json` est le registre de provenance/licence de chaque fichier audio — séparé des `exercises/*.json` que sert l'API. Chaque entrée :
+`frontend/public/audio/SOURCES.json` est le registre de provenance/licence de chaque fichier audio — séparé des `exercises/*.json` que lit le site. Chaque entrée :
 
 ```ts
 interface SourceEntry {
-  file: string;          // chemin relatif à data/audio/, ex: "choir/12345.mp3"
+  file: string;          // chemin relatif à frontend/public/audio/, ex: "choir/12345.mp3"
   source: string;        // "freesound" | "zenodo:musdb18" | "zenodo:medleydb"
   sourceId: string;      // id Freesound du son, id du record Zenodo, etc.
   sourceUrl: string;     // lien permanent vers la page d'origine (attribution)
@@ -146,7 +146,7 @@ cd backend
 go run ./cmd/importer-freesound \
   -query "choir soprano solo" \
   -filter 'license:"Creative Commons 0"' \
-  -out ./data/audio/choir \
+  -out ../frontend/public/audio/choir \
   -limit 10
 ```
 
@@ -161,7 +161,7 @@ export ZENODO_ACCESS_TOKEN=xxxx  # seulement nécessaire une fois l'accès appro
 cd backend
 go run ./cmd/importer-zenodo \
   -record 1117372 \
-  -out ./data/audio/_imports/musdb18 \
+  -out ./imports/musdb18 \
   -files "Track01.stem.mp4" \
   -source-label "zenodo:musdb18"
 ```
@@ -170,7 +170,7 @@ MUSDB18 fournit chaque morceau en conteneur `.stem.mp4` (5 pistes audio muxées 
 
 ## Ajouter un exercice
 
-1. Déposer le fichier audio (libre de droits, tracé dans `SOURCES.json`) dans le sous-dossier `backend/data/audio/` correspondant.
+1. Déposer le fichier audio (libre de droits, tracé dans `SOURCES.json`) dans le sous-dossier `frontend/public/audio/` correspondant.
 2. L'écouter et confirmer manuellement la bonne réponse (tessiture, instruments présents, rôle…) — puis passer `"reviewed": true` sur son entrée dans `SOURCES.json`.
-3. Ajouter une entrée dans le fichier `backend/data/exercises/<module>.json` correspondant (id unique, `audioUrl` pointant vers le fichier).
+3. Ajouter une entrée dans le fichier `frontend/src/data/exercises/<module>.json` correspondant (id unique, `audioUrl` pointant vers le fichier).
 4. Redémarrer le serveur (le store est chargé une fois au démarrage, pas de rechargement à chaud).

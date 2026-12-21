@@ -4,63 +4,38 @@
 
 ```
 diapason/
-├── docker-compose.yml          # smoke-test local uniquement, pas utilisé par Coolify
-├── backend/
-│   ├── Dockerfile
+├── backend/                    # outils d'import de samples (Go), pas de serveur
 │   ├── go.mod
 │   ├── cmd/
-│   │   └── server/
-│   │       └── main.go         # point d'entrée : charge le store, démarre le serveur HTTP
-│   ├── internal/
-│   │   ├── config/             # lecture des variables d'env, valeurs par défaut
-│   │   ├── exercises/          # domaine : types, store JSON en mémoire, grading
-│   │   │   ├── types.go
-│   │   │   ├── store.go
-│   │   │   └── grading.go
-│   │   ├── handlers/           # handlers HTTP (traduisent requêtes <-> domaine)
-│   │   └── httpserver/         # routage net/http, middleware (CORS, logs)
-│   └── data/
-│       ├── modules.json        # liste des 7 modules
-│       ├── exercises/          # un fichier JSON par module, un tableau d'exercices
-│       └── audio/               # fichiers audio statiques (modules 1-4), servis sous /audio/
-│           ├── choir/
-│           ├── mix/
-│           └── drums/
-└── frontend/
-    ├── Dockerfile
-    ├── nginx.conf
+│   │   ├── importer-freesound/ # télécharge des previews Freesound (clé API)
+│   │   └── importer-zenodo/    # télécharge des fichiers d'un record Zenodo (MUSDB18…)
+│   └── internal/audiomanifest/ # lecture/écriture de SOURCES.json (licences)
+└── frontend/                   # le site, 100 % statique
     ├── package.json
     ├── vite.config.ts
+    ├── public/
+    │   └── audio/              # samples des modules 1-4, servis tels quels sous /audio/
+    │       ├── SOURCES.json    # provenance et licence de chaque fichier
+    │       ├── choir/ mix/ drums/
     └── src/
         ├── main.tsx / App.tsx  # bootstrap, routage react-router
-        ├── api/                # client HTTP + types partagés avec le backend
-        │   ├── client.ts
+        ├── data/
+        │   ├── modules.json    # liste des modules
+        │   └── exercises/      # un fichier JSON par module, réponses incluses
+        ├── api/
+        │   ├── client.ts       # lit les exercices embarqués (même interface que l'ancienne API)
+        │   ├── grading.ts      # correction, dans le navigateur
         │   └── types.ts
-        ├── audio/              # cœur Web Audio API, réutilisé par tous les modules
-        │   ├── AudioEngine.ts  # AudioContext, bruit rose, FilteredVoice, MultiBandVoice,
-        │   │                   # CompressedVoice, synthèse de boucle de batterie
-        │   └── useAudioEngine.ts
-        ├── components/         # QCM, Feedback, ScoreBadge, SamplePlayer, Layout
-        ├── modules/
-        │   ├── SampleBasedModule.tsx   # runner générique modules 1-4 (QCM + sample)
-        │   ├── choir-tessitura/
-        │   ├── instrument-recognition/
-        │   ├── instrument-role/
-        │   ├── presence-detection/
-        │   ├── frequency-id/           # module 5 — implémentation complète
-        │   ├── drum-eq/                # module 6
-        │   └── compression/            # module 7
-        ├── screens/
-        │   └── HomePage.tsx
-        └── state/
-            └── sessionScore.ts # score de session en localStorage
+        ├── audio/              # cœur Web Audio : AudioEngine, ChannelStrip, Mixer, pistes synthétisées
+        ├── components/         # QCM, Feedback, Knob, Layout…
+        ├── modules/            # un dossier par module d'exercices
+        ├── screens/            # accueil, console (table de mixage + défis guidés)
+        └── state/sessionScore.ts # score, série et défis réussis, en localStorage
 ```
 
-## Pourquoi cette structure côté backend
+## Pourquoi un site statique
 
-Pas de base de données : le catalogue d'exercices tient largement en mémoire et change rarement (ajouter un exercice = ajouter une entrée JSON + un fichier audio). `internal/exercises/store.go` charge tout au démarrage dans deux maps (`byModule`, `byID`) protégées par un `sync.RWMutex` — suffisant pour ce volume de données et ce trafic, sans la complexité opérationnelle d'une base.
-
-La séparation `handlers` / `exercises` (domaine) / `httpserver` (routage) est volontairement fine : trois couches seulement, pas de couche "service" supplémentaire, parce que la logique métier (charger, lister, tirer au hasard, grader) est simple et ne justifie pas plus d'indirection.
+Pas de base de données ni de serveur : le catalogue d'exercices tient en quelques dizaines de Ko de JSON et change rarement (ajouter un exercice = ajouter une entrée JSON + un fichier audio). Il est embarqué dans le bundle, et `api/grading.ts` corrige les réponses dans le navigateur. `api/client.ts` garde des fonctions asynchrones (`randomExercise`, `submitAnswer`…) : les modules ne savent pas où vivent les données, et un vrai backend (comptes, classement) pourrait revenir derrière la même interface.
 
 ## Pourquoi cette structure côté frontend
 
@@ -68,8 +43,6 @@ La séparation `handlers` / `exercises` (domaine) / `httpserver` (routage) est v
 
 Les modules 1 à 4 partagent un seul composant (`SampleBasedModule.tsx`) car ils ont exactement la même mécanique (jouer un extrait, répondre à un QCM simple ou multiple, recevoir un feedback) — seule la forme de la réponse JSON change, ce que chaque wrapper de module fournit via `buildAnswer`. Les modules 5, 6 et 7 ont chacun leur propre composant car leur interaction (slider log-scale, bandes d'EQ multiples, paramètres de compresseur) est suffisamment différente pour qu'une abstraction commune serait plus compliquée à lire que trois implémentations directes.
 
-## Le compromis "réponse révélée" pour les modules 5-7
+## Le compromis "réponse révélée"
 
-Les modules 5, 6 et 7 génèrent tout leur audio **dans le navigateur**. Pour que le frontend puisse synthétiser la référence (le boost/coupe exact, la courbe EQ cible, les réglages de compresseur cibles), ces valeurs doivent nécessairement transiter dans le champ `params` de la réponse `GET .../exercises/random` — contrairement aux modules 1-4 où le fichier audio pré-enregistré ne révèle rien de la métadonnée de réponse tant que le JSON de réponse (`answer`) reste caché.
-
-C'est un choix assumé plutôt qu'un oubli : un utilisateur suffisamment curieux pour inspecter l'onglet réseau peut voir la cible avant de répondre. Vu le contexte pédagogique (élève qui s'entraîne l'oreille, pas un examen à enjeu), ce n'est pas considéré comme un problème. Si ça devait changer, la seule vraie solution est de rendre l'audio côté serveur (ex: pré-générer les variantes ou streamer un rendu offline), ce qui sort largement du scope "API légère, pas de base de données".
+Les réponses sont dans le bundle : un utilisateur curieux peut les lire dans les outils de développement du navigateur. Pour les modules 5 à 9, c'était déjà inévitable avant le passage en statique, puisque le navigateur doit connaître la cible pour la synthétiser. Vu le contexte (un élève qui s'entraîne l'oreille, sans comptes ni classement), ce n'est pas un problème. Si un classement réel arrive, la correction devra repasser côté serveur, par exemple dans des Cloudflare Pages Functions.

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { assetUrl, randomExercise, submitAnswer } from "../api/client";
+import { randomExercise, submitAnswer } from "../api/client";
 import type { AnswerResult, ModuleId, PublicExercise } from "../api/types";
 import { QCM } from "../components/QCM";
 import { Feedback } from "../components/Feedback";
@@ -80,7 +80,7 @@ export function SampleBasedModule({ moduleId, crumb, multiple, buildAnswer }: Sa
               <div key={i} className="bar" style={{ height: `${h}%` }} />
             ))}
           </div>
-          <SamplePlayer url={assetUrl(exercise.audioUrl)} />
+          <SamplePlayer url={exercise.audioUrl} />
         </div>
       )}
 

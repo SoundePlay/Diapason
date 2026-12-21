@@ -2,8 +2,8 @@
   "$schema": "https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json",
   "name": "Diapason",
 
-  // Go est le toolchain principal (backend/go.mod : go 1.24.7) ; Node arrive
-  // via une feature pour coller au node:20-alpine du Dockerfile frontend.
+  // Node 20 pour le site ; Go (backend/go.mod) pour les outils d'import
+  // de samples.
   "build": {
     "dockerfile": "Dockerfile",
     "args": { "VARIANT": "1-1.24-bookworm" }
@@ -34,17 +34,9 @@
     "ANTHROPIC_API_KEY": "${localEnv:ANTHROPIC_API_KEY}"
   },
 
-  "forwardPorts": [8080, 5173],
+  "forwardPorts": [5173],
   "portsAttributes": {
-    "8080": { "label": "API Go", "onAutoForward": "notify" },
-    "5173": { "label": "Frontend Vite", "onAutoForward": "openBrowserOnce" }
-  },
-
-  "containerEnv": {
-    "DIAPASON_ADDR": ":8080",
-    "DIAPASON_DATA_DIR": "${containerWorkspaceFolder}/backend/data",
-    "DIAPASON_ALLOWED_ORIGIN": "http://localhost:5173",
-    "VITE_API_BASE_URL": "http://localhost:8080"
+    "5173": { "label": "Site (Vite)", "onAutoForward": "openBrowserOnce" }
   },
 
   "postCreateCommand": "bash .devcontainer/post-create.sh",

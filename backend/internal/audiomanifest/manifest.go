@@ -1,6 +1,6 @@
-// Package audiomanifest reads/writes backend/data/audio/SOURCES.json — the
+// Package audiomanifest reads/writes frontend/public/audio/SOURCES.json — the
 // license/provenance ledger for every audio file in the sample bank,
-// separate from the exercise JSON the API actually serves. Both import
+// separate from the exercise JSON the site actually uses. Both import
 // tools (importer-freesound, importer-zenodo) append to the same file so
 // there is one place to check licensing before an exercise ships.
 package audiomanifest
@@ -12,7 +12,7 @@ import (
 )
 
 type Entry struct {
-	File        string   `json:"file"`        // path relative to data/audio/, e.g. "choir/12345.mp3"
+	File        string   `json:"file"`        // path relative to frontend/public/audio/, e.g. "choir/12345.mp3"
 	Source      string   `json:"source"`      // "freesound" | "zenodo:musdb18" | "zenodo:medleydb" | ...
 	SourceID    string   `json:"sourceId"`    // Freesound sound id, Zenodo record id, etc.
 	SourceURL   string   `json:"sourceUrl"`   // permalink to the original page, for attribution

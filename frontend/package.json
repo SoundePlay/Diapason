@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "lint": "eslint . --ext ts,tsx"
+    "lint": "eslint . --ext ts,tsx",
+    "check": "esbuild src/api/grading.check.ts --bundle --platform=node --format=esm --log-level=warning | node --input-type=module && esbuild src/screens/consoleChallenges.check.ts --bundle --platform=node --log-level=warning | node"
   },
   "dependencies": {
     "lucide-react": "^0.451.0",

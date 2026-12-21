@@ -14,7 +14,7 @@
 //
 //	# MUSDB18 record: https://zenodo.org/records/1117372 (request access there first)
 //	export ZENODO_ACCESS_TOKEN=xxxx   # only needed for gated records
-//	go run ./cmd/importer-zenodo -record 1117372 -out ./data/audio/_imports/musdb18 -files "track01.stem.mp4"
+//	go run ./cmd/importer-zenodo -record 1117372 -out ./imports/musdb18 -files "track01.stem.mp4"
 package main
 
 import (
@@ -55,10 +55,10 @@ type recordResponse struct {
 
 func main() {
 	record := flag.String("record", "", "Zenodo record id (required), e.g. 1117372 for MUSDB18")
-	outDir := flag.String("out", "./data/audio/_imports/zenodo", "directory to save downloaded files into")
+	outDir := flag.String("out", "./imports/zenodo", "directory to save downloaded files into")
 	onlyFiles := flag.String("files", "", "comma-separated list of file keys to download (default: all files in the record)")
 	demux := flag.Bool("demux", true, "demux .stem.mp4 files into separate WAV stems via ffmpeg")
-	manifestPath := flag.String("manifest", "./data/audio/SOURCES.json", "path to the provenance manifest to append to")
+	manifestPath := flag.String("manifest", "../frontend/public/audio/SOURCES.json", "path to the provenance manifest to append to")
 	sourceLabel := flag.String("source-label", "zenodo", `manifest "source" label, e.g. "zenodo:musdb18" or "zenodo:medleydb"`)
 	flag.Parse()
 
@@ -127,7 +127,7 @@ func main() {
 		log.Fatalf("append manifest: %v", err)
 	}
 	fmt.Printf("appended %d entries to %s\n", len(entries), *manifestPath)
-	fmt.Println("Next: these are raw stems, not exercises — build known-ground-truth mixes from them (e.g. drums+bass only, or +vocals) and hand-author entries in data/exercises/<module>.json (see docs/METADATA_SCHEMA.md).")
+	fmt.Println("Next: these are raw stems, not exercises — build known-ground-truth mixes from them (e.g. drums+bass only, or +vocals) and hand-author entries in frontend/src/data/exercises/<module>.json (see docs/METADATA_SCHEMA.md).")
 }
 
 func fetchRecord(record, token string) (*recordResponse, error) {
@@ -214,7 +214,7 @@ func manifestEntry(sourceLabel, record, filePath, license string) audiomanifest.
 }
 
 func relativeToDataAudio(path string) string {
-	marker := "data" + string(filepath.Separator) + "audio" + string(filepath.Separator)
+	marker := "public" + string(filepath.Separator) + "audio" + string(filepath.Separator)
 	if idx := strings.Index(path, marker); idx != -1 {
 		return path[idx+len(marker):]
 	}

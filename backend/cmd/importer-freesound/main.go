@@ -3,7 +3,7 @@
 // JSON directly — a human still has to listen to each download and decide
 // what it's an exercise *for* (which tessiture, which instruments, what the
 // correct answer is). This tool only gets license-safe candidates onto
-// disk with their provenance recorded in data/audio/SOURCES.json.
+// disk with their provenance recorded in frontend/public/audio/SOURCES.json.
 //
 // Requires a Freesound API key: https://freesound.org/apiv2/apply/
 //
@@ -13,7 +13,7 @@
 //	go run ./cmd/importer-freesound \
 //	  -query "choir soprano solo" \
 //	  -filter 'license:"Creative Commons 0"' \
-//	  -out ./data/audio/choir \
+//	  -out ../frontend/public/audio/choir \
 //	  -limit 10
 package main
 
@@ -55,8 +55,8 @@ func main() {
 	query := flag.String("query", "", "Freesound search query (required), e.g. \"choir soprano solo\"")
 	filter := flag.String("filter", `license:"Creative Commons 0"`, "Freesound filter query, see https://freesound.org/docs/api/resources_apiv2.html#search-resources")
 	limit := flag.Int("limit", 10, "max number of results to download")
-	outDir := flag.String("out", "./data/audio/_imports/freesound", "directory to save downloaded previews into")
-	manifestPath := flag.String("manifest", "./data/audio/SOURCES.json", "path to the provenance manifest to append to")
+	outDir := flag.String("out", "./imports/freesound", "directory to save downloaded previews into")
+	manifestPath := flag.String("manifest", "../frontend/public/audio/SOURCES.json", "path to the provenance manifest to append to")
 	flag.Parse()
 
 	if *query == "" {
@@ -120,7 +120,7 @@ func main() {
 		log.Fatalf("append manifest: %v", err)
 	}
 	fmt.Printf("appended %d entr%s to %s\n", len(entries), plural(len(entries)), *manifestPath)
-	fmt.Println("Next: listen to each file, then hand-author entries in data/exercises/<module>.json referencing it (see docs/METADATA_SCHEMA.md). Mark \"reviewed\": true in SOURCES.json once done.")
+	fmt.Println("Next: listen to each file, then hand-author entries in frontend/src/data/exercises/<module>.json referencing it (see docs/METADATA_SCHEMA.md). Mark \"reviewed\": true in SOURCES.json once done.")
 }
 
 func search(query, filter string, limit int, apiKey string) ([]freesoundSound, error) {
@@ -184,11 +184,11 @@ func downloadFile(rawURL, apiKey, destPath string) error {
 }
 
 // relativeToDataAudio best-effort strips everything up to and including a
-// "data/audio/" path segment, so manifest entries store paths the way
-// docs/METADATA_SCHEMA.md expects (relative to data/audio/), regardless of
+// "public/audio/" path segment, so manifest entries store paths the way
+// docs/METADATA_SCHEMA.md expects (relative to frontend/public/audio/), regardless of
 // what -out was passed as.
 func relativeToDataAudio(path string) string {
-	marker := "data" + string(filepath.Separator) + "audio" + string(filepath.Separator)
+	marker := "public" + string(filepath.Separator) + "audio" + string(filepath.Separator)
 	if idx := strings.Index(path, marker); idx != -1 {
 		return path[idx+len(marker):]
 	}
