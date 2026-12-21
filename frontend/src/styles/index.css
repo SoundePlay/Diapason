@@ -418,7 +418,11 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 4px;
+}
+.exercise-header .badge {
+  white-space: nowrap;
 }
 
 .game-panel {
@@ -1263,6 +1267,9 @@ input[type="range"].fader::-moz-range-thumb {
   .nav-links {
     gap: 16px;
   }
+  .nav-right .pill {
+    white-space: nowrap;
+  }
   .brand-name,
   .nav-link--inert {
     display: none;
@@ -1276,6 +1283,9 @@ input[type="range"].fader::-moz-range-thumb {
   }
   .fader-art {
     display: none;
+  }
+  .cs-section {
+    flex: 1 1 auto;
   }
   .stat-strip {
     display: grid;
@@ -1404,4 +1414,13 @@ input[type="range"].geq-fader:focus-visible {
   padding-left: 18px;
   font-size: 14px;
   line-height: 1.7;
+}
+
+@media (max-width: 360px) {
+  .nav {
+    padding: 0 12px;
+  }
+  .nav-links {
+    gap: 10px;
+  }
 }
