@@ -29,7 +29,8 @@ const far = grade(gate, { thresholdDb: gate.answer.thresholdDb + 24, attackSec: 
 if (far.correct) throw new Error("gate: far-off answer graded correct");
 
 const multi = pick("instrument-recognition");
-const half = grade(multi, { optionIds: [multi.answer.optionIds[0]] });
+const wrong = multi.options!.find((o) => !multi.answer.optionIds.includes(o.id))!.id;
+const half = grade(multi, { optionIds: [...multi.answer.optionIds, wrong] });
 if (half.correct || !(half.score > 0 && half.score < 1)) throw new Error(`multi: partial pick scored ${half.score}`);
 
 console.log(`ok grading (${all.length} exercises)`);

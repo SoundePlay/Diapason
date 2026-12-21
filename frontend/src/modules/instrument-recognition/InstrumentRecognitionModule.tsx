@@ -4,9 +4,9 @@ export function InstrumentRecognitionModule() {
   return (
     <SampleBasedModule
       moduleId="instrument-recognition"
-      crumb="Module 2 · Instruments dans le mix"
-      multiple={true}
-      buildAnswer={(optionIds) => ({ optionIds })}
+      crumb="Module 2 · Reconnaissance d'instruments"
+      multiple={false}
+      buildAnswer={(optionIds) => ({ optionIds })} // F1 grading, one right answer
     />
   );
 }

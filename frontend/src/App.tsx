@@ -1,3 +1,4 @@
+import { CreditsPage } from "./screens/CreditsPage";
 import { useEffect, useState } from "react";
 import { Route, Routes } from "react-router-dom";
 import { listModules } from "./api/client";
@@ -26,7 +27,7 @@ export function App() {
   }, []);
 
   if (error) {
-    return <p className="error">Impossible de contacter l'API Diapason : {error}</p>;
+    return <p className="error">Impossible de charger les modules : {error}</p>;
   }
 
   return (
@@ -43,6 +44,7 @@ export function App() {
         <Route path="gate-match" element={<GateMatchModule />} />
         <Route path="effect-id" element={<EffectIdModule />} />
         <Route path="console" element={<ConsolePage />} />
+        <Route path="credits" element={<CreditsPage />} />
       </Route>
     </Routes>
   );

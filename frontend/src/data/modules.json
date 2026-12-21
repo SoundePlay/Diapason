@@ -7,14 +7,14 @@
   },
   {
     "id": "instrument-recognition",
-    "title": "Reconnaissance d'instruments dans un mix",
-    "description": "Sélectionner tous les instruments présents dans un extrait multi-instrumental.",
+    "title": "Reconnaissance d'instruments",
+    "description": "Reconnaître l'instrument qui joue dans un enregistrement réel.",
     "kind": "sample-based"
   },
   {
     "id": "instrument-role",
     "title": "Rôle d'un instrument dans l'arrangement",
-    "description": "Identifier la fonction d'un instrument mis en avant : mélodie, harmonie, ligne de basse, rythmique ou texture.",
+    "description": "Identifier la fonction d'un instrument mis en avant : mélodie, harmonie, ligne de basse ou rythmique.",
     "kind": "sample-based"
   },
   {

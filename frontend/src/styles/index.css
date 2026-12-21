@@ -1388,3 +1388,20 @@ input[type="range"].geq-fader:focus-visible {
   opacity: 0.4;
   cursor: default;
 }
+
+/* --- footer & credits --- */
+
+.app-footer {
+  padding: 18px 24px 28px;
+  text-align: center;
+  font-size: 13px;
+}
+.app-footer a,
+.credits a {
+  color: var(--text-dim);
+}
+.credits {
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.7;
+}

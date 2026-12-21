@@ -2,37 +2,737 @@
   {
     "id": "instr-rec-1",
     "module": "instrument-recognition",
-    "prompt": "Écoute ce mix. Quels instruments reconnais-tu ? (plusieurs réponses possibles)",
-    "audioUrl": "/audio/mix/rock_band_01.mp3",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/560536.mp3",
     "options": [
-      { "id": "electric-guitar", "label": "Guitare électrique" },
-      { "id": "acoustic-guitar", "label": "Guitare acoustique" },
-      { "id": "bass", "label": "Basse" },
-      { "id": "drums", "label": "Batterie" },
-      { "id": "piano", "label": "Piano" },
-      { "id": "synth", "label": "Synthétiseur" },
-      { "id": "saxophone", "label": "Saxophone" },
-      { "id": "strings", "label": "Cordes (orchestrales)" }
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
     ],
-    "answer": { "optionIds": ["electric-guitar", "bass", "drums"] },
-    "explanation": "Le mix contient guitare électrique, basse et batterie — une formation power trio classique."
+    "answer": {
+      "optionIds": [
+        "electric-guitar"
+      ]
+    },
+    "explanation": "Guitare électrique en son clair, phrasé blues — enregistrement Freesound n°560536 (CC0)."
   },
   {
     "id": "instr-rec-2",
     "module": "instrument-recognition",
-    "prompt": "Écoute ce mix. Quels instruments reconnais-tu ? (plusieurs réponses possibles)",
-    "audioUrl": "/audio/mix/jazz_combo_01.mp3",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/422804.mp3",
     "options": [
-      { "id": "electric-guitar", "label": "Guitare électrique" },
-      { "id": "acoustic-guitar", "label": "Guitare acoustique" },
-      { "id": "bass", "label": "Basse" },
-      { "id": "drums", "label": "Batterie" },
-      { "id": "piano", "label": "Piano" },
-      { "id": "synth", "label": "Synthétiseur" },
-      { "id": "saxophone", "label": "Saxophone" },
-      { "id": "strings", "label": "Cordes (orchestrales)" }
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
     ],
-    "answer": { "optionIds": ["piano", "bass", "drums", "saxophone"] },
-    "explanation": "Formation combo jazz classique : piano, contrebasse, batterie et saxophone."
+    "answer": {
+      "optionIds": [
+        "electric-guitar"
+      ]
+    },
+    "explanation": "Guitare électrique saturée, riff avec vibrato (whammy) — enregistrement Freesound n°422804 (CC0)."
+  },
+  {
+    "id": "instr-rec-3",
+    "module": "instrument-recognition",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/416631.mp3",
+    "options": [
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
+    ],
+    "answer": {
+      "optionIds": [
+        "acoustic-guitar"
+      ]
+    },
+    "explanation": "Guitare acoustique à cordes métal — enregistrement Freesound n°416631 (CC0)."
+  },
+  {
+    "id": "instr-rec-4",
+    "module": "instrument-recognition",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/222800.mp3",
+    "options": [
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
+    ],
+    "answer": {
+      "optionIds": [
+        "acoustic-guitar"
+      ]
+    },
+    "explanation": "Guitare acoustique en boucle — enregistrement Freesound n°222800 (CC0)."
+  },
+  {
+    "id": "instr-rec-5",
+    "module": "instrument-recognition",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/435712.mp3",
+    "options": [
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
+    ],
+    "answer": {
+      "optionIds": [
+        "bass"
+      ]
+    },
+    "explanation": "Basse électrique saturée — enregistrement Freesound n°435712 (CC0)."
+  },
+  {
+    "id": "instr-rec-6",
+    "module": "instrument-recognition",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/177146.mp3",
+    "options": [
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
+    ],
+    "answer": {
+      "optionIds": [
+        "bass"
+      ]
+    },
+    "explanation": "Basse électrique, riff simple — enregistrement Freesound n°177146 (CC0)."
+  },
+  {
+    "id": "instr-rec-7",
+    "module": "instrument-recognition",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/478554.mp3",
+    "options": [
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
+    ],
+    "answer": {
+      "optionIds": [
+        "drums"
+      ]
+    },
+    "explanation": "Batterie acoustique : break avec toms, caisse claire, kick, crash et charleston — enregistrement Freesound n°478554 (CC0)."
+  },
+  {
+    "id": "instr-rec-8",
+    "module": "instrument-recognition",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/232335.mp3",
+    "options": [
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
+    ],
+    "answer": {
+      "optionIds": [
+        "drums"
+      ]
+    },
+    "explanation": "Batterie, boucle lente — enregistrement Freesound n°232335 (CC0)."
+  },
+  {
+    "id": "instr-rec-9",
+    "module": "instrument-recognition",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/132908.mp3",
+    "options": [
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
+    ],
+    "answer": {
+      "optionIds": [
+        "piano"
+      ]
+    },
+    "explanation": "Piano acoustique, improvisation — enregistrement Freesound n°132908 (CC0)."
+  },
+  {
+    "id": "instr-rec-10",
+    "module": "instrument-recognition",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/508802.mp3",
+    "options": [
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
+    ],
+    "answer": {
+      "optionIds": [
+        "piano"
+      ]
+    },
+    "explanation": "Piano acoustique, mélodie — enregistrement Freesound n°508802 (CC0)."
+  },
+  {
+    "id": "instr-rec-11",
+    "module": "instrument-recognition",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/473912.mp3",
+    "options": [
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
+    ],
+    "answer": {
+      "optionIds": [
+        "synth"
+      ]
+    },
+    "explanation": "Synthétiseur, arpège acid — enregistrement Freesound n°473912 (CC0)."
+  },
+  {
+    "id": "instr-rec-12",
+    "module": "instrument-recognition",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/561505.mp3",
+    "options": [
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
+    ],
+    "answer": {
+      "optionIds": [
+        "synth"
+      ]
+    },
+    "explanation": "Synthétiseur, lead — enregistrement Freesound n°561505 (CC0)."
+  },
+  {
+    "id": "instr-rec-13",
+    "module": "instrument-recognition",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/682337.mp3",
+    "options": [
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
+    ],
+    "answer": {
+      "optionIds": [
+        "saxophone"
+      ]
+    },
+    "explanation": "Saxophone, solo en studio — enregistrement Freesound n°682337 (CC0)."
+  },
+  {
+    "id": "instr-rec-14",
+    "module": "instrument-recognition",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/388055.mp3",
+    "options": [
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
+    ],
+    "answer": {
+      "optionIds": [
+        "saxophone"
+      ]
+    },
+    "explanation": "Saxophone ténor — enregistrement Freesound n°388055 (CC0)."
+  },
+  {
+    "id": "instr-rec-15",
+    "module": "instrument-recognition",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/369022.mp3",
+    "options": [
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
+    ],
+    "answer": {
+      "optionIds": [
+        "strings"
+      ]
+    },
+    "explanation": "Violon, gamme de Sol majeur — enregistrement Freesound n°369022 (CC0)."
+  },
+  {
+    "id": "instr-rec-16",
+    "module": "instrument-recognition",
+    "prompt": "Écoute cet extrait. Quel instrument entends-tu ?",
+    "audioUrl": "/audio/instruments/159109.mp3",
+    "options": [
+      {
+        "id": "electric-guitar",
+        "label": "Guitare électrique"
+      },
+      {
+        "id": "acoustic-guitar",
+        "label": "Guitare acoustique"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      },
+      {
+        "id": "drums",
+        "label": "Batterie"
+      },
+      {
+        "id": "piano",
+        "label": "Piano"
+      },
+      {
+        "id": "synth",
+        "label": "Synthétiseur"
+      },
+      {
+        "id": "saxophone",
+        "label": "Saxophone"
+      },
+      {
+        "id": "strings",
+        "label": "Cordes (orchestrales)"
+      }
+    ],
+    "answer": {
+      "optionIds": [
+        "strings"
+      ]
+    },
+    "explanation": "Violoncelle — enregistrement Freesound n°159109 (CC0)."
   }
 ]

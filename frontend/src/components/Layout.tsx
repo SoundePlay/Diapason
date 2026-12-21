@@ -40,6 +40,9 @@ export function Layout() {
       <main className="app-main">
         <Outlet />
       </main>
+      <footer className="app-footer">
+        <NavLink to="/credits">Crédits des sons</NavLink>
+      </footer>
     </div>
   );
 }
