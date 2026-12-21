@@ -154,7 +154,22 @@ Télécharge les previews mp3 correspondant à la recherche, et ajoute une entr�
 
 ### `importer-zenodo` — MUSDB18 / MedleyDB via l'[API Zenodo](https://developers.zenodo.org)
 
-Ces deux datasets sont hébergés sur Zenodo mais leur accès est **soumis à approbation manuelle** : demander l'accès sur la page Zenodo du dataset (ex. [MUSDB18](https://zenodo.org/records/1117372)) avant de pouvoir télécharger — l'outil ne peut pas contourner cette étape.
+Ces deux datasets sont hébergés sur Zenodo mais leur accès est **soumis à approbation manuelle** — ni cet outil ni un script ne peuvent contourner cette étape, elle passe forcément par un humain connecté sur zenodo.org.
+
+**1. Créer un compte Zenodo** (si pas déjà fait) sur [zenodo.org](https://zenodo.org/) — inscription par email ou via GitHub/ORCID.
+
+**2. Demander l'accès au dataset** :
+- Ouvrir la page du record — [MUSDB18](https://zenodo.org/records/1117372) (ou la page MedleyDB correspondante)
+- Repérer le formulaire "Request access" sur la page (visible une fois connecté, sur un record à accès restreint)
+- Remplir le motif de la demande (usage pédagogique — mentionner Diapason, l'outil de training auditif) et l'email de contact
+- Envoyer la demande. L'approbation est manuelle par les mainteneurs du dataset — le délai n'est pas garanti par Zenodo, ça peut prendre de quelques heures à plusieurs jours.
+
+**3. Une fois approuvé, créer un token d'accès personnel** :
+- Aller sur [zenodo.org/account/settings/applications/](https://zenodo.org/account/settings/applications/) (menu utilisateur en haut à droite → Applications)
+- Cliquer sur **"New token"**, lui donner un nom (ex. "diapason-importer") et les permissions nécessaires (le scope `deposit:read` suffit pour télécharger — pas besoin d'écriture)
+- Copier le token **immédiatement** — Zenodo ne le raffiche plus après coup, il faudrait en régénérer un nouveau
+
+**4. Lancer l'import** :
 
 ```bash
 export ZENODO_ACCESS_TOKEN=xxxx  # seulement nécessaire une fois l'accès approuvé
