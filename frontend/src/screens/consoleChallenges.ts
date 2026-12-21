@@ -1,4 +1,4 @@
-import { DEFAULT_STRIP, FADER_MIN_DB, type StripState } from "../audio/ChannelStrip";
+import { DEFAULT_STRIP, FADER_MIN_DB, GEQ_FREQS, type StripState } from "../audio/ChannelStrip";
 import { effectiveFaderDb, type ChannelState, type MixState, type Route } from "../audio/Mixer";
 import { TRACK_NAMES } from "../audio/tracks";
 
@@ -42,6 +42,16 @@ const TRACK_PEAK_DB = -12;
 
 const between = (v: number, lo: number, hi: number) => v >= lo && v <= hi;
 const inPeak = (s: StripState) => TRACK_PEAK_DB + s.trimDb;
+/** Theoretical compressor gain reduction on the track's peak, dB. */
+const compGr = (s: StripState) => Math.max(0, inPeak(s) - s.comp.thresholdDb) * (1 - 1 / s.comp.ratio);
+/** The channel reaches Main LR: fader, mutes, solo, DCAs, its group and Main all open. */
+const audible = (m: MixState, i: number) => {
+  const c = m.channels[i];
+  const open = (b: { mute: boolean; faderDb: number }) => !b.mute && b.faderDb > FADER_MIN_DB;
+  const group = c.route === "lr" ? null : m.groups[c.route === "g1" ? 0 : 1];
+  return effectiveFaderDb(m, i) > FADER_MIN_DB && (!group || open(group)) && open(m.main);
+};
+const GEQ_2K5 = GEQ_FREQS.indexOf(2500);
 const editStrip = (m: MixState, i: number, patch: (s: StripState) => Partial<StripState>): MixState => ({
   ...m,
   channels: m.channels.map((c, j) => (j === i ? { ...c, strip: { ...c.strip, ...patch(c.strip) } } : c)),
@@ -96,6 +106,77 @@ export const CHALLENGES: Challenge[] = [
     ],
   },
   {
+    id: "kick-eq",
+    title: "Un kick qui sonne en carton",
+    sel: KICK,
+    brief:
+      "Quelqu'un a poussé le bas-médium du kick : il sonne en carton et manque de bas. Retire la boue autour de 400 Hz et redonne du poids tout en bas.",
+    hint: "Bande LM : creuse de 3 à 9 dB entre 250 et 600 Hz. Bande LF (shelf) : remonte de 2 à 6 dB, réglée entre 40 et 120 Hz. On creuse avant de booster.",
+    setup: (m) =>
+      editStrip(m, KICK, (s) => ({
+        eq: { on: true, bands: s.eq.bands.map((b, i) => (i === 1 ? { ...b, gainDb: 6 } : b)) },
+      })),
+    criteria: [
+      { label: "EQ actif", ok: (m) => m.channels[KICK].strip.eq.on },
+      {
+        label: "LM creusé de 3 à 9 dB entre 250 et 600 Hz",
+        ok: (m) => {
+          const b = m.channels[KICK].strip.eq.bands[1];
+          return between(b.gainDb, -9, -3) && between(b.freqHz, 250, 600);
+        },
+      },
+      {
+        label: "LF remonté de 2 à 6 dB entre 40 et 120 Hz",
+        ok: (m) => {
+          const b = m.channels[KICK].strip.eq.bands[0];
+          return between(b.gainDb, 2, 6) && between(b.freqHz, 40, 120);
+        },
+      },
+    ],
+  },
+  {
+    id: "lead-presence",
+    title: "Faire ressortir le lead",
+    sel: LEAD,
+    brief:
+      "Le lead se perd derrière les claviers. Sans monter son fader, fais-lui de la place dans la zone de présence, entre 2 et 5 kHz. Deux écoles : booster le lead, ou creuser les claviers au même endroit.",
+    hint: "Bande HM (en cloche) : +2 à +6 dB entre 2 et 5 kHz sur le lead, ou −2 à −6 dB au même endroit sur les claviers. Pense à activer l'EQ de la voie.",
+    setup: (m) => m,
+    criteria: [
+      {
+        label: "Présence : HM du lead +2 à +6 dB, ou HM des claviers −2 à −6 dB, entre 2 et 5 kHz",
+        ok: (m) =>
+          ([[LEAD, 2, 6], [KEYS, -6, -2]] as const).some(([i, lo, hi]) => {
+            const s = m.channels[i].strip;
+            const b = s.eq.bands[2];
+            return s.eq.on && between(b.gainDb, lo, hi) && between(b.freqHz, 2000, 5000);
+          }),
+      },
+      { label: "Fader du lead toujours à 0 dB", ok: (m) => m.channels[LEAD].strip.faderDb === 0 },
+    ],
+  },
+  {
+    id: "geq-feedback",
+    title: "Larsen dans le retour",
+    sel: LEAD,
+    brief:
+      "Le retour de scène du lead accroche à 2,5 kHz. Sur le GEQ de la voie, coupe cette bande de 6 à 12 dB sans dégrader le reste : les bandes voisines ne doivent pas descendre de plus de 3 dB, les autres restent à plat.",
+    hint: "Une seule bande, la bonne : 2,5k. Un GEQ de retour sert à retirer des fréquences précises, pas à refaire le son.",
+    setup: (m) => editStrip(m, LEAD, (s) => ({ geq: { ...s.geq, on: true } })),
+    criteria: [
+      { label: "GEQ actif", ok: (m) => m.channels[LEAD].strip.geq.on },
+      { label: "Bande 2,5 kHz coupée de 6 à 12 dB", ok: (m) => between(m.channels[LEAD].strip.geq.gainsDb[GEQ_2K5], -12, -6) },
+      {
+        label: "Bandes 2k et 3,15k : pas plus de 3 dB de coupe",
+        ok: (m) => [GEQ_2K5 - 1, GEQ_2K5 + 1].every((i) => between(m.channels[LEAD].strip.geq.gainsDb[i], -3, 0)),
+      },
+      {
+        label: "Toutes les autres bandes à plat",
+        ok: (m) => m.channels[LEAD].strip.geq.gainsDb.every((g, i) => Math.abs(i - GEQ_2K5) <= 1 || g === 0),
+      },
+    ],
+  },
+  {
     id: "kick-gate",
     title: "Ouvrir le gate du kick",
     sel: KICK,
@@ -118,6 +199,30 @@ export const CHALLENGES: Challenge[] = [
     ],
   },
   {
+    id: "snare-gate-hold",
+    title: "Gate de caisse claire : le hold",
+    sel: SNARE,
+    brief:
+      "Le gate de la caisse claire hache le son : il se referme avant la fin du coup, il ne reste qu'un clic. Garde le corps de la caisse claire (le coup dure environ 150 ms) tout en coupant entre les coups.",
+    hint: "Le hold garde le gate ouvert un moment après le passage sous le seuil : 50 à 200 ms ici. Le release, lui, règle la vitesse de fermeture (50 à 300 ms).",
+    setup: (m) =>
+      editStrip(m, SNARE, (s) => ({
+        gate: { ...s.gate, on: true, thresholdDb: -30, attackSec: 0.001, holdSec: 0.001, releaseSec: 0.005 },
+      })),
+    criteria: [
+      { label: "Gate actif", ok: (m) => m.channels[SNARE].strip.gate.on },
+      {
+        label: "Seuil entre 6 et 28 dB sous la crête",
+        ok: (m) => {
+          const s = m.channels[SNARE].strip;
+          return between(inPeak(s) - s.gate.thresholdDb, 6, 28);
+        },
+      },
+      { label: "Hold entre 50 et 200 ms", ok: (m) => between(m.channels[SNARE].strip.gate.holdSec, 0.05, 0.2) },
+      { label: "Release entre 50 et 300 ms", ok: (m) => between(m.channels[SNARE].strip.gate.releaseSec, 0.05, 0.3) },
+    ],
+  },
+  {
     id: "snare-comp",
     title: "Compresser la caisse claire",
     sel: SNARE,
@@ -133,13 +238,67 @@ export const CHALLENGES: Challenge[] = [
       { label: "Ratio entre 2:1 et 6:1", ok: (m) => between(m.channels[SNARE].strip.comp.ratio, 2, 6) },
       {
         label: "Réduction théorique de 3 à 8 dB sur la crête",
-        ok: (m) => {
-          const s = m.channels[SNARE].strip;
-          return between((inPeak(s) - s.comp.thresholdDb) * (1 - 1 / s.comp.ratio), 3, 8);
-        },
+        ok: (m) => between(compGr(m.channels[SNARE].strip), 3, 8),
       },
       { label: "Attaque entre 5 et 40 ms", ok: (m) => between(m.channels[SNARE].strip.comp.attackSec, 0.005, 0.04) },
       { label: "Release entre 50 et 400 ms", ok: (m) => between(m.channels[SNARE].strip.comp.releaseSec, 0.05, 0.4) },
+    ],
+  },
+  {
+    id: "bass-comp",
+    title: "Tenir la basse, et rattraper le niveau",
+    sel: BASS,
+    brief:
+      "La basse doit rester stable sous le mix. Compresse-la de 3 à 8 dB, avec une attaque qui laisse passer l'attaque des notes, puis compense la perte de niveau avec le gain de sortie du compresseur.",
+    hint: "Réduction ≈ (crête − seuil) × (1 − 1/ratio). Attaque 10 à 40 ms, release 80 à 300 ms. Le gain (makeup) rattrape à peu près la réduction : à 2 dB près.",
+    setup: (m) => m,
+    criteria: [
+      { label: "Compresseur actif", ok: (m) => m.channels[BASS].strip.comp.on },
+      { label: "Ratio entre 3:1 et 8:1", ok: (m) => between(m.channels[BASS].strip.comp.ratio, 3, 8) },
+      { label: "Réduction théorique de 3 à 8 dB sur la crête", ok: (m) => between(compGr(m.channels[BASS].strip), 3, 8) },
+      { label: "Attaque entre 10 et 40 ms", ok: (m) => between(m.channels[BASS].strip.comp.attackSec, 0.01, 0.04) },
+      { label: "Release entre 80 et 300 ms", ok: (m) => between(m.channels[BASS].strip.comp.releaseSec, 0.08, 0.3) },
+      {
+        label: "Gain de sortie à 2 dB près de la réduction",
+        ok: (m) => {
+          const s = m.channels[BASS].strip;
+          return Math.abs(s.comp.makeupDb - compGr(s)) <= 2;
+        },
+      },
+    ],
+  },
+  {
+    id: "bass-limiter",
+    title: "Limiteur de sécurité",
+    sel: BASS,
+    brief:
+      "Le bassiste a des pics imprévisibles qui montent à −2 dBFS. Le gain est bon le reste du temps, donc on n'y touche pas : pose un limiteur de sécurité qui ne laisse rien passer au-dessus de −3 dBFS.",
+    hint: "Le plafond du limiteur est le niveau maximum en sortie. Entre −6 et −3 dBFS ici, et Trim inchangé à +10 dB.",
+    setup: (m) => editStrip(m, BASS, () => ({ trimDb: 10 })),
+    criteria: [
+      { label: "Limiteur actif", ok: (m) => m.channels[BASS].strip.limiter.on },
+      { label: "Plafond entre −6 et −3 dBFS", ok: (m) => between(m.channels[BASS].strip.limiter.ceilingDb, -6, -3) },
+      { label: "Trim inchangé (+10 dB)", ok: (m) => m.channels[BASS].strip.trimDb === 10 },
+    ],
+  },
+  {
+    id: "stereo-image",
+    title: "Construire l'image stéréo",
+    sel: KICK,
+    brief:
+      "Le kick est parti tout à gauche et tout le reste est au centre. Règle les panoramiques : kick, caisse claire et basse au centre ; charleston décalée d'un côté ; claviers et lead de part et d'autre pour ne pas se marcher dessus.",
+    hint: "Ce qui porte le grave et le rythme principal reste au centre. Charleston entre 15 et 60 % d'un côté ; claviers et lead d'au moins 15 %, sur des côtés opposés.",
+    setup: (m) => editChannels(m, (_, i) => ({ strip: { ...m.channels[i].strip, pan: i === KICK ? -1 : 0 } })),
+    criteria: [
+      { label: "Kick, caisse claire et basse au centre", ok: (m) => [KICK, SNARE, BASS].every((i) => Math.abs(m.channels[i].strip.pan) <= 0.05) },
+      { label: "Charleston décalée de 15 à 60 %", ok: (m) => between(Math.abs(m.channels[HAT].strip.pan), 0.15, 0.6) },
+      {
+        label: "Claviers et lead sur des côtés opposés (au moins 15 % chacun)",
+        ok: (m) => {
+          const [k, l] = [m.channels[KEYS].strip.pan, m.channels[LEAD].strip.pan];
+          return Math.abs(k) >= 0.15 && Math.abs(l) >= 0.15 && Math.sign(k) !== Math.sign(l);
+        },
+      },
     ],
   },
   {
@@ -153,6 +312,20 @@ export const CHALLENGES: Challenge[] = [
     criteria: [
       { label: "Kick, caisse claire et charleston sur Grp 1", ok: (m) => DRUMS.every((i) => m.channels[i].route === "g1") },
       { label: "Basse, claviers et lead restent sur LR", ok: (m) => [BASS, KEYS, LEAD].every((i) => m.channels[i].route === "lr") },
+    ],
+  },
+  {
+    id: "group-mute",
+    title: "Couper la batterie d'un geste",
+    sel: KICK,
+    brief:
+      "Entre deux morceaux, le batteur change de caisse claire. Coupe toute la batterie d'un seul geste, sans toucher aux mutes des voies, et garde basse, claviers et lead dans la salle.",
+    hint: "La batterie passe par le groupe 1. Attention : le DCA « Rythmique » contient aussi la basse.",
+    setup: (m) => m,
+    criteria: [
+      { label: "Kick, caisse claire et charleston coupés", ok: (m) => DRUMS.every((i) => !audible(m, i)) },
+      { label: "Aucun mute de voie sur la batterie", ok: (m) => DRUMS.every((i) => !m.channels[i].mute) },
+      { label: "Basse, claviers et lead s'entendent toujours", ok: (m) => [BASS, KEYS, LEAD].every((i) => audible(m, i)) },
     ],
   },
   {

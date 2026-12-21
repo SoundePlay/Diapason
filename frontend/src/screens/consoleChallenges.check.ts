@@ -12,6 +12,20 @@ const SOLUTIONS: Record<string, (m: MixState) => MixState> = {
   "hpf-keys": (m) => strip(m, 4, { hpf: { on: true, freqHz: 120 } }),
   "kick-gate": (m) => strip(m, 0, { gate: { ...m.channels[0].strip.gate, thresholdDb: -30, attackSec: 0.001, releaseSec: 0.1 } }),
   "snare-comp": (m) => strip(m, 1, { comp: { ...m.channels[1].strip.comp, thresholdDb: -20, ratio: 4, attackSec: 0.01, releaseSec: 0.15 } }),
+  "kick-eq": (m) =>
+    strip(m, 0, { eq: { on: true, bands: m.channels[0].strip.eq.bands.map((b, i) => (i === 0 ? { ...b, gainDb: 4 } : i === 1 ? { ...b, gainDb: -6 } : b)) } }),
+  "lead-presence": (m) =>
+    strip(m, 4, { eq: { on: true, bands: m.channels[4].strip.eq.bands.map((b, i) => (i === 2 ? { ...b, gainDb: -4, freqHz: 3000 } : b)) } }),
+  "geq-feedback": (m) => strip(m, 5, { geq: { on: true, gainsDb: m.channels[5].strip.geq.gainsDb.map((g, i) => (i === 21 ? -9 : i === 20 ? -2 : g)) } }),
+  "snare-gate-hold": (m) => strip(m, 1, { gate: { ...m.channels[1].strip.gate, holdSec: 0.1, releaseSec: 0.1 } }),
+  "bass-comp": (m) =>
+    strip(m, 3, { comp: { on: true, thresholdDb: -20, ratio: 4, attackSec: 0.02, releaseSec: 0.15, makeupDb: 5 } }),
+  "bass-limiter": (m) => strip(m, 3, { limiter: { on: true, ceilingDb: -4 } }),
+  "stereo-image": (m) => ({
+    ...m,
+    channels: m.channels.map((c, i) => ({ ...c, strip: { ...c.strip, pan: [0, 0, 0.3, 0, -0.3, 0.3][i] } })),
+  }),
+  "group-mute": (m) => ({ ...m, groups: m.groups.map((g, i) => (i === 0 ? { ...g, mute: true } : g)) }),
   "drum-group": (m) => ({ ...m, channels: m.channels.map((c, i) => ({ ...c, route: i < 3 ? "g1" : "lr" })) }),
   "dca-band": (m) => ({
     ...m,
