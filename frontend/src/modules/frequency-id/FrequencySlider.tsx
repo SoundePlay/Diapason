@@ -6,10 +6,7 @@ interface FrequencySliderProps {
   onChange: (freqHz: number) => void;
 }
 
-/** Log-scale (20 Hz – 20 kHz) frequency slider whose fill IS Diapason's
- * signature spectral gradient (see index.css --spectrum): as the user
- * drags right, more of the violet-to-red spectrum is revealed — the
- * brand's visual identity doubles as the interaction itself. */
+/** Log-scale (20 Hz – 20 kHz) frequency slider. */
 export function FrequencySlider({ valueHz, disabled, onChange }: FrequencySliderProps) {
   const position = freqToSliderPosition(valueHz);
   const percent = position * 100;
@@ -43,7 +40,6 @@ export function FrequencySlider({ valueHz, disabled, onChange }: FrequencySlider
         <span>2 kHz</span>
         <span>20 kHz</span>
       </div>
-      <p className="spectrum-note">Le dégradé se révèle au fur et à mesure — grave (violet) à aigu (rouge).</p>
     </div>
   );
 }

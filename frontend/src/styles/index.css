@@ -11,28 +11,12 @@
   --nav-bg-soft: oklch(28% 0.02 258);
   --nav-text-dim: oklch(78% 0.01 260);
 
-  --brand: oklch(62% 0.19 25);
-  --brand-dark: oklch(50% 0.18 25);
-
-  /* Diapason's signature: a gradient that literally follows the audible
-     spectrum, 20 Hz (violet) to 20 kHz (red — our brand color). Module
-     colors below are sampled from it rather than picked arbitrarily. */
-  --spectrum: linear-gradient(
-    90deg,
-    oklch(55% 0.18 290) 0%,
-    oklch(56% 0.16 255) 16.6%,
-    oklch(62% 0.14 195) 33.3%,
-    oklch(65% 0.15 150) 50%,
-    oklch(74% 0.16 85) 66.6%,
-    oklch(70% 0.17 55) 83.3%,
-    oklch(62% 0.19 25) 100%
-  );
-  --tile-choir: oklch(56% 0.16 255);
-  --tile-instruments: oklch(62% 0.14 195);
-  --tile-role: oklch(65% 0.15 150);
-  --tile-presence: oklch(74% 0.16 85);
-  --tile-neutral: oklch(45% 0.02 258);
-  --cyan: oklch(62% 0.14 195);
+  /* Grayscale UI: the accent only marks sound (knobs, curves, meters) and
+     the primary action; danger only marks clipping and wrong answers. */
+  --accent: oklch(72% 0.11 195);
+  --accent-strong: oklch(47% 0.09 195);
+  --accent-strong-hover: oklch(41% 0.085 195);
+  --danger: oklch(58% 0.19 25);
 
   --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Manrope", ui-sans-serif, system-ui, sans-serif;
@@ -50,10 +34,7 @@ body {
 }
 
 a {
-  color: var(--brand);
-}
-a:hover {
-  color: var(--brand-dark);
+  color: var(--text);
 }
 
 .icon {
@@ -126,10 +107,6 @@ a:hover {
   background: var(--nav-bg-soft);
   color: #fff;
 }
-.pill--flame {
-  color: oklch(78% 0.15 55);
-}
-
 
 .app-main {
   max-width: 1360px;
@@ -173,6 +150,9 @@ a:hover {
   gap: 24px;
   flex-wrap: wrap;
 }
+.hero-card > div:first-child {
+  flex: 1 1 340px;
+}
 .hero-title {
   font-family: var(--font-display);
   font-weight: 700;
@@ -189,7 +169,7 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--brand);
+  background: var(--accent-strong);
   color: #fff;
   border: none;
   padding: 12px 20px;
@@ -201,10 +181,31 @@ a:hover {
   cursor: pointer;
 }
 .btn-primary:hover {
-  background: var(--brand-dark);
+  background: var(--accent-strong-hover);
+}
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 14.5px;
+  text-decoration: none;
+}
+.btn-secondary:hover {
+  background: var(--surface-hover);
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
-.mascot-wrap {
+.fader-art {
   flex-shrink: 0;
 }
 
@@ -278,35 +279,8 @@ a:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  background: var(--nav-bg);
   color: #fff;
-}
-.tile::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, transparent 42%, rgba(0, 0, 0, 0.2) 42%);
-}
-.tile .icon {
-  position: relative;
-}
-.tile--choir {
-  background: var(--tile-choir);
-}
-.tile--instruments {
-  background: var(--tile-instruments);
-}
-.tile--role {
-  background: var(--tile-role);
-}
-.tile--presence {
-  background: var(--tile-presence);
-}
-.tile--spectrum {
-  background: var(--spectrum);
-}
-.tile--neutral {
-  background: var(--tile-neutral);
 }
 
 .row-body {
@@ -317,7 +291,7 @@ a:hover {
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 15.5px;
-  color: var(--brand);
+  color: var(--text);
   margin: 0 0 4px;
 }
 .row-desc {
@@ -382,7 +356,14 @@ a:hover {
   font-size: 13px;
   font-weight: 700;
   font-family: var(--font-body);
-  color: #fff;
+  color: var(--nav-bg);
+  background: #fff;
+  text-decoration: none;
+}
+.promo-btn--soon {
+  color: var(--nav-text-dim);
+  background: transparent;
+  border: 1px solid var(--nav-bg-soft);
 }
 .promo-art {
   position: absolute;
@@ -457,7 +438,7 @@ a:hover {
 .bar {
   flex: 1;
   border-radius: 2px;
-  background: var(--cyan);
+  background: var(--accent);
   opacity: 0.35;
   transition: opacity 0.2s;
 }
@@ -488,7 +469,7 @@ a:hover {
 }
 .panel-btn.active {
   color: #fff;
-  background: oklch(40% 0.14 195);
+  background: var(--accent-strong);
 }
 .panel-btn:disabled {
   opacity: 0.5;
@@ -513,7 +494,7 @@ a:hover {
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 24px;
-  color: var(--cyan);
+  color: var(--accent);
 }
 .track-wrap {
   position: relative;
@@ -528,7 +509,7 @@ a:hover {
   transform: translateY(-50%);
   height: 7px;
   border-radius: 999px;
-  background: var(--spectrum);
+  background: var(--accent);
   overflow: hidden;
 }
 .track-mask {
@@ -545,9 +526,8 @@ a:hover {
   height: 20px;
   border-radius: 999px;
   background: var(--nav-bg);
-  border: 3px solid var(--cyan);
+  border: 3px solid var(--accent);
   transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 4px var(--nav-bg-soft);
   pointer-events: none;
 }
 .track-input {
@@ -589,14 +569,6 @@ a:hover {
   color: oklch(55% 0.01 260);
   font-weight: 700;
 }
-.spectrum-note {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  color: oklch(60% 0.01 260);
-  margin-top: 10px;
-}
 
 .submit {
   width: 100%;
@@ -606,7 +578,7 @@ a:hover {
   gap: 8px;
   padding: 14px;
   border-radius: 7px;
-  background: var(--brand);
+  background: var(--accent-strong);
   color: #fff;
   border: none;
   font-family: var(--font-body);
@@ -615,7 +587,7 @@ a:hover {
   cursor: pointer;
 }
 .submit:hover {
-  background: var(--brand-dark);
+  background: var(--accent-strong-hover);
 }
 .submit:disabled {
   opacity: 0.5;
@@ -645,9 +617,9 @@ a:hover {
   background: var(--surface-hover);
 }
 .qcm-option--selected {
-  border-color: var(--brand);
-  background: color-mix(in oklch, var(--brand) 12%, var(--surface));
-  color: var(--brand-dark);
+  border-color: var(--accent-strong);
+  background: color-mix(in oklch, var(--accent-strong) 10%, var(--surface));
+  color: var(--accent-strong-hover);
 }
 
 /* --- feedback --- */
@@ -660,12 +632,18 @@ a:hover {
   background: var(--surface);
 }
 .feedback--correct {
-  border-color: oklch(65% 0.15 150 / 0.5);
-  background: oklch(65% 0.15 150 / 0.07);
+  border-color: color-mix(in oklch, var(--accent-strong) 45%, transparent);
+  background: color-mix(in oklch, var(--accent-strong) 7%, var(--surface));
 }
 .feedback--wrong {
-  border-color: var(--brand);
-  background: color-mix(in oklch, var(--brand) 6%, var(--surface));
+  border-color: color-mix(in oklch, var(--danger) 60%, transparent);
+  background: color-mix(in oklch, var(--danger) 6%, var(--surface));
+}
+.feedback--correct .feedback-headline {
+  color: var(--accent-strong-hover);
+}
+.feedback--wrong .feedback-headline {
+  color: var(--danger);
 }
 .feedback-headline {
   font-family: var(--font-display);
@@ -733,14 +711,14 @@ input[type="range"].bare::-webkit-slider-thumb {
   margin-top: -5.5px;
   border-radius: 999px;
   background: var(--nav-bg);
-  border: 3px solid var(--cyan);
+  border: 3px solid var(--accent);
 }
 input[type="range"].bare::-moz-range-thumb {
   width: 18px;
   height: 18px;
   border-radius: 999px;
   background: var(--nav-bg);
-  border: 3px solid var(--cyan);
+  border: 3px solid var(--accent);
 }
 .eq-band span {
   font-family: var(--font-display);
@@ -751,7 +729,7 @@ input[type="range"].bare::-moz-range-thumb {
 }
 
 .error {
-  color: var(--brand);
+  color: var(--danger);
 }
 
 /* --- console: one channel strip --- */
@@ -811,7 +789,7 @@ input[type="range"].bare::-moz-range-thumb {
 }
 .cs-in.active {
   color: #fff;
-  background: oklch(40% 0.14 195);
+  background: var(--accent-strong);
 }
 .cs-body {
   display: flex;
@@ -840,7 +818,7 @@ input[type="range"].bare::-moz-range-thumb {
   cursor: default;
 }
 .knob-dial:focus-visible {
-  outline: 2px solid var(--cyan);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .knob-track,
@@ -853,7 +831,7 @@ input[type="range"].bare::-moz-range-thumb {
   stroke: var(--nav-bg-soft);
 }
 .knob-value {
-  stroke: var(--cyan);
+  stroke: var(--accent);
 }
 .knob-cap {
   fill: oklch(33% 0.02 258);
@@ -896,8 +874,8 @@ input[type="range"].bare::-moz-range-thumb {
   left: 0;
   right: 0;
   bottom: 0;
-  /* green to -18 dBFS, amber to -6, red above */
-  background: linear-gradient(to top, oklch(65% 0.15 150) 70%, oklch(78% 0.16 85) 70% 90%, var(--brand) 90%) bottom / 100% 120px no-repeat;
+  /* accent up to -6 dBFS, danger above (headroom gone) */
+  background: linear-gradient(to top, var(--accent) 90%, var(--danger) 90%) bottom / 100% 120px no-repeat;
 }
 .lvl-clip {
   position: absolute;
@@ -905,7 +883,7 @@ input[type="range"].bare::-moz-range-thumb {
   left: 0;
   right: 0;
   height: 6px;
-  background: var(--brand);
+  background: var(--danger);
 }
 
 .gr {
@@ -926,7 +904,7 @@ input[type="range"].bare::-moz-range-thumb {
 }
 .gr-fill {
   height: 100%;
-  background: oklch(78% 0.16 85);
+  background: var(--accent);
 }
 
 .eq-curve {
@@ -942,7 +920,7 @@ input[type="range"].bare::-moz-range-thumb {
 }
 .eq-path {
   fill: none;
-  stroke: var(--cyan);
+  stroke: var(--accent);
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
 }
@@ -1025,7 +1003,40 @@ input[type="range"].fader::-moz-range-thumb {
   .nav-link--inert {
     display: none;
   }
-  .console-page {
+  .console-page,
+  .home-container {
     padding: 24px 16px 48px;
+  }
+  .hero-card {
+    padding: 22px 20px;
+  }
+  .fader-art {
+    display: none;
+  }
+  .stat-strip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    row-gap: 14px;
+  }
+  .stat-div {
+    display: none;
+  }
+  .row {
+    flex-wrap: wrap;
+    padding: 16px;
+    gap: 14px;
+  }
+  .tile {
+    width: 48px;
+    height: 48px;
+  }
+  .row-body {
+    flex: 1 1 calc(100% - 64px);
+  }
+  .row-right {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
   }
 }

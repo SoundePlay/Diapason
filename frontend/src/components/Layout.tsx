@@ -10,14 +10,7 @@ export function Layout() {
     <div className="app-shell">
       <nav className="nav">
         <NavLink to="/" className="brand">
-          <svg className="icon" width="24" height="24" viewBox="0 0 24 24" style={{ stroke: "url(#logoGrad)", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", fill: "none" }}>
-            <defs>
-              <linearGradient id="logoGrad" x1="0" y1="1" x2="0" y2="0">
-                <stop offset="0%" stopColor="oklch(56% 0.16 255)" />
-                <stop offset="50%" stopColor="oklch(65% 0.15 150)" />
-                <stop offset="100%" stopColor="oklch(62% 0.19 25)" />
-              </linearGradient>
-            </defs>
+          <svg className="icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style={{ stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round", fill: "none" }}>
             <path d="M8 3v9a4 4 0 0 0 8 0V3" />
             <line x1="12" y1="16" x2="12" y2="21" />
           </svg>
@@ -36,7 +29,7 @@ export function Layout() {
         </div>
 
         <div className="nav-right">
-          <span className="pill pill--flame">
+          <span className="pill" title="Jours de série">
             <Flame className="icon" size={15} />
             {streak}
           </span>
