@@ -1052,6 +1052,92 @@ input[type="range"].fader::-moz-range-thumb {
   border: 2px solid var(--nav-bg-soft);
 }
 
+/* --- console: guided challenges --- */
+
+.challenges {
+  margin: 18px 0 4px;
+}
+.ch-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ch-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: 700 13px var(--font-body);
+  cursor: pointer;
+}
+.ch-tab.active {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+  color: #fff;
+}
+.ch-count {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.ch-card {
+  margin-top: 12px;
+  padding: 18px 20px;
+  max-width: 820px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.ch-card h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+.ch-card p {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+}
+.ch-hint {
+  padding-left: 10px;
+  border-left: 3px solid var(--border);
+  color: var(--text-dim);
+}
+.ch-criteria {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  font-size: 14px;
+}
+.ch-criteria li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+.ch-criteria .ok .icon {
+  color: var(--accent-strong);
+}
+.ch-criteria .ko .icon {
+  color: var(--danger);
+}
+.ch-passed {
+  font-weight: 700;
+}
+.ch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ch-actions .btn-secondary {
+  cursor: pointer;
+  font-family: var(--font-body);
+}
+
 /* --- console: multitrack mixer --- */
 
 .mx-legend {

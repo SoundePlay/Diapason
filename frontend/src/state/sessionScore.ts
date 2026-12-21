@@ -147,3 +147,25 @@ export function getLevelInfo(): LevelInfo {
   const attemptsIntoLevel = totalAttempts % ATTEMPTS_PER_LEVEL;
   return { level, attemptsToNext: ATTEMPTS_PER_LEVEL - attemptsIntoLevel };
 }
+
+const CHALLENGES_KEY = "diapason.challenges.v1";
+
+/** Ids of the console challenges already passed. */
+export function getDoneChallenges(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(CHALLENGES_KEY) ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+}
+
+export function recordChallenge(id: string) {
+  const done = getDoneChallenges();
+  if (!done.includes(id)) done.push(id);
+  try {
+    localStorage.setItem(CHALLENGES_KEY, JSON.stringify(done));
+  } catch {
+    // localStorage unavailable — progress just won't persist.
+  }
+  touchStreak();
+}

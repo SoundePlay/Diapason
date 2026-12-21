@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Play, RotateCcw, Square } from "lucide-react";
+import { ArrowLeft, Check, Lightbulb, Play, RotateCcw, Square, X } from "lucide-react";
 import { useAudioEngine } from "../audio/useAudioEngine";
 import { Mixer, type BusState, type ChannelState, type MixState, type Route } from "../audio/Mixer";
-import { renderTracks, TRACK_NAMES } from "../audio/tracks";
+import { renderTracks } from "../audio/tracks";
+import { CHALLENGES, INITIAL_MIX } from "./consoleChallenges";
+import { getDoneChallenges, recordChallenge } from "../state/sessionScore";
 import {
   type ChannelStrip,
   DEFAULT_STRIP,
@@ -196,38 +198,6 @@ const fmtFader = (v: number) => (v <= FADER_MIN_DB ? "−∞" : db(v));
 const fmtPan = (v: number) => (Math.abs(v) < 0.005 ? "C" : `${v < 0 ? "L" : "R"}${Math.round(Math.abs(v) * 100)}`);
 const ROUTE_LABEL: Record<Route, string> = { lr: "LR", g1: "Grp 1", g2: "Grp 2" };
 
-const channel = (name: string, route: Route, dcas: boolean[], pan = 0): ChannelState => ({
-  name,
-  strip: { ...DEFAULT_STRIP, pan },
-  route,
-  mute: false,
-  solo: false,
-  dcas,
-});
-const RYTHM = [true, false, false, false];
-const HARMO = [false, true, false, false];
-const INITIAL_MIX: MixState = {
-  channels: [
-    channel(TRACK_NAMES[0], "g1", RYTHM),
-    channel(TRACK_NAMES[1], "g1", RYTHM),
-    channel(TRACK_NAMES[2], "g1", RYTHM, 0.3),
-    channel(TRACK_NAMES[3], "lr", RYTHM),
-    channel(TRACK_NAMES[4], "lr", HARMO, -0.25),
-    channel(TRACK_NAMES[5], "lr", HARMO, 0.2),
-  ],
-  groups: [
-    { name: "Batterie", faderDb: 0, mute: false },
-    { name: "Groupe 2", faderDb: 0, mute: false },
-  ],
-  dcas: [
-    { name: "Rythmique", faderDb: 0, mute: false },
-    { name: "Harmonie", faderDb: 0, mute: false },
-    { name: "DCA 3", faderDb: 0, mute: false },
-    { name: "DCA 4", faderDb: 0, mute: false },
-  ],
-  main: { name: "Main LR", faderDb: 0, mute: false },
-};
-
 /** Vertical fader + optional meters, shared by every mixer strip. */
 function MixFader({
   label,
@@ -277,6 +247,10 @@ export function ConsolePage() {
   const [mix, setMix] = useState<MixState>(INITIAL_MIX);
   const [sel, setSel] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [challenge, setChallenge] = useState<number | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [hint, setHint] = useState(false);
+  const [done, setDone] = useState(getDoneChallenges);
   const mixer = useRef<Mixer | null>(null);
   const tracks = useRef<AudioBuffer[] | null>(null);
 
@@ -294,6 +268,24 @@ export function ConsolePage() {
     tracks.current ??= await renderTracks();
     mixer.current.play(tracks.current);
     setPlaying(true);
+  }
+
+  function loadChallenge(i: number | null) {
+    setChallenge(i);
+    setChecked(false);
+    setHint(false);
+    if (i === null) return;
+    setMix(CHALLENGES[i].setup(INITIAL_MIX));
+    setSel(CHALLENGES[i].sel);
+  }
+  const ch = challenge === null ? null : CHALLENGES[challenge];
+  const passed = !!ch && ch.criteria.every((k) => k.ok(mix));
+  function verify() {
+    setChecked(true);
+    if (ch && passed) {
+      recordChallenge(ch.id);
+      setDone(getDoneChallenges());
+    }
   }
 
   const state = mix.channels[sel].strip;
@@ -347,12 +339,77 @@ export function ConsolePage() {
         </li>
       </ul>
 
+      <section className="challenges" aria-label="Défis guidés">
+        <div className="ch-tabs">
+          <button type="button" className={`ch-tab${challenge === null ? " active" : ""}`} onClick={() => loadChallenge(null)}>
+            Mode libre
+          </button>
+          {CHALLENGES.map((c, i) => (
+            <button
+              key={c.id}
+              type="button"
+              className={`ch-tab${challenge === i ? " active" : ""}`}
+              aria-pressed={challenge === i}
+              title={c.title}
+              onClick={() => loadChallenge(i)}
+            >
+              {done.includes(c.id) && <Check className="icon" size={13} aria-label="réussi" />}
+              Défi {i + 1}
+            </button>
+          ))}
+          <span className="ch-count">
+            {done.length}/{CHALLENGES.length} réussis
+          </span>
+        </div>
+        {ch && (
+          <div className="ch-card">
+            <h2>{ch.title}</h2>
+            <p>{ch.brief}</p>
+            {hint && <p className="ch-hint">{ch.hint}</p>}
+            {checked && (
+              <ul className="ch-criteria">
+                {ch.criteria.map((k) => {
+                  const ok = k.ok(mix);
+                  return (
+                    <li key={k.label} className={ok ? "ok" : "ko"}>
+                      {ok ? <Check className="icon" size={15} aria-label="ok" /> : <X className="icon" size={15} aria-label="pas encore" />}
+                      {k.label}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {checked && passed && <p className="ch-passed">Défi réussi. Écoute le résultat, puis passe au suivant.</p>}
+            <div className="ch-actions">
+              <button type="button" className="btn-primary" onClick={verify}>
+                Vérifier
+              </button>
+              {!hint && (
+                <button type="button" className="btn-secondary" onClick={() => setHint(true)}>
+                  <Lightbulb className="icon" size={16} />
+                  Indice
+                </button>
+              )}
+              <button type="button" className="btn-secondary" onClick={() => loadChallenge(challenge)}>
+                <RotateCcw className="icon" size={16} />
+                Recommencer
+              </button>
+              {checked && passed && challenge! + 1 < CHALLENGES.length && (
+                <button type="button" className="btn-secondary" onClick={() => loadChallenge(challenge! + 1)}>
+                  Défi suivant
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
       <div className="panel-row console-sources">
         <button type="button" className={`panel-btn${playing ? " active" : ""}`} onClick={() => void togglePlay()}>
           {playing ? <Square className="icon" size={16} /> : <Play className="icon" size={16} />}
           {playing ? "Stop" : "Lecture multipiste"}
         </button>
-        <button type="button" className="panel-btn console-reset" onClick={() => setMix(INITIAL_MIX)}>
+        <button type="button" className="panel-btn console-reset" onClick={() => (ch ? loadChallenge(challenge) : setMix(INITIAL_MIX))}>
           <RotateCcw className="icon" size={16} />
           Tout remettre à zéro
         </button>
