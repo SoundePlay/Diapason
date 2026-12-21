@@ -130,10 +130,6 @@ a:hover {
   color: oklch(78% 0.15 55);
 }
 
-.spectrum-strip {
-  height: 4px;
-  background: var(--spectrum);
-}
 
 .app-main {
   max-width: 1360px;

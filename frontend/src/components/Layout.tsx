@@ -43,7 +43,6 @@ export function Layout() {
           <span className="pill">Niv. {level}</span>
         </div>
       </nav>
-      <div className="spectrum-strip" />
 
       <main className="app-main">
         <Outlet />
