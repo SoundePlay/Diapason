@@ -449,6 +449,73 @@ export async function renderDrumLoopBuffer(bpm: number): Promise<AudioBuffer> {
   return offline.startRendering();
 }
 
+/** A looping voice through one arbitrary insert node (a plain GainNode for a
+ * dry signal, a WaveShaper, a Convolver…), for module 9's before/after. */
+export class InsertVoice {
+  private source: AudioBufferSourceNode;
+  private gain: GainNode;
+  private started = false;
+
+  constructor(ctx: AudioContext, buffer: AudioBuffer, private insert: AudioNode, outputGain = 0.8) {
+    this.source = ctx.createBufferSource();
+    this.source.buffer = buffer;
+    this.source.loop = true;
+    this.gain = ctx.createGain();
+    this.gain.gain.value = outputGain;
+    this.source.connect(insert).connect(this.gain).connect(ctx.destination);
+  }
+
+  start() {
+    if (this.started) return;
+    this.source.start();
+    this.started = true;
+  }
+
+  stop() {
+    if (!this.started) return;
+    try {
+      this.source.stop();
+    } catch {
+      // already stopped
+    }
+    this.source.disconnect();
+    this.insert.disconnect();
+    this.gain.disconnect();
+    this.started = false;
+  }
+}
+
+/** Soft-clip saturation; `amount` ~1 (subtle) .. 50+ (fuzz). */
+export function createDistortion(ctx: AudioContext, amount: number): WaveShaperNode {
+  const shaper = ctx.createWaveShaper();
+  const n = 2048;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    curve[i] = ((1 + amount) * x) / (1 + amount * Math.abs(x));
+  }
+  shaper.curve = curve;
+  shaper.oversample = "4x";
+  return shaper;
+}
+
+/** Reverb from a synthesized impulse response: a unit impulse at t=0 (the dry
+ * signal) plus an exponentially decaying noise tail (−60 dB at decaySec), so
+ * one ConvolverNode carries both dry and wet. No IR file needed. */
+export function createReverb(ctx: AudioContext, decaySec: number, wet: number): ConvolverNode {
+  const length = Math.floor(ctx.sampleRate * decaySec);
+  const ir = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = ir.getChannelData(0);
+  for (let i = 1; i < length; i++) {
+    data[i] = (Math.random() * 2 - 1) * wet * 0.1 * Math.exp((-6.9 * i) / length);
+  }
+  data[0] = 1;
+  const convolver = ctx.createConvolver();
+  convolver.normalize = false;
+  convolver.buffer = ir;
+  return convolver;
+}
+
 /** log-scale <-> linear slider position helpers, 20 Hz .. 20 kHz. */
 export const FREQ_MIN_HZ = 20;
 export const FREQ_MAX_HZ = 20000;

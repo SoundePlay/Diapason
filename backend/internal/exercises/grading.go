@@ -11,7 +11,7 @@ import (
 // depends on ex.Module — see docs/API.md for the full list.
 func Grade(ex Exercise, submitted json.RawMessage) (AnswerResult, error) {
 	switch ex.Module {
-	case ModuleChoirTessitura, ModuleInstrumentRole:
+	case ModuleChoirTessitura, ModuleInstrumentRole, ModuleEffectID:
 		return gradeSingleChoice(ex, submitted)
 	case ModuleInstrumentRecognition:
 		return gradeMultiChoice(ex, submitted)

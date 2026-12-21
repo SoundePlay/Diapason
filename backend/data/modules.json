@@ -46,5 +46,11 @@
     "title": "Pratique du gate",
     "description": "Régler threshold / attack / hold / release d'un noise gate pour faire correspondre le rendu à une référence en écoute A/B.",
     "kind": "synthesis-based"
+  },
+  {
+    "id": "effect-id",
+    "title": "Reconnaissance de traitement",
+    "description": "Comparer le son avant / après et identifier le traitement appliqué : EQ, compression, gate, distorsion, réverbération… ou rien.",
+    "kind": "synthesis-based"
   }
 ]

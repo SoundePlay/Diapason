@@ -6,7 +6,8 @@ export type ModuleId =
   | "frequency-id"
   | "drum-eq-match"
   | "compression-match"
-  | "gate-match";
+  | "gate-match"
+  | "effect-id";
 
 export interface ModuleInfo {
   id: ModuleId;
@@ -125,4 +126,22 @@ export interface GateAnswer {
   attackSec: number;
   holdSec: number;
   releaseSec: number;
+}
+
+// --- module 9: effect-id ---
+
+/** The "after" processing. It names the answer, but the browser needs it to
+ * synthesize the clip — same trade-off as frequency-id's centerFreqHz. */
+export type EffectSpec =
+  | { kind: "none" }
+  | ({ kind: "eq" } & { type: BiquadFilterType; frequencyHz: number; gainDb: number; q: number })
+  | ({ kind: "compression" } & CompressorAnswer)
+  | ({ kind: "gate" } & GateAnswer)
+  | { kind: "distortion"; amount: number }
+  | { kind: "reverb"; decaySec: number; wet: number };
+
+export interface EffectIdParams {
+  sourceType: "synth-drum-loop" | "pink-noise";
+  bpm?: number;
+  effect: EffectSpec;
 }

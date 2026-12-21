@@ -1,0 +1,360 @@
+[
+  {
+    "id": "fx-1",
+    "module": "effect-id",
+    "prompt": "Écoute « Avant » puis « Après ». Quel traitement a été appliqué ?",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 100,
+      "effect": {
+        "kind": "eq",
+        "type": "peaking",
+        "frequencyHz": 3000,
+        "gainDb": 9,
+        "q": 1.2
+      }
+    },
+    "options": [
+      {
+        "id": "none",
+        "label": "Aucun traitement"
+      },
+      {
+        "id": "eq",
+        "label": "EQ"
+      },
+      {
+        "id": "compression",
+        "label": "Compression"
+      },
+      {
+        "id": "gate",
+        "label": "Gate"
+      },
+      {
+        "id": "distortion",
+        "label": "Distorsion / saturation"
+      },
+      {
+        "id": "reverb",
+        "label": "Réverbération"
+      }
+    ],
+    "answer": {
+      "optionId": "eq"
+    },
+    "explanation": "EQ : bosse de +9 dB vers 3 kHz. Le timbre change (plus brillant, plus agressif) mais la dynamique et l'espace restent identiques — signature d'une égalisation."
+  },
+  {
+    "id": "fx-2",
+    "module": "effect-id",
+    "prompt": "Écoute « Avant » puis « Après ». Quel traitement a été appliqué ?",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 95,
+      "effect": {
+        "kind": "compression",
+        "thresholdDb": -30,
+        "ratio": 12,
+        "attackSec": 0.001,
+        "releaseSec": 0.1
+      }
+    },
+    "options": [
+      {
+        "id": "none",
+        "label": "Aucun traitement"
+      },
+      {
+        "id": "eq",
+        "label": "EQ"
+      },
+      {
+        "id": "compression",
+        "label": "Compression"
+      },
+      {
+        "id": "gate",
+        "label": "Gate"
+      },
+      {
+        "id": "distortion",
+        "label": "Distorsion / saturation"
+      },
+      {
+        "id": "reverb",
+        "label": "Réverbération"
+      }
+    ],
+    "answer": {
+      "optionId": "compression"
+    },
+    "explanation": "Compression forte : les attaques sont écrasées et les fins de notes remontent, le son devient plus dense et plus « collé ». Le timbre ne change pas, c'est l'enveloppe qui change."
+  },
+  {
+    "id": "fx-3",
+    "module": "effect-id",
+    "prompt": "Écoute « Avant » puis « Après ». Quel traitement a été appliqué ?",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 100,
+      "effect": {
+        "kind": "gate",
+        "thresholdDb": -14,
+        "attackSec": 0.001,
+        "holdSec": 0.01,
+        "releaseSec": 0.03
+      }
+    },
+    "options": [
+      {
+        "id": "none",
+        "label": "Aucun traitement"
+      },
+      {
+        "id": "eq",
+        "label": "EQ"
+      },
+      {
+        "id": "compression",
+        "label": "Compression"
+      },
+      {
+        "id": "gate",
+        "label": "Gate"
+      },
+      {
+        "id": "distortion",
+        "label": "Distorsion / saturation"
+      },
+      {
+        "id": "reverb",
+        "label": "Réverbération"
+      }
+    ],
+    "answer": {
+      "optionId": "gate"
+    },
+    "explanation": "Gate : les queues de son et les éléments faibles (charleston) sont coupés net. Rien n'est ajouté ni coloré, on entend des silences là où il y avait du signal."
+  },
+  {
+    "id": "fx-4",
+    "module": "effect-id",
+    "prompt": "Écoute « Avant » puis « Après ». Quel traitement a été appliqué ?",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 90,
+      "effect": {
+        "kind": "reverb",
+        "decaySec": 2.0,
+        "wet": 0.6
+      }
+    },
+    "options": [
+      {
+        "id": "none",
+        "label": "Aucun traitement"
+      },
+      {
+        "id": "eq",
+        "label": "EQ"
+      },
+      {
+        "id": "compression",
+        "label": "Compression"
+      },
+      {
+        "id": "gate",
+        "label": "Gate"
+      },
+      {
+        "id": "distortion",
+        "label": "Distorsion / saturation"
+      },
+      {
+        "id": "reverb",
+        "label": "Réverbération"
+      }
+    ],
+    "answer": {
+      "optionId": "reverb"
+    },
+    "explanation": "Réverbération : une queue diffuse prolonge chaque coup et remplit les silences. Le son « recule » dans un espace."
+  },
+  {
+    "id": "fx-5",
+    "module": "effect-id",
+    "prompt": "Écoute « Avant » puis « Après ». Quel traitement a été appliqué ?",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 110,
+      "effect": {
+        "kind": "distortion",
+        "amount": 30
+      }
+    },
+    "options": [
+      {
+        "id": "none",
+        "label": "Aucun traitement"
+      },
+      {
+        "id": "eq",
+        "label": "EQ"
+      },
+      {
+        "id": "compression",
+        "label": "Compression"
+      },
+      {
+        "id": "gate",
+        "label": "Gate"
+      },
+      {
+        "id": "distortion",
+        "label": "Distorsion / saturation"
+      },
+      {
+        "id": "reverb",
+        "label": "Réverbération"
+      }
+    ],
+    "answer": {
+      "optionId": "distortion"
+    },
+    "explanation": "Distorsion : des harmoniques sont ajoutées, le son grésille et paraît plus fort et plus compact. Contrairement à l'EQ, des fréquences nouvelles apparaissent."
+  },
+  {
+    "id": "fx-6",
+    "module": "effect-id",
+    "prompt": "Écoute « Avant » puis « Après ». Quel traitement a été appliqué ?",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 100,
+      "effect": {
+        "kind": "none"
+      }
+    },
+    "options": [
+      {
+        "id": "none",
+        "label": "Aucun traitement"
+      },
+      {
+        "id": "eq",
+        "label": "EQ"
+      },
+      {
+        "id": "compression",
+        "label": "Compression"
+      },
+      {
+        "id": "gate",
+        "label": "Gate"
+      },
+      {
+        "id": "distortion",
+        "label": "Distorsion / saturation"
+      },
+      {
+        "id": "reverb",
+        "label": "Réverbération"
+      }
+    ],
+    "answer": {
+      "optionId": "none"
+    },
+    "explanation": "Aucun traitement : avant et après sont identiques. Savoir dire « rien n'a changé » fait partie de l'oreille — on n'ajoute pas un traitement pour rien."
+  },
+  {
+    "id": "fx-7",
+    "module": "effect-id",
+    "prompt": "Écoute « Avant » puis « Après ». Quel traitement a été appliqué ?",
+    "params": {
+      "sourceType": "pink-noise",
+      "effect": {
+        "kind": "eq",
+        "type": "lowpass",
+        "frequencyHz": 1500,
+        "gainDb": 0,
+        "q": 0.7
+      }
+    },
+    "options": [
+      {
+        "id": "none",
+        "label": "Aucun traitement"
+      },
+      {
+        "id": "eq",
+        "label": "EQ"
+      },
+      {
+        "id": "compression",
+        "label": "Compression"
+      },
+      {
+        "id": "gate",
+        "label": "Gate"
+      },
+      {
+        "id": "distortion",
+        "label": "Distorsion / saturation"
+      },
+      {
+        "id": "reverb",
+        "label": "Réverbération"
+      }
+    ],
+    "answer": {
+      "optionId": "eq"
+    },
+    "explanation": "EQ : filtre passe-bas à 1,5 kHz. Le bruit devient sourd, étouffé — tout l'aigu a disparu, sans autre changement."
+  },
+  {
+    "id": "fx-8",
+    "module": "effect-id",
+    "prompt": "Écoute « Avant » puis « Après ». Quel traitement a été appliqué ?",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 120,
+      "effect": {
+        "kind": "compression",
+        "thresholdDb": -24,
+        "ratio": 6,
+        "attackSec": 0.04,
+        "releaseSec": 0.3
+      }
+    },
+    "options": [
+      {
+        "id": "none",
+        "label": "Aucun traitement"
+      },
+      {
+        "id": "eq",
+        "label": "EQ"
+      },
+      {
+        "id": "compression",
+        "label": "Compression"
+      },
+      {
+        "id": "gate",
+        "label": "Gate"
+      },
+      {
+        "id": "distortion",
+        "label": "Distorsion / saturation"
+      },
+      {
+        "id": "reverb",
+        "label": "Réverbération"
+      }
+    ],
+    "answer": {
+      "optionId": "compression"
+    },
+    "explanation": "Compression à attaque lente : le claquant du kick passe encore, puis le niveau est tiré vers le bas et remonte lentement — un léger pompage typique."
+  }
+]
