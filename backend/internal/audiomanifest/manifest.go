@@ -12,16 +12,16 @@ import (
 )
 
 type Entry struct {
-	File        string   `json:"file"`        // path relative to frontend/public/audio/, e.g. "choir/12345.mp3"
-	Source      string   `json:"source"`      // "freesound" | "zenodo:musdb18" | "zenodo:medleydb" | ...
-	SourceID    string   `json:"sourceId"`    // Freesound sound id, Zenodo record id, etc.
-	SourceURL   string   `json:"sourceUrl"`   // permalink to the original page, for attribution
-	License     string   `json:"license"`     // as reported by the source, verbatim
-	Author      string   `json:"author"`      // username / artist credit, required for CC-BY attribution
-	Tags        []string `json:"tags,omitempty"`
-	DurationSec float64  `json:"durationSec,omitempty"`
-	DownloadedAt string  `json:"downloadedAt"` // RFC3339
-	Reviewed    bool     `json:"reviewed"`    // set true by a human once listened to and tagged for an exercise
+	File         string   `json:"file"`      // path relative to frontend/public/audio/, e.g. "choir/12345.mp3"
+	Source       string   `json:"source"`    // "freesound" | "zenodo:musdb18" | "zenodo:medleydb" | ...
+	SourceID     string   `json:"sourceId"`  // Freesound sound id, Zenodo record id, etc.
+	SourceURL    string   `json:"sourceUrl"` // permalink to the original page, for attribution
+	License      string   `json:"license"`   // as reported by the source, verbatim
+	Author       string   `json:"author"`    // username / artist credit, required for CC-BY attribution
+	Tags         []string `json:"tags,omitempty"`
+	DurationSec  float64  `json:"durationSec,omitempty"`
+	DownloadedAt string   `json:"downloadedAt"` // RFC3339
+	Reviewed     bool     `json:"reviewed"`     // set true by a human once listened to and tagged for an exercise
 }
 
 func Load(path string) ([]Entry, error) {

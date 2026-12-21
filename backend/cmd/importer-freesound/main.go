@@ -131,12 +131,12 @@ func search(query, filter string, limit int, apiKey string) ([]freesoundSound, e
 	}
 	q.Set("fields", "id,name,username,license,duration,tags,previews,description")
 	q.Set("page_size", fmt.Sprintf("%d", limit))
-	q.Set("token", apiKey)
-
 	req, err := http.NewRequest(http.MethodGet, searchURL+"?"+q.Encode(), nil)
 	if err != nil {
 		return nil, err
 	}
+	// Header rather than ?token=: keeps the key out of URLs and logs.
+	req.Header.Set("Authorization", "Token "+apiKey)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err

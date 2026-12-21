@@ -97,8 +97,8 @@ func main() {
 			continue
 		}
 		destPath := filepath.Join(*outDir, f.Key)
-		downloadURL := directDownloadURL(*record, f.Key, token)
-		if err := downloadFile(downloadURL, destPath); err != nil {
+		downloadURL := directDownloadURL(*record, f.Key)
+		if err := downloadFile(downloadURL, token, destPath); err != nil {
 			fmt.Printf("  FAILED %s: %v\n", f.Key, err)
 			continue
 		}
@@ -132,10 +132,7 @@ func main() {
 
 func fetchRecord(record, token string) (*recordResponse, error) {
 	u := fmt.Sprintf("https://zenodo.org/api/records/%s", url.PathEscape(record))
-	if token != "" {
-		u += "?access_token=" + url.QueryEscape(token)
-	}
-	res, err := http.Get(u)
+	res, err := get(u, token)
 	if err != nil {
 		return nil, err
 	}
@@ -154,16 +151,26 @@ func fetchRecord(record, token string) (*recordResponse, error) {
 // directDownloadURL uses Zenodo's stable public download URL pattern
 // rather than trusting the record API's `links.self`, since that field's
 // shape has changed across Zenodo API versions.
-func directDownloadURL(record, key, token string) string {
-	u := fmt.Sprintf("https://zenodo.org/records/%s/files/%s?download=1", url.PathEscape(record), url.PathEscape(key))
-	if token != "" {
-		u += "&access_token=" + url.QueryEscape(token)
+// get sends the token as a Bearer header rather than ?access_token=, which
+// keeps it out of URLs and logs. Public records need no token.
+func get(u, token string) (*http.Response, error) {
+	req, err := http.NewRequest(http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
 	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	return http.DefaultClient.Do(req)
+}
+
+func directDownloadURL(record, key string) string {
+	u := fmt.Sprintf("https://zenodo.org/records/%s/files/%s?download=1", url.PathEscape(record), url.PathEscape(key))
 	return u
 }
 
-func downloadFile(rawURL, destPath string) error {
-	res, err := http.Get(rawURL)
+func downloadFile(rawURL, token, destPath string) error {
+	res, err := get(rawURL, token)
 	if err != nil {
 		return err
 	}
