@@ -907,16 +907,76 @@ input[type="range"].bare::-moz-range-thumb {
   background: var(--accent);
 }
 
-.eq-curve {
+.eq-graph {
+  position: relative;
   width: 100%;
-  height: 110px;
+  height: 180px;
   border-radius: 6px;
   background: oklch(17% 0.02 258);
+  touch-action: none;
+}
+.eq-graph svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.eq-tick {
+  position: absolute;
+  bottom: 3px;
+  transform: translateX(4px);
+  font-size: 10px;
+  color: var(--nav-text-dim);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.eq-tick--db {
+  bottom: auto;
+  left: 4px;
+  transform: translateY(-50%);
+}
+.eq-node {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 10px var(--font-body);
+  color: #fff;
+  background: var(--nav-bg);
+  border: 2px solid var(--accent);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.eq-node:active {
+  cursor: grabbing;
+  background: var(--accent-strong);
+}
+.eq-node--hpf {
+  border-style: dashed;
+  cursor: ew-resize;
+}
+.eq-node--off {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.eq-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--nav-text-dim);
 }
 .eq-grid {
   stroke: var(--nav-bg-soft);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
+}
+.eq-grid--minor {
+  opacity: 0.5;
 }
 .eq-path {
   fill: none;
