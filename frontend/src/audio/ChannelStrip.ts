@@ -1,8 +1,16 @@
 import { createGate, type Gate, type GateParams } from "./AudioEngine";
 
 // One console input channel, in the processing order of a real desk
-// (SQ6-style): Trim -> HPF -> Gate -> 4-band PEQ -> Compressor -> Limiter
-// -> Fader -> Pan. Each section has an IN switch.
+// (SQ6-style): Trim -> HPF -> Gate -> 4-band PEQ -> Compressor -> 31-band
+// GEQ -> Limiter -> Fader -> Pan. Each section has an IN switch. (On a desk the
+// GEQ lives on the outputs; here it sits before the limiter, which stays last.)
+
+/** ISO 1/3-octave centres, as printed on a 31-band graphic EQ. */
+export const GEQ_FREQS = [
+  20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500,
+  3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000,
+];
+const GEQ_Q = 4.32; // constant-Q, 1/3-octave bandwidth
 
 export interface EqBandState {
   type: BiquadFilterType;
@@ -17,6 +25,7 @@ export interface StripState {
   gate: { on: boolean } & GateParams;
   eq: { on: boolean; bands: EqBandState[] };
   comp: { on: boolean; thresholdDb: number; ratio: number; attackSec: number; releaseSec: number; makeupDb: number };
+  geq: { on: boolean; gainsDb: number[] };
   limiter: { on: boolean; ceilingDb: number };
   /** At or below FADER_MIN_DB the fader is fully closed (−∞). */
   faderDb: number;
@@ -39,6 +48,7 @@ export const DEFAULT_STRIP: StripState = {
     ],
   },
   comp: { on: false, thresholdDb: -20, ratio: 4, attackSec: 0.01, releaseSec: 0.15, makeupDb: 0 },
+  geq: { on: false, gainsDb: GEQ_FREQS.map(() => 0) },
   limiter: { on: false, ceilingDb: -1 },
   faderDb: 0,
   pan: 0,
@@ -94,7 +104,8 @@ export class ChannelStrip {
   private fader: GainNode;
   private outMeter: AnalyserNode;
   private panner: StereoPannerNode;
-  private sections: Record<"hpf" | "gate" | "eq" | "comp" | "limiter", Section>;
+  private geqBands: BiquadFilterNode[];
+  private sections: Record<"hpf" | "gate" | "eq" | "comp" | "geq" | "limiter", Section>;
   private scratch = new Float32Array(2048);
 
   constructor(private ctx: AudioContext, state: StripState) {
@@ -115,6 +126,15 @@ export class ChannelStrip {
     this.comp.knee.value = 0;
     this.compGain = ctx.createGain();
     this.comp.connect(this.compGain);
+
+    this.geqBands = GEQ_FREQS.map((f) => {
+      const band = ctx.createBiquadFilter();
+      band.type = "peaking";
+      band.frequency.value = f;
+      band.Q.value = GEQ_Q;
+      return band;
+    });
+    this.geqBands.reduce((a, b) => (a.connect(b), b));
 
     // Ratio-20 compressor does the musical limiting; a hard clip at the
     // ceiling catches what its envelope lets through (true brickwall).
@@ -137,6 +157,7 @@ export class ChannelStrip {
       gate: new Section(ctx, this.gate.node, this.gate.node),
       eq: new Section(ctx, this.eqBands[0], this.eqBands[this.eqBands.length - 1]),
       comp: new Section(ctx, this.comp, this.compGain),
+      geq: new Section(ctx, this.geqBands[0], this.geqBands[this.geqBands.length - 1]),
       limiter: new Section(ctx, this.limiter, this.limClip),
     };
     const s = this.sections;
@@ -144,7 +165,8 @@ export class ChannelStrip {
     s.hpf.output.connect(s.gate.input);
     s.gate.output.connect(s.eq.input);
     s.eq.output.connect(s.comp.input);
-    s.comp.output.connect(s.limiter.input);
+    s.comp.output.connect(s.geq.input);
+    s.geq.output.connect(s.limiter.input);
     s.limiter.output.connect(this.fader).connect(this.outMeter).connect(this.panner).connect(ctx.destination);
 
     this.apply(state);
@@ -199,6 +221,9 @@ export class ChannelStrip {
     set(this.comp.attack, c.attackSec);
     set(this.comp.release, c.releaseSec);
     set(this.compGain.gain, dbToGain(autoMakeupCancelDb(c.thresholdDb, c.ratio) + c.makeupDb));
+
+    this.sections.geq.setOn(state.geq.on, t);
+    state.geq.gainsDb.forEach((g, i) => set(this.geqBands[i].gain, g));
 
     this.sections.limiter.setOn(state.limiter.on, t);
     set(this.limiter.threshold, state.limiter.ceilingDb);

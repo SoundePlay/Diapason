@@ -7,6 +7,7 @@ import {
   ChannelStrip,
   DEFAULT_STRIP,
   FADER_MIN_DB,
+  GEQ_FREQS,
   stripResponseDb,
   type EqBandState,
   type StripState,
@@ -23,6 +24,7 @@ const hz = (v: number) =>
 const ms = (v: number) =>
   v < 0.01 ? `${(v * 1000).toFixed(1)} ms` : `${Math.round(v * 1000)} ms`;
 const BAND_NAMES = ["LF", "LM", "HM", "HF"];
+const geqLabel = (f: number) => (f >= 1000 ? `${f / 1000}k` : `${f}`);
 
 /** Re-renders its children every animation frame while mounted — keeps the
  * 60 fps meter updates out of the rest of the page. */
@@ -162,15 +164,17 @@ function Section({
   title,
   on,
   onToggle,
+  wide,
   children,
 }: {
   title: string;
   on?: boolean;
   onToggle?: () => void;
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className={`cs-section${on === false ? " cs-section--off" : ""}`}>
+    <section className={`cs-section${on === false ? " cs-section--off" : ""}${wide ? " cs-section--wide" : ""}`}>
       <header className="cs-head">
         <h2>{title}</h2>
         {onToggle && (
@@ -222,11 +226,13 @@ export function ConsolePage() {
       ...s,
       eq: { ...s.eq, bands: s.eq.bands.map((b, j) => (j === i ? { ...b, ...patch } : b)) },
     }));
+  const setGeq = (i: number, gainDb: number) =>
+    setState((s) => ({ ...s, geq: { ...s.geq, gainsDb: s.geq.gainsDb.map((g, j) => (j === i ? gainDb : g)) } }));
   const read =
     (f: (s: ChannelStrip) => number, idle = -60) =>
     () =>
       strip.current && source ? f(strip.current) : idle;
-  const { hpf, gate, eq, comp, limiter } = state;
+  const { hpf, gate, eq, comp, geq, limiter } = state;
 
   return (
     <div className="console-page">
@@ -491,6 +497,40 @@ export function ConsolePage() {
             onChange={(v) => set("comp", { ...comp, makeupDb: v })}
           />
           <GrMeter read={read((s) => s.compGrDb, 0)} />
+        </Section>
+
+        <Section title="GEQ 31 bandes" wide on={geq.on} onToggle={() => set("geq", { ...geq, on: !geq.on })}>
+          <div className="geq">
+            {GEQ_FREQS.map((f, i) => (
+              <label key={f} className="geq-band" title={`${geqLabel(f)} Hz : ${db(geq.gainsDb[i])}`}>
+                <input
+                  type="range"
+                  className="geq-fader"
+                  min={-12}
+                  max={12}
+                  step={0.5}
+                  value={geq.gainsDb[i]}
+                  disabled={!geq.on}
+                  aria-label={`GEQ ${geqLabel(f)} Hz`}
+                  aria-valuetext={db(geq.gainsDb[i])}
+                  onChange={(e) => setGeq(i, Number(e.target.value))}
+                  onDoubleClick={() => setGeq(i, 0)}
+                />
+                <span className="geq-freq">{geqLabel(f)}</span>
+              </label>
+            ))}
+          </div>
+          <div className="geq-foot">
+            <span className="eq-hint">±12 dB par bande, tiers d'octave. Double-clic sur un fader pour le remettre à 0.</span>
+            <button
+              type="button"
+              className="cs-in"
+              disabled={!geq.on}
+              onClick={() => set("geq", { ...geq, gainsDb: GEQ_FREQS.map(() => 0) })}
+            >
+              Flat
+            </button>
+          </div>
         </Section>
 
         <Section
