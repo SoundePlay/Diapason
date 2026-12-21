@@ -1,6 +1,7 @@
 // Self-check for grading.ts. Run: npm run check
 import { grade, type Exercise } from "./grading";
 import { readdirSync, readFileSync } from "node:fs";
+import { STEM_ROLE, VOICE } from "../audio/extracts";
 
 const dir = "src/data/exercises"; // npm runs scripts from frontend/
 const all: Exercise[] = readdirSync(dir).flatMap((f) => JSON.parse(readFileSync(`${dir}/${f}`, "utf8")));
@@ -9,6 +10,17 @@ const all: Exercise[] = readdirSync(dir).flatMap((f) => JSON.parse(readFileSync(
 for (const ex of all) {
   const r = grade(ex, ex.answer);
   if (!r.correct || Math.abs(r.score - 1) > 1e-9) throw new Error(`${ex.id}: own answer graded ${JSON.stringify(r)}`);
+}
+
+// Synthesized extracts: the JSON answer must match what the params render.
+for (const ex of all) {
+  const p = ex.params as any;
+  const ok =
+    ex.module === "presence-detection" ? ex.answer.present === p.tracks.includes(p.ask)
+    : ex.module === "instrument-role" ? p.tracks.includes(p.focus) && ex.answer.optionId === STEM_ROLE[p.focus as keyof typeof STEM_ROLE]
+    : ex.module === "choir-tessitura" ? ex.answer.optionId === p.voice && p.notes.every((n: number) => n >= VOICE[p.voice as keyof typeof VOICE].lo && n <= VOICE[p.voice as keyof typeof VOICE].hi)
+    : true;
+  if (!ok) throw new Error(`${ex.id}: answer does not match its synth params`);
 }
 
 const pick = (module: string) => all.find((e) => e.module === module)!;

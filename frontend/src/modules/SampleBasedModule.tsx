@@ -8,6 +8,7 @@ import { Feedback } from "../components/Feedback";
 import { ScoreBadge } from "../components/ScoreBadge";
 import { SamplePlayer } from "../components/SamplePlayer";
 import { recordAttempt } from "../state/sessionScore";
+import type { ExtractParams } from "../audio/extracts";
 
 interface SampleBasedModuleProps {
   moduleId: ModuleId;
@@ -22,7 +23,7 @@ interface SampleBasedModuleProps {
 const WAVE_HEIGHTS = [40, 65, 30, 72, 50, 85, 45, 60, 35, 78, 55, 42, 68, 32, 58, 48];
 
 /** Shared runner for the four sample-based recognition modules (1-4): they
- * all share the same shape — play a static audio extract, answer a QCM,
+ * all share the same shape — play an audio extract (file or synthesized), answer a QCM,
  * get graded server-side. Only the answer JSON shape and single/multi
  * selection differ, which the caller supplies. */
 export function SampleBasedModule({ moduleId, crumb, multiple, buildAnswer }: SampleBasedModuleProps) {
@@ -73,14 +74,14 @@ export function SampleBasedModule({ moduleId, crumb, multiple, buildAnswer }: Sa
       </div>
       <h1 className="exercise-title">{exercise.prompt}</h1>
 
-      {exercise.audioUrl && (
+      {(exercise.audioUrl || exercise.params != null) && (
         <div className="game-panel">
           <div className="wave">
             {WAVE_HEIGHTS.map((h, i) => (
               <div key={i} className="bar" style={{ height: `${h}%` }} />
             ))}
           </div>
-          <SamplePlayer url={exercise.audioUrl} />
+          <SamplePlayer key={exercise.id} url={exercise.audioUrl} params={exercise.params as ExtractParams | undefined} />
         </div>
       )}
 

@@ -2,31 +2,307 @@
   {
     "id": "instr-role-1",
     "module": "instrument-role",
-    "prompt": "Concentre-toi sur la basse dans ce mix. Quelle est sa fonction dans l'arrangement ?",
-    "audioUrl": "/audio/mix/pop_track_bass_focus_01.mp3",
+    "prompt": "Un instrument est mis en avant (plus fort) dans ce mix. Quelle est sa fonction dans l'arrangement ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "snare",
+        "hihat",
+        "bass",
+        "keys",
+        "lead"
+      ],
+      "focus": "bass"
+    },
     "options": [
-      { "id": "melody", "label": "Mélodie" },
-      { "id": "harmony", "label": "Harmonie" },
-      { "id": "bassline", "label": "Ligne de basse" },
-      { "id": "rhythm", "label": "Rythmique" },
-      { "id": "texture", "label": "Texture / pad" }
+      {
+        "id": "melody",
+        "label": "Mélodie"
+      },
+      {
+        "id": "harmony",
+        "label": "Harmonie"
+      },
+      {
+        "id": "bassline",
+        "label": "Ligne de basse"
+      },
+      {
+        "id": "rhythm",
+        "label": "Rythmique"
+      }
     ],
-    "answer": { "optionId": "bassline" },
-    "explanation": "La basse joue les fondamentales de l'harmonie en suivant le rythme — c'est la ligne de basse classique."
+    "answer": {
+      "optionId": "bassline"
+    },
+    "explanation": "L'instrument mis en avant est la basse : il joue les fondamentales des accords (La, Fa, Do, Sol) dans le grave, en rythme : c'est la ligne de basse."
   },
   {
     "id": "instr-role-2",
     "module": "instrument-role",
-    "prompt": "Concentre-toi sur les cordes dans ce mix. Quelle est leur fonction dans l'arrangement ?",
-    "audioUrl": "/audio/mix/ballad_strings_focus_01.mp3",
+    "prompt": "Un instrument est mis en avant (plus fort) dans ce mix. Quelle est sa fonction dans l'arrangement ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "snare",
+        "hihat",
+        "bass",
+        "keys",
+        "lead"
+      ],
+      "focus": "keys"
+    },
     "options": [
-      { "id": "melody", "label": "Mélodie" },
-      { "id": "harmony", "label": "Harmonie" },
-      { "id": "bassline", "label": "Ligne de basse" },
-      { "id": "rhythm", "label": "Rythmique" },
-      { "id": "texture", "label": "Texture / pad" }
+      {
+        "id": "melody",
+        "label": "Mélodie"
+      },
+      {
+        "id": "harmony",
+        "label": "Harmonie"
+      },
+      {
+        "id": "bassline",
+        "label": "Ligne de basse"
+      },
+      {
+        "id": "rhythm",
+        "label": "Rythmique"
+      }
     ],
-    "answer": { "optionId": "texture" },
-    "explanation": "Les cordes jouent des nappes longues et soutenues, sans motif rythmique marqué : c'est une fonction de texture/pad."
+    "answer": {
+      "optionId": "harmony"
+    },
+    "explanation": "L'instrument mis en avant est les claviers : il tient des accords complets (Am–F–C–G) sur toute la mesure : fonction harmonique."
+  },
+  {
+    "id": "instr-role-3",
+    "module": "instrument-role",
+    "prompt": "Un instrument est mis en avant (plus fort) dans ce mix. Quelle est sa fonction dans l'arrangement ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "snare",
+        "hihat",
+        "bass",
+        "keys",
+        "lead"
+      ],
+      "focus": "lead"
+    },
+    "options": [
+      {
+        "id": "melody",
+        "label": "Mélodie"
+      },
+      {
+        "id": "harmony",
+        "label": "Harmonie"
+      },
+      {
+        "id": "bassline",
+        "label": "Ligne de basse"
+      },
+      {
+        "id": "rhythm",
+        "label": "Rythmique"
+      }
+    ],
+    "answer": {
+      "optionId": "melody"
+    },
+    "explanation": "L'instrument mis en avant est le lead : il joue une phrase de notes successives dans l'aigu, que l'on pourrait chanter : c'est la mélodie."
+  },
+  {
+    "id": "instr-role-4",
+    "module": "instrument-role",
+    "prompt": "Un instrument est mis en avant (plus fort) dans ce mix. Quelle est sa fonction dans l'arrangement ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "snare",
+        "hihat",
+        "bass",
+        "keys",
+        "lead"
+      ],
+      "focus": "hihat"
+    },
+    "options": [
+      {
+        "id": "melody",
+        "label": "Mélodie"
+      },
+      {
+        "id": "harmony",
+        "label": "Harmonie"
+      },
+      {
+        "id": "bassline",
+        "label": "Ligne de basse"
+      },
+      {
+        "id": "rhythm",
+        "label": "Rythmique"
+      }
+    ],
+    "answer": {
+      "optionId": "rhythm"
+    },
+    "explanation": "L'instrument mis en avant est le charleston (hi-hat) : il joue un motif percussif répété qui marque la pulsation : fonction rythmique."
+  },
+  {
+    "id": "instr-role-5",
+    "module": "instrument-role",
+    "prompt": "Un instrument est mis en avant (plus fort) dans ce mix. Quelle est sa fonction dans l'arrangement ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "snare",
+        "bass",
+        "keys",
+        "lead"
+      ],
+      "focus": "kick"
+    },
+    "options": [
+      {
+        "id": "melody",
+        "label": "Mélodie"
+      },
+      {
+        "id": "harmony",
+        "label": "Harmonie"
+      },
+      {
+        "id": "bassline",
+        "label": "Ligne de basse"
+      },
+      {
+        "id": "rhythm",
+        "label": "Rythmique"
+      }
+    ],
+    "answer": {
+      "optionId": "rhythm"
+    },
+    "explanation": "L'instrument mis en avant est la grosse caisse (kick) : il joue un motif percussif répété qui marque la pulsation : fonction rythmique."
+  },
+  {
+    "id": "instr-role-6",
+    "module": "instrument-role",
+    "prompt": "Un instrument est mis en avant (plus fort) dans ce mix. Quelle est sa fonction dans l'arrangement ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "bass",
+        "keys",
+        "lead"
+      ],
+      "focus": "bass"
+    },
+    "options": [
+      {
+        "id": "melody",
+        "label": "Mélodie"
+      },
+      {
+        "id": "harmony",
+        "label": "Harmonie"
+      },
+      {
+        "id": "bassline",
+        "label": "Ligne de basse"
+      },
+      {
+        "id": "rhythm",
+        "label": "Rythmique"
+      }
+    ],
+    "answer": {
+      "optionId": "bassline"
+    },
+    "explanation": "L'instrument mis en avant est la basse : il joue les fondamentales des accords (La, Fa, Do, Sol) dans le grave, en rythme : c'est la ligne de basse."
+  },
+  {
+    "id": "instr-role-7",
+    "module": "instrument-role",
+    "prompt": "Un instrument est mis en avant (plus fort) dans ce mix. Quelle est sa fonction dans l'arrangement ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "snare",
+        "hihat",
+        "bass",
+        "lead"
+      ],
+      "focus": "lead"
+    },
+    "options": [
+      {
+        "id": "melody",
+        "label": "Mélodie"
+      },
+      {
+        "id": "harmony",
+        "label": "Harmonie"
+      },
+      {
+        "id": "bassline",
+        "label": "Ligne de basse"
+      },
+      {
+        "id": "rhythm",
+        "label": "Rythmique"
+      }
+    ],
+    "answer": {
+      "optionId": "melody"
+    },
+    "explanation": "L'instrument mis en avant est le lead : il joue une phrase de notes successives dans l'aigu, que l'on pourrait chanter : c'est la mélodie."
+  },
+  {
+    "id": "instr-role-8",
+    "module": "instrument-role",
+    "prompt": "Un instrument est mis en avant (plus fort) dans ce mix. Quelle est sa fonction dans l'arrangement ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "snare",
+        "hihat",
+        "bass",
+        "keys"
+      ],
+      "focus": "keys"
+    },
+    "options": [
+      {
+        "id": "melody",
+        "label": "Mélodie"
+      },
+      {
+        "id": "harmony",
+        "label": "Harmonie"
+      },
+      {
+        "id": "bassline",
+        "label": "Ligne de basse"
+      },
+      {
+        "id": "rhythm",
+        "label": "Rythmique"
+      }
+    ],
+    "answer": {
+      "optionId": "harmony"
+    },
+    "explanation": "L'instrument mis en avant est les claviers : il tient des accords complets (Am–F–C–G) sur toute la mesure : fonction harmonique."
   }
 ]

@@ -2,37 +2,302 @@
   {
     "id": "presence-1",
     "module": "presence-detection",
-    "prompt": "Est-ce qu'il y a un piano dans cet extrait ?",
-    "audioUrl": "/audio/mix/pop_track_01.mp3",
+    "prompt": "Est-ce qu'il y a une basse dans cet extrait ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "snare",
+        "hihat",
+        "bass",
+        "keys"
+      ],
+      "ask": "bass"
+    },
     "options": [
-      { "id": "yes", "label": "Oui" },
-      { "id": "no", "label": "Non" }
+      {
+        "id": "yes",
+        "label": "Oui"
+      },
+      {
+        "id": "no",
+        "label": "Non"
+      }
     ],
-    "answer": { "present": true },
-    "explanation": "Un piano acoustique joue des accords en arrière-plan à partir de la deuxième mesure."
+    "answer": {
+      "present": true
+    },
+    "explanation": "Oui : l'extrait contient la grosse caisse (kick), la caisse claire, le charleston (hi-hat), la basse, les claviers."
   },
   {
     "id": "presence-2",
     "module": "presence-detection",
-    "prompt": "Est-ce qu'il y a un saxophone dans cet extrait ?",
-    "audioUrl": "/audio/mix/rock_band_01.mp3",
+    "prompt": "Est-ce qu'il y a une basse dans cet extrait ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "snare",
+        "hihat",
+        "keys",
+        "lead"
+      ],
+      "ask": "bass"
+    },
     "options": [
-      { "id": "yes", "label": "Oui" },
-      { "id": "no", "label": "Non" }
+      {
+        "id": "yes",
+        "label": "Oui"
+      },
+      {
+        "id": "no",
+        "label": "Non"
+      }
     ],
-    "answer": { "present": false },
-    "explanation": "Aucun saxophone n'est présent — la formation est un power trio guitare/basse/batterie."
+    "answer": {
+      "present": false
+    },
+    "explanation": "Non : l'extrait contient la grosse caisse (kick), la caisse claire, le charleston (hi-hat), les claviers, le lead."
   },
   {
     "id": "presence-3",
     "module": "presence-detection",
-    "prompt": "Est-ce qu'il y a une guitare acoustique dans cet extrait ?",
-    "audioUrl": "/audio/mix/folk_track_01.mp3",
+    "prompt": "Est-ce qu'il y a un charleston (hi-hat) dans cet extrait ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "snare",
+        "bass",
+        "keys",
+        "lead"
+      ],
+      "ask": "hihat"
+    },
     "options": [
-      { "id": "yes", "label": "Oui" },
-      { "id": "no", "label": "Non" }
+      {
+        "id": "yes",
+        "label": "Oui"
+      },
+      {
+        "id": "no",
+        "label": "Non"
+      }
     ],
-    "answer": { "present": true },
-    "explanation": "La guitare acoustique porte l'essentiel de l'accompagnement harmonique et rythmique."
+    "answer": {
+      "present": false
+    },
+    "explanation": "Non : l'extrait contient la grosse caisse (kick), la caisse claire, la basse, les claviers, le lead."
+  },
+  {
+    "id": "presence-4",
+    "module": "presence-detection",
+    "prompt": "Est-ce qu'il y a un charleston (hi-hat) dans cet extrait ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "snare",
+        "hihat",
+        "bass",
+        "keys",
+        "lead"
+      ],
+      "ask": "hihat"
+    },
+    "options": [
+      {
+        "id": "yes",
+        "label": "Oui"
+      },
+      {
+        "id": "no",
+        "label": "Non"
+      }
+    ],
+    "answer": {
+      "present": true
+    },
+    "explanation": "Oui : l'extrait contient la grosse caisse (kick), la caisse claire, le charleston (hi-hat), la basse, les claviers, le lead."
+  },
+  {
+    "id": "presence-5",
+    "module": "presence-detection",
+    "prompt": "Est-ce qu'il y a des accords de claviers dans cet extrait ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "snare",
+        "hihat",
+        "bass",
+        "lead"
+      ],
+      "ask": "keys"
+    },
+    "options": [
+      {
+        "id": "yes",
+        "label": "Oui"
+      },
+      {
+        "id": "no",
+        "label": "Non"
+      }
+    ],
+    "answer": {
+      "present": false
+    },
+    "explanation": "Non : l'extrait contient la grosse caisse (kick), la caisse claire, le charleston (hi-hat), la basse, le lead."
+  },
+  {
+    "id": "presence-6",
+    "module": "presence-detection",
+    "prompt": "Est-ce qu'il y a des accords de claviers dans cet extrait ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "bass",
+        "keys",
+        "lead"
+      ],
+      "ask": "keys"
+    },
+    "options": [
+      {
+        "id": "yes",
+        "label": "Oui"
+      },
+      {
+        "id": "no",
+        "label": "Non"
+      }
+    ],
+    "answer": {
+      "present": true
+    },
+    "explanation": "Oui : l'extrait contient la basse, les claviers, le lead."
+  },
+  {
+    "id": "presence-7",
+    "module": "presence-detection",
+    "prompt": "Est-ce qu'il y a une caisse claire dans cet extrait ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "hihat",
+        "bass",
+        "keys",
+        "lead"
+      ],
+      "ask": "snare"
+    },
+    "options": [
+      {
+        "id": "yes",
+        "label": "Oui"
+      },
+      {
+        "id": "no",
+        "label": "Non"
+      }
+    ],
+    "answer": {
+      "present": false
+    },
+    "explanation": "Non : l'extrait contient la grosse caisse (kick), le charleston (hi-hat), la basse, les claviers, le lead."
+  },
+  {
+    "id": "presence-8",
+    "module": "presence-detection",
+    "prompt": "Est-ce qu'il y a une mélodie lead dans cet extrait ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "snare",
+        "hihat",
+        "bass",
+        "keys",
+        "lead"
+      ],
+      "ask": "lead"
+    },
+    "options": [
+      {
+        "id": "yes",
+        "label": "Oui"
+      },
+      {
+        "id": "no",
+        "label": "Non"
+      }
+    ],
+    "answer": {
+      "present": true
+    },
+    "explanation": "Oui : l'extrait contient la grosse caisse (kick), la caisse claire, le charleston (hi-hat), la basse, les claviers, le lead."
+  },
+  {
+    "id": "presence-9",
+    "module": "presence-detection",
+    "prompt": "Est-ce qu'il y a une grosse caisse (kick) dans cet extrait ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "snare",
+        "hihat",
+        "bass",
+        "keys",
+        "lead"
+      ],
+      "ask": "kick"
+    },
+    "options": [
+      {
+        "id": "yes",
+        "label": "Oui"
+      },
+      {
+        "id": "no",
+        "label": "Non"
+      }
+    ],
+    "answer": {
+      "present": false
+    },
+    "explanation": "Non : l'extrait contient la caisse claire, le charleston (hi-hat), la basse, les claviers, le lead."
+  },
+  {
+    "id": "presence-10",
+    "module": "presence-detection",
+    "prompt": "Est-ce qu'il y a une caisse claire dans cet extrait ?",
+    "params": {
+      "synth": "tracks",
+      "tracks": [
+        "kick",
+        "snare",
+        "hihat",
+        "bass",
+        "keys",
+        "lead"
+      ],
+      "ask": "snare"
+    },
+    "options": [
+      {
+        "id": "yes",
+        "label": "Oui"
+      },
+      {
+        "id": "no",
+        "label": "Non"
+      }
+    ],
+    "answer": {
+      "present": true
+    },
+    "explanation": "Oui : l'extrait contient la grosse caisse (kick), la caisse claire, le charleston (hi-hat), la basse, les claviers, le lead."
   }
 ]

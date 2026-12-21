@@ -2,29 +2,337 @@
   {
     "id": "choir-1",
     "module": "choir-tessitura",
-    "prompt": "Écoute cet extrait choral. Quelle est la tessiture de la voix mise en avant ?",
-    "audioUrl": "/audio/choir/extract_soprano_01.mp3",
+    "prompt": "Écoute cette voix chantée (synthèse). Quelle est sa tessiture ?",
+    "params": {
+      "synth": "voice",
+      "voice": "soprano",
+      "vowel": "a",
+      "notes": [
+        72,
+        74,
+        76,
+        77,
+        79,
+        77,
+        76,
+        74,
+        72
+      ]
+    },
     "options": [
-      { "id": "soprano", "label": "Soprano" },
-      { "id": "alto", "label": "Alto" },
-      { "id": "tenor", "label": "Ténor" },
-      { "id": "bass", "label": "Basse" }
+      {
+        "id": "soprano",
+        "label": "Soprano"
+      },
+      {
+        "id": "alto",
+        "label": "Alto"
+      },
+      {
+        "id": "tenor",
+        "label": "Ténor"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      }
     ],
-    "answer": { "optionId": "soprano" },
-    "explanation": "La voix mise en avant chante dans le registre aigu (env. C4–A5), typique de la tessiture soprano."
+    "answer": {
+      "optionId": "soprano"
+    },
+    "explanation": "Voix de femme dans l'aigu (Sol4–La5) : soprano."
   },
   {
     "id": "choir-2",
     "module": "choir-tessitura",
-    "prompt": "Écoute cet extrait choral. Quelle est la tessiture de la voix mise en avant ?",
-    "audioUrl": "/audio/choir/extract_bass_01.mp3",
+    "prompt": "Écoute cette voix chantée (synthèse). Quelle est sa tessiture ?",
+    "params": {
+      "synth": "voice",
+      "voice": "soprano",
+      "vowel": "o",
+      "notes": [
+        76,
+        79,
+        81,
+        79,
+        76,
+        74,
+        71
+      ]
+    },
     "options": [
-      { "id": "soprano", "label": "Soprano" },
-      { "id": "alto", "label": "Alto" },
-      { "id": "tenor", "label": "Ténor" },
-      { "id": "bass", "label": "Basse" }
+      {
+        "id": "soprano",
+        "label": "Soprano"
+      },
+      {
+        "id": "alto",
+        "label": "Alto"
+      },
+      {
+        "id": "tenor",
+        "label": "Ténor"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      }
     ],
-    "answer": { "optionId": "bass" },
-    "explanation": "Le registre grave et la couleur sombre de la voix indiquent une tessiture de basse (env. E2–E4)."
+    "answer": {
+      "optionId": "soprano"
+    },
+    "explanation": "Voix de femme dans l'aigu (Sol4–La5) : soprano."
+  },
+  {
+    "id": "choir-3",
+    "module": "choir-tessitura",
+    "prompt": "Écoute cette voix chantée (synthèse). Quelle est sa tessiture ?",
+    "params": {
+      "synth": "voice",
+      "voice": "alto",
+      "vowel": "a",
+      "notes": [
+        60,
+        62,
+        64,
+        65,
+        67,
+        65,
+        64,
+        62,
+        60
+      ]
+    },
+    "options": [
+      {
+        "id": "soprano",
+        "label": "Soprano"
+      },
+      {
+        "id": "alto",
+        "label": "Alto"
+      },
+      {
+        "id": "tenor",
+        "label": "Ténor"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      }
+    ],
+    "answer": {
+      "optionId": "alto"
+    },
+    "explanation": "Voix de femme dans le médium (La3–Do5), plus sombre qu'une soprano : alto."
+  },
+  {
+    "id": "choir-4",
+    "module": "choir-tessitura",
+    "prompt": "Écoute cette voix chantée (synthèse). Quelle est sa tessiture ?",
+    "params": {
+      "synth": "voice",
+      "voice": "alto",
+      "vowel": "o",
+      "notes": [
+        64,
+        67,
+        69,
+        67,
+        64,
+        62,
+        59
+      ]
+    },
+    "options": [
+      {
+        "id": "soprano",
+        "label": "Soprano"
+      },
+      {
+        "id": "alto",
+        "label": "Alto"
+      },
+      {
+        "id": "tenor",
+        "label": "Ténor"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      }
+    ],
+    "answer": {
+      "optionId": "alto"
+    },
+    "explanation": "Voix de femme dans le médium (La3–Do5), plus sombre qu'une soprano : alto."
+  },
+  {
+    "id": "choir-5",
+    "module": "choir-tessitura",
+    "prompt": "Écoute cette voix chantée (synthèse). Quelle est sa tessiture ?",
+    "params": {
+      "synth": "voice",
+      "voice": "tenor",
+      "vowel": "a",
+      "notes": [
+        55,
+        57,
+        59,
+        60,
+        62,
+        60,
+        59,
+        57,
+        55
+      ]
+    },
+    "options": [
+      {
+        "id": "soprano",
+        "label": "Soprano"
+      },
+      {
+        "id": "alto",
+        "label": "Alto"
+      },
+      {
+        "id": "tenor",
+        "label": "Ténor"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      }
+    ],
+    "answer": {
+      "optionId": "tenor"
+    },
+    "explanation": "Voix d'homme dans le haut de son registre (Ré3–Sol4) : ténor. Même hauteur qu'une alto, mais timbre masculin."
+  },
+  {
+    "id": "choir-6",
+    "module": "choir-tessitura",
+    "prompt": "Écoute cette voix chantée (synthèse). Quelle est sa tessiture ?",
+    "params": {
+      "synth": "voice",
+      "voice": "tenor",
+      "vowel": "e",
+      "notes": [
+        57,
+        60,
+        62,
+        60,
+        57,
+        55,
+        52
+      ]
+    },
+    "options": [
+      {
+        "id": "soprano",
+        "label": "Soprano"
+      },
+      {
+        "id": "alto",
+        "label": "Alto"
+      },
+      {
+        "id": "tenor",
+        "label": "Ténor"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      }
+    ],
+    "answer": {
+      "optionId": "tenor"
+    },
+    "explanation": "Voix d'homme dans le haut de son registre (Ré3–Sol4) : ténor. Même hauteur qu'une alto, mais timbre masculin."
+  },
+  {
+    "id": "choir-7",
+    "module": "choir-tessitura",
+    "prompt": "Écoute cette voix chantée (synthèse). Quelle est sa tessiture ?",
+    "params": {
+      "synth": "voice",
+      "voice": "bass",
+      "vowel": "o",
+      "notes": [
+        43,
+        45,
+        47,
+        48,
+        50,
+        48,
+        47,
+        45,
+        43
+      ]
+    },
+    "options": [
+      {
+        "id": "soprano",
+        "label": "Soprano"
+      },
+      {
+        "id": "alto",
+        "label": "Alto"
+      },
+      {
+        "id": "tenor",
+        "label": "Ténor"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      }
+    ],
+    "answer": {
+      "optionId": "bass"
+    },
+    "explanation": "Voix d'homme dans le grave (Mi2–Do4) : basse."
+  },
+  {
+    "id": "choir-8",
+    "module": "choir-tessitura",
+    "prompt": "Écoute cette voix chantée (synthèse). Quelle est sa tessiture ?",
+    "params": {
+      "synth": "voice",
+      "voice": "bass",
+      "vowel": "a",
+      "notes": [
+        48,
+        51,
+        53,
+        51,
+        48,
+        46,
+        43
+      ]
+    },
+    "options": [
+      {
+        "id": "soprano",
+        "label": "Soprano"
+      },
+      {
+        "id": "alto",
+        "label": "Alto"
+      },
+      {
+        "id": "tenor",
+        "label": "Ténor"
+      },
+      {
+        "id": "bass",
+        "label": "Basse"
+      }
+    ],
+    "answer": {
+      "optionId": "bass"
+    },
+    "explanation": "Voix d'homme dans le grave (Mi2–Do4) : basse."
   }
 ]
