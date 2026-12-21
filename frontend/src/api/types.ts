@@ -5,7 +5,8 @@ export type ModuleId =
   | "presence-detection"
   | "frequency-id"
   | "drum-eq-match"
-  | "compression-match";
+  | "compression-match"
+  | "gate-match";
 
 export interface ModuleInfo {
   id: ModuleId;
@@ -98,5 +99,30 @@ export interface CompressorAnswer {
   thresholdDb: number;
   ratio: number;
   attackSec: number;
+  releaseSec: number;
+}
+
+// --- module 8: gate-match ---
+
+export interface GateMatchParams {
+  sourceType: "synth-drum-loop";
+  bpm: number;
+  thresholdDbMin: number;
+  thresholdDbMax: number;
+  attackSecMin: number;
+  attackSecMax: number;
+  holdSecMin: number;
+  holdSecMax: number;
+  releaseSecMin: number;
+  releaseSecMax: number;
+  /** Target gate settings, needed client-side to render the "reference"
+   * A/B voice — same trade-off as CompressionMatchParams.targetParams. */
+  targetParams: GateAnswer;
+}
+
+export interface GateAnswer {
+  thresholdDb: number;
+  attackSec: number;
+  holdSec: number;
   releaseSec: number;
 }

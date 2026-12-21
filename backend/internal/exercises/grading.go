@@ -23,6 +23,8 @@ func Grade(ex Exercise, submitted json.RawMessage) (AnswerResult, error) {
 		return gradeEQMatch(ex, submitted)
 	case ModuleCompressionMatch:
 		return gradeCompressionMatch(ex, submitted)
+	case ModuleGateMatch:
+		return gradeGateMatch(ex, submitted)
 	default:
 		return AnswerResult{}, fmt.Errorf("no grader registered for module %q", ex.Module)
 	}
@@ -234,24 +236,12 @@ func gradeCompressionMatch(ex Exercise, submitted json.RawMessage) (AnswerResult
 		return AnswerResult{}, fmt.Errorf("submitted answer: %w", err)
 	}
 
-	normDist := func(a, b, scale float64) float64 {
-		d := math.Abs(a-b) / scale
-		if d > 1 {
-			d = 1
-		}
-		return d
-	}
-	distances := []float64{
+	avgDistance := avgNormDist(
 		normDist(got.ThresholdDb, want.ThresholdDb, 24),
 		normDist(got.Ratio, want.Ratio, 10),
 		normDist(got.AttackSec, want.AttackSec, 1.0),
 		normDist(got.ReleaseSec, want.ReleaseSec, 1.0),
-	}
-	var sum float64
-	for _, d := range distances {
-		sum += d
-	}
-	avgDistance := sum / float64(len(distances))
+	)
 	score := 1 - avgDistance
 	tolerance := ex.Tolerance
 	if tolerance <= 0 {
@@ -261,7 +251,61 @@ func gradeCompressionMatch(ex Exercise, submitted json.RawMessage) (AnswerResult
 	return finish(ex, correct, score, want)
 }
 
+// --- gate matching: { threshold, attack, hold, release } ---
+// Same normalized-distance averaging as compression matching; hold and
+// release share a 1s scale with attack, threshold scales like compression.
+
+type gateAnswer struct {
+	ThresholdDb float64 `json:"thresholdDb"`
+	AttackSec   float64 `json:"attackSec"`
+	HoldSec     float64 `json:"holdSec"`
+	ReleaseSec  float64 `json:"releaseSec"`
+}
+
+func gradeGateMatch(ex Exercise, submitted json.RawMessage) (AnswerResult, error) {
+	var want, got gateAnswer
+	if err := json.Unmarshal(ex.Answer, &want); err != nil {
+		return AnswerResult{}, fmt.Errorf("stored answer: %w", err)
+	}
+	if err := json.Unmarshal(submitted, &got); err != nil {
+		return AnswerResult{}, fmt.Errorf("submitted answer: %w", err)
+	}
+
+	avgDistance := avgNormDist(
+		normDist(got.ThresholdDb, want.ThresholdDb, 24),
+		normDist(got.AttackSec, want.AttackSec, 0.3),
+		normDist(got.HoldSec, want.HoldSec, 0.5),
+		normDist(got.ReleaseSec, want.ReleaseSec, 1.0),
+	)
+	score := 1 - avgDistance
+	tolerance := ex.Tolerance
+	if tolerance <= 0 {
+		tolerance = 0.15
+	}
+	correct := avgDistance <= tolerance
+	return finish(ex, correct, score, want)
+}
+
 // --- shared helpers ---
+
+// normDist is a 0..1 distance between a and b, normalized by scale (the
+// parameter's natural range) and clamped — lets params with very different
+// units (dB, ratio, seconds) average together fairly.
+func normDist(a, b, scale float64) float64 {
+	d := math.Abs(a-b) / scale
+	if d > 1 {
+		d = 1
+	}
+	return d
+}
+
+func avgNormDist(distances ...float64) float64 {
+	var sum float64
+	for _, d := range distances {
+		sum += d
+	}
+	return sum / float64(len(distances))
+}
 
 func boolScore(correct bool) float64 {
 	if correct {

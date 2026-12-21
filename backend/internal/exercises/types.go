@@ -15,6 +15,7 @@ const (
 	ModuleFrequencyID           ModuleID = "frequency-id"
 	ModuleDrumEQMatch           ModuleID = "drum-eq-match"
 	ModuleCompressionMatch      ModuleID = "compression-match"
+	ModuleGateMatch             ModuleID = "gate-match"
 )
 
 // Module describes a training module for the module-listing endpoint.

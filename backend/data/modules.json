@@ -40,5 +40,11 @@
     "title": "Pratique de la compression",
     "description": "Régler threshold / ratio / attack / release pour faire correspondre le rendu à une référence en écoute A/B.",
     "kind": "synthesis-based"
+  },
+  {
+    "id": "gate-match",
+    "title": "Pratique du gate",
+    "description": "Régler threshold / attack / hold / release d'un noise gate pour faire correspondre le rendu à une référence en écoute A/B.",
+    "kind": "synthesis-based"
   }
 ]

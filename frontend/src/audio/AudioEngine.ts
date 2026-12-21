@@ -235,6 +235,93 @@ export class CompressedVoice {
   }
 }
 
+export interface GateParams {
+  thresholdDb: number;
+  attackSec: number;
+  holdSec: number;
+  releaseSec: number;
+}
+
+/** A looping voice run through a noise gate (threshold/attack/hold/release),
+ * for the gate-match module. There's no native GateNode, so this is a
+ * minimal hand-rolled envelope follower driving a per-sample gain.
+ * ponytail: ScriptProcessorNode is deprecated but needs no separate worklet
+ * file/asset pipeline; swap for an AudioWorkletNode if that removal ever
+ * lands. */
+export class GatedVoice {
+  private source: AudioBufferSourceNode;
+  private processor: ScriptProcessorNode;
+  private gain: GainNode;
+  private started = false;
+  private envelope = 0; // current gate gain, 0..1
+  private holdSamplesLeft = 0;
+  private params: GateParams;
+
+  constructor(
+    private ctx: AudioContext,
+    buffer: AudioBuffer,
+    initial: GateParams,
+    outputGain = 0.8,
+  ) {
+    this.params = { ...initial };
+    this.source = ctx.createBufferSource();
+    this.source.buffer = buffer;
+    this.source.loop = true;
+
+    this.processor = ctx.createScriptProcessor(1024, 1, 1);
+    this.processor.onaudioprocess = (e) => this.process(e);
+
+    this.gain = ctx.createGain();
+    this.gain.gain.value = outputGain;
+
+    this.source.connect(this.processor).connect(this.gain).connect(ctx.destination);
+  }
+
+  private process(e: AudioProcessingEvent) {
+    const input = e.inputBuffer.getChannelData(0);
+    const output = e.outputBuffer.getChannelData(0);
+    const sr = this.ctx.sampleRate;
+    const thresholdLinear = Math.pow(10, this.params.thresholdDb / 20);
+    const attackCoeff = Math.exp(-1 / (sr * Math.max(this.params.attackSec, 0.0005)));
+    const releaseCoeff = Math.exp(-1 / (sr * Math.max(this.params.releaseSec, 0.0005)));
+
+    for (let i = 0; i < input.length; i++) {
+      const sample = input[i];
+      if (Math.abs(sample) > thresholdLinear) {
+        this.holdSamplesLeft = this.params.holdSec * sr;
+      }
+      const target = this.holdSamplesLeft > 0 || Math.abs(sample) > thresholdLinear ? 1 : 0;
+      if (this.holdSamplesLeft > 0 && Math.abs(sample) <= thresholdLinear) this.holdSamplesLeft--;
+      const coeff = target > this.envelope ? attackCoeff : releaseCoeff;
+      this.envelope = target + (this.envelope - target) * coeff;
+      output[i] = sample * this.envelope;
+    }
+  }
+
+  start() {
+    if (this.started) return;
+    this.source.start();
+    this.started = true;
+  }
+
+  setParams(params: Partial<GateParams>) {
+    Object.assign(this.params, params);
+  }
+
+  stop() {
+    if (!this.started) return;
+    try {
+      this.source.stop();
+    } catch {
+      // already stopped
+    }
+    this.source.disconnect();
+    this.processor.disconnect();
+    this.gain.disconnect();
+    this.started = false;
+  }
+}
+
 /** Multi-band voice: source -> N chained BiquadFilterNode (peaking) ->
  * gain -> destination. Used by module 6 (drum EQ matching), where the
  * student adjusts several fixed-frequency bands independently. */

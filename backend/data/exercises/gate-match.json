@@ -1,0 +1,95 @@
+[
+  {
+    "id": "gate-1",
+    "module": "gate-match",
+    "prompt": "Règle threshold / attack / hold / release pour faire correspondre le rendu à la référence en écoute A/B.",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 100,
+      "thresholdDbMin": -40,
+      "thresholdDbMax": 0,
+      "attackSecMin": 0.001,
+      "attackSecMax": 0.3,
+      "holdSecMin": 0,
+      "holdSecMax": 0.5,
+      "releaseSecMin": 0.01,
+      "releaseSecMax": 1.0,
+      "targetParams": {
+        "thresholdDb": -30,
+        "attackSec": 0.001,
+        "holdSec": 0.05,
+        "releaseSec": 0.08
+      }
+    },
+    "answer": {
+      "thresholdDb": -30,
+      "attackSec": 0.001,
+      "holdSec": 0.05,
+      "releaseSec": 0.08
+    },
+    "explanation": "Gate serré façon batterie isolée : seuil assez bas pour laisser passer les coups, ouverture instantanée pour ne pas manger l'attaque, hold et release courts pour couper vite le bleed entre les coups.",
+    "tolerance": 0.15
+  },
+  {
+    "id": "gate-2",
+    "module": "gate-match",
+    "prompt": "Règle threshold / attack / hold / release pour faire correspondre le rendu à la référence en écoute A/B.",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 90,
+      "thresholdDbMin": -40,
+      "thresholdDbMax": 0,
+      "attackSecMin": 0.001,
+      "attackSecMax": 0.3,
+      "holdSecMin": 0,
+      "holdSecMax": 0.5,
+      "releaseSecMin": 0.01,
+      "releaseSecMax": 1.0,
+      "targetParams": {
+        "thresholdDb": -18,
+        "attackSec": 0.001,
+        "holdSec": 0.02,
+        "releaseSec": 0.03
+      }
+    },
+    "answer": {
+      "thresholdDb": -18,
+      "attackSec": 0.001,
+      "holdSec": 0.02,
+      "releaseSec": 0.03
+    },
+    "explanation": "Gate agressif façon toms close-mic : seuil haut pour ne garder que les coups francs, hold et release très courts pour une coupure nette entre les frappes.",
+    "tolerance": 0.15
+  },
+  {
+    "id": "gate-3",
+    "module": "gate-match",
+    "prompt": "Règle threshold / attack / hold / release pour faire correspondre le rendu à la référence en écoute A/B.",
+    "params": {
+      "sourceType": "synth-drum-loop",
+      "bpm": 110,
+      "thresholdDbMin": -40,
+      "thresholdDbMax": 0,
+      "attackSecMin": 0.001,
+      "attackSecMax": 0.3,
+      "holdSecMin": 0,
+      "holdSecMax": 0.5,
+      "releaseSecMin": 0.01,
+      "releaseSecMax": 1.0,
+      "targetParams": {
+        "thresholdDb": -34,
+        "attackSec": 0.01,
+        "holdSec": 0.2,
+        "releaseSec": 0.4
+      }
+    },
+    "answer": {
+      "thresholdDb": -34,
+      "attackSec": 0.01,
+      "holdSec": 0.2,
+      "releaseSec": 0.4
+    },
+    "explanation": "Gate doux façon bus batterie : seuil bas pour ne couper que le silence, attaque légèrement adoucie, hold et release plus longs pour laisser la résonance naturelle des fûts respirer sans claquer.",
+    "tolerance": 0.15
+  }
+]

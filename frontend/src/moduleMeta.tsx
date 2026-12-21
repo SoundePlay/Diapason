@@ -1,4 +1,4 @@
-import { Eye, Layers, Mic, SlidersHorizontal, Target, Volume2, Zap, type LucideIcon } from "lucide-react";
+import { Eye, Layers, Mic, Scissors, SlidersHorizontal, Target, Volume2, Zap, type LucideIcon } from "lucide-react";
 import type { ModuleId } from "./api/types";
 
 interface ModuleMeta {
@@ -16,4 +16,5 @@ export const MODULE_META: Record<ModuleId, ModuleMeta> = {
   "frequency-id": { icon: SlidersHorizontal, tileClass: "tile--spectrum" },
   "drum-eq-match": { icon: Layers, tileClass: "tile--spectrum" },
   "compression-match": { icon: Zap, tileClass: "tile--neutral" },
+  "gate-match": { icon: Scissors, tileClass: "tile--neutral" },
 };
