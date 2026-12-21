@@ -13,6 +13,7 @@ import { DrumEqMatchModule } from "./modules/drum-eq/DrumEqMatchModule";
 import { CompressionMatchModule } from "./modules/compression/CompressionMatchModule";
 import { GateMatchModule } from "./modules/gate/GateMatchModule";
 import { EffectIdModule } from "./modules/effect-id/EffectIdModule";
+import { ConsolePage } from "./screens/ConsolePage";
 
 export function App() {
   const [modules, setModules] = useState<ModuleInfo[]>([]);
@@ -41,6 +42,7 @@ export function App() {
         <Route path="compression-match" element={<CompressionMatchModule />} />
         <Route path="gate-match" element={<GateMatchModule />} />
         <Route path="effect-id" element={<EffectIdModule />} />
+        <Route path="console" element={<ConsolePage />} />
       </Route>
     </Routes>
   );

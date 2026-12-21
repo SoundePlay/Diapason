@@ -242,60 +242,69 @@ export interface GateParams {
   releaseSec: number;
 }
 
-/** A looping voice run through a noise gate (threshold/attack/hold/release),
- * for the gate-match module. There's no native GateNode, so this is a
- * minimal hand-rolled envelope follower driving a per-sample gain.
+export interface Gate {
+  node: ScriptProcessorNode;
+  /** Mutable — the processor reads it on every block. */
+  params: GateParams;
+  /** Current gate gain, 0 (closed) .. 1 (open), for a meter. */
+  readonly openness: number;
+}
+
+/** Noise gate (threshold/attack/hold/release). There's no native GateNode,
+ * so this is a minimal hand-rolled envelope follower driving a per-sample gain.
  * ponytail: ScriptProcessorNode is deprecated but needs no separate worklet
  * file/asset pipeline; swap for an AudioWorkletNode if that removal ever
  * lands. */
-export class GatedVoice {
-  private source: AudioBufferSourceNode;
-  private processor: ScriptProcessorNode;
-  private gain: GainNode;
-  private started = false;
-  private envelope = 0; // current gate gain, 0..1
-  private holdSamplesLeft = 0;
-  private params: GateParams;
+export function createGate(ctx: BaseAudioContext, initial: GateParams): Gate {
+  const node = ctx.createScriptProcessor(1024, 1, 1);
+  const params = { ...initial };
+  let envelope = 0;
+  let holdSamplesLeft = 0;
 
-  constructor(
-    private ctx: AudioContext,
-    buffer: AudioBuffer,
-    initial: GateParams,
-    outputGain = 0.8,
-  ) {
-    this.params = { ...initial };
-    this.source = ctx.createBufferSource();
-    this.source.buffer = buffer;
-    this.source.loop = true;
-
-    this.processor = ctx.createScriptProcessor(1024, 1, 1);
-    this.processor.onaudioprocess = (e) => this.process(e);
-
-    this.gain = ctx.createGain();
-    this.gain.gain.value = outputGain;
-
-    this.source.connect(this.processor).connect(this.gain).connect(ctx.destination);
-  }
-
-  private process(e: AudioProcessingEvent) {
+  node.onaudioprocess = (e) => {
     const input = e.inputBuffer.getChannelData(0);
     const output = e.outputBuffer.getChannelData(0);
-    const sr = this.ctx.sampleRate;
-    const thresholdLinear = Math.pow(10, this.params.thresholdDb / 20);
-    const attackCoeff = Math.exp(-1 / (sr * Math.max(this.params.attackSec, 0.0005)));
-    const releaseCoeff = Math.exp(-1 / (sr * Math.max(this.params.releaseSec, 0.0005)));
+    const sr = ctx.sampleRate;
+    const thresholdLinear = Math.pow(10, params.thresholdDb / 20);
+    const attackCoeff = Math.exp(-1 / (sr * Math.max(params.attackSec, 0.0005)));
+    const releaseCoeff = Math.exp(-1 / (sr * Math.max(params.releaseSec, 0.0005)));
 
     for (let i = 0; i < input.length; i++) {
       const sample = input[i];
-      if (Math.abs(sample) > thresholdLinear) {
-        this.holdSamplesLeft = this.params.holdSec * sr;
-      }
-      const target = this.holdSamplesLeft > 0 || Math.abs(sample) > thresholdLinear ? 1 : 0;
-      if (this.holdSamplesLeft > 0 && Math.abs(sample) <= thresholdLinear) this.holdSamplesLeft--;
-      const coeff = target > this.envelope ? attackCoeff : releaseCoeff;
-      this.envelope = target + (this.envelope - target) * coeff;
-      output[i] = sample * this.envelope;
+      const above = Math.abs(sample) > thresholdLinear;
+      if (above) holdSamplesLeft = params.holdSec * sr;
+      else if (holdSamplesLeft > 0) holdSamplesLeft--;
+      const target = above || holdSamplesLeft > 0 ? 1 : 0;
+      const coeff = target > envelope ? attackCoeff : releaseCoeff;
+      envelope = target + (envelope - target) * coeff;
+      output[i] = sample * envelope;
     }
+  };
+
+  return {
+    node,
+    params,
+    get openness() {
+      return envelope;
+    },
+  };
+}
+
+/** A looping voice run through a noise gate, for the gate-match module. */
+export class GatedVoice {
+  private source: AudioBufferSourceNode;
+  private gate: Gate;
+  private gain: GainNode;
+  private started = false;
+
+  constructor(ctx: AudioContext, buffer: AudioBuffer, initial: GateParams, outputGain = 0.8) {
+    this.source = ctx.createBufferSource();
+    this.source.buffer = buffer;
+    this.source.loop = true;
+    this.gate = createGate(ctx, initial);
+    this.gain = ctx.createGain();
+    this.gain.gain.value = outputGain;
+    this.source.connect(this.gate.node).connect(this.gain).connect(ctx.destination);
   }
 
   start() {
@@ -305,7 +314,7 @@ export class GatedVoice {
   }
 
   setParams(params: Partial<GateParams>) {
-    Object.assign(this.params, params);
+    Object.assign(this.gate.params, params);
   }
 
   stop() {
@@ -316,7 +325,7 @@ export class GatedVoice {
       // already stopped
     }
     this.source.disconnect();
-    this.processor.disconnect();
+    this.gate.node.disconnect();
     this.gain.disconnect();
     this.started = false;
   }

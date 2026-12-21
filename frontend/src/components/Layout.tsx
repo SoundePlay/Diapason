@@ -28,6 +28,9 @@ export function Layout() {
           <NavLink to="/" end className="nav-link">
             Entraînement
           </NavLink>
+          <NavLink to="/console" className="nav-link">
+            Console
+          </NavLink>
           <span className="nav-link nav-link--inert">Statistiques</span>
           <span className="nav-link nav-link--inert">Classement</span>
         </div>
