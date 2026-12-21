@@ -735,7 +735,7 @@ input[type="range"].bare::-moz-range-thumb {
 /* --- console: one channel strip --- */
 
 .console-page {
-  max-width: 1240px;
+  max-width: 1340px;
   margin: 0 auto;
   padding: 32px 24px 64px;
 }
@@ -1050,6 +1050,124 @@ input[type="range"].fader::-moz-range-thumb {
   border-radius: 3px;
   background: oklch(88% 0.005 260);
   border: 2px solid var(--nav-bg-soft);
+}
+
+/* --- console: multitrack mixer --- */
+
+.mx-legend {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  max-width: 760px;
+  font-size: 14px;
+  color: var(--text-dim);
+}
+.mixer {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto; /* a desk is wider than a phone: scroll the row, not the page */
+  padding-bottom: 6px;
+  margin-bottom: 22px;
+}
+.mx-strip {
+  flex: 0 0 auto;
+  width: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 6px 12px;
+  border-radius: 10px;
+  background: var(--nav-bg);
+  border: 2px solid transparent;
+}
+.mx-strip--sel {
+  border-color: var(--accent-strong);
+}
+.mx-strip--bus {
+  background: var(--nav-bg-soft);
+}
+.mx-strip--bus input[type="range"].fader::-webkit-slider-runnable-track,
+.mx-strip--bus .lvl-bar {
+  background: var(--nav-bg);
+}
+.mx-strip--main {
+  margin-left: 6px;
+}
+.mx-strip .fader-col {
+  margin-top: auto; /* faders line up along the bottom, as on a desk */
+}
+.mx-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 12px var(--font-display);
+  color: #fff;
+}
+.mx-kind {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--nav-text-dim);
+}
+.mx-members {
+  min-height: 28px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--nav-text-dim);
+}
+.mx-btn,
+.mx-dca,
+.mx-route {
+  border: none;
+  border-radius: 5px;
+  font: 700 11px var(--font-body);
+  color: var(--nav-text-dim);
+  background: var(--nav-bg-soft);
+  cursor: pointer;
+}
+.mx-strip--bus .mx-btn {
+  background: var(--nav-bg);
+}
+.mx-btn {
+  padding: 4px 7px;
+}
+.mx-btn.active {
+  color: #fff;
+  background: var(--accent-strong);
+}
+.mx-mute.active {
+  background: var(--danger);
+}
+.mx-route {
+  width: 100%;
+  padding: 4px;
+}
+.mx-pair,
+.mx-dcas {
+  display: flex;
+  gap: 3px;
+}
+.mx-dca {
+  width: 19px;
+  padding: 3px 0;
+}
+.mx-dca.active {
+  color: #fff;
+  background: var(--accent-strong);
+}
+.mx-sel-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.mx-sel-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
 }
 
 @media (max-width: 640px) {

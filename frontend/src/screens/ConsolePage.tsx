@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Drum, RotateCcw, Square, Waves } from "lucide-react";
+import { ArrowLeft, Play, RotateCcw, Square } from "lucide-react";
 import { useAudioEngine } from "../audio/useAudioEngine";
-import { renderDrumLoopBuffer } from "../audio/AudioEngine";
+import { Mixer, type BusState, type ChannelState, type MixState, type Route } from "../audio/Mixer";
+import { renderTracks, TRACK_NAMES } from "../audio/tracks";
 import {
-  ChannelStrip,
+  type ChannelStrip,
   DEFAULT_STRIP,
   FADER_MIN_DB,
   GEQ_FREQS,
@@ -13,8 +14,6 @@ import {
   type StripState,
 } from "../audio/ChannelStrip";
 import { Knob } from "../components/Knob";
-
-type Source = "drums" | "noise";
 
 const db = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)} dB`;
 const hz = (v: number) =>
@@ -193,31 +192,121 @@ function Section({
   );
 }
 
+const fmtFader = (v: number) => (v <= FADER_MIN_DB ? "−∞" : db(v));
+const fmtPan = (v: number) => (Math.abs(v) < 0.005 ? "C" : `${v < 0 ? "L" : "R"}${Math.round(Math.abs(v) * 100)}`);
+const ROUTE_LABEL: Record<Route, string> = { lr: "LR", g1: "Grp 1", g2: "Grp 2" };
+
+const channel = (name: string, route: Route, dcas: boolean[], pan = 0): ChannelState => ({
+  name,
+  strip: { ...DEFAULT_STRIP, pan },
+  route,
+  mute: false,
+  solo: false,
+  dcas,
+});
+const RYTHM = [true, false, false, false];
+const HARMO = [false, true, false, false];
+const INITIAL_MIX: MixState = {
+  channels: [
+    channel(TRACK_NAMES[0], "g1", RYTHM),
+    channel(TRACK_NAMES[1], "g1", RYTHM),
+    channel(TRACK_NAMES[2], "g1", RYTHM, 0.3),
+    channel(TRACK_NAMES[3], "lr", RYTHM),
+    channel(TRACK_NAMES[4], "lr", HARMO, -0.25),
+    channel(TRACK_NAMES[5], "lr", HARMO, 0.2),
+  ],
+  groups: [
+    { name: "Batterie", faderDb: 0, mute: false },
+    { name: "Groupe 2", faderDb: 0, mute: false },
+  ],
+  dcas: [
+    { name: "Rythmique", faderDb: 0, mute: false },
+    { name: "Harmonie", faderDb: 0, mute: false },
+    { name: "DCA 3", faderDb: 0, mute: false },
+    { name: "DCA 4", faderDb: 0, mute: false },
+  ],
+  main: { name: "Main LR", faderDb: 0, mute: false },
+};
+
+/** Vertical fader + optional meters, shared by every mixer strip. */
+function MixFader({
+  label,
+  value,
+  onChange,
+  meters = [],
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  meters?: { label: string; read: () => number }[];
+}) {
+  return (
+    <div className="fader-col">
+      <div className="fader-wrap">
+        <input
+          type="range"
+          className="fader"
+          aria-label={`Fader ${label}`}
+          aria-valuetext={fmtFader(value)}
+          min={FADER_MIN_DB}
+          max={10}
+          step={0.5}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          onDoubleClick={() => onChange(0)}
+        />
+        {meters.map((m) => (
+          <LevelMeter key={m.label} label={m.label} read={m.read} />
+        ))}
+      </div>
+      <span className="knob-value-text">{fmtFader(value)}</span>
+    </div>
+  );
+}
+
+function MuteButton({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  return (
+    <button type="button" className={`mx-btn mx-mute${on ? " active" : ""}`} aria-pressed={on} aria-label={`Mute ${label}`} onClick={onClick}>
+      Mute
+    </button>
+  );
+}
+
 export function ConsolePage() {
   const engine = useAudioEngine();
-  const [state, setState] = useState<StripState>(DEFAULT_STRIP);
-  const [source, setSource] = useState<Source | null>(null);
-  const strip = useRef<ChannelStrip | null>(null);
-  const buffers = useRef<Partial<Record<Source, AudioBuffer>>>({});
+  const [mix, setMix] = useState<MixState>(INITIAL_MIX);
+  const [sel, setSel] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const mixer = useRef<Mixer | null>(null);
+  const tracks = useRef<AudioBuffer[] | null>(null);
 
-  useEffect(() => strip.current?.apply(state), [state]);
-  useEffect(() => () => strip.current?.stop(), []);
+  useEffect(() => mixer.current?.apply(mix), [mix]);
+  useEffect(() => () => mixer.current?.stop(), []);
 
-  async function play(next: Source) {
-    if (source === next) {
-      strip.current?.stop();
-      setSource(null);
+  async function togglePlay() {
+    if (playing) {
+      mixer.current?.stop();
+      setPlaying(false);
       return;
     }
     const ctx = await engine.ensureContext();
-    strip.current ??= new ChannelStrip(ctx, state);
-    buffers.current[next] ??=
-      next === "drums"
-        ? await renderDrumLoopBuffer(100)
-        : engine.getPinkNoiseBuffer();
-    strip.current.play(buffers.current[next]!);
-    setSource(next);
+    mixer.current ??= new Mixer(ctx, mix);
+    tracks.current ??= await renderTracks();
+    mixer.current.play(tracks.current);
+    setPlaying(true);
   }
+
+  const state = mix.channels[sel].strip;
+  const setChannel = (i: number, patch: Partial<ChannelState>) =>
+    setMix((m) => ({ ...m, channels: m.channels.map((c, j) => (j === i ? { ...c, ...patch } : c)) }));
+  /** Updates the selected channel's processing. */
+  const setState = (u: StripState | ((s: StripState) => StripState)) =>
+    setMix((m) => ({
+      ...m,
+      channels: m.channels.map((c, j) => (j === sel ? { ...c, strip: typeof u === "function" ? u(c.strip) : u } : c)),
+    }));
+  const setBus = (kind: "groups" | "dcas", i: number, patch: Partial<BusState>) =>
+    setMix((m) => ({ ...m, [kind]: m[kind].map((b, j) => (j === i ? { ...b, ...patch } : b)) }));
 
   const set = <K extends keyof StripState>(key: K, value: StripState[K]) =>
     setState((s) => ({ ...s, [key]: value }));
@@ -228,10 +317,10 @@ export function ConsolePage() {
     }));
   const setGeq = (i: number, gainDb: number) =>
     setState((s) => ({ ...s, geq: { ...s.geq, gainsDb: s.geq.gainsDb.map((g, j) => (j === i ? gainDb : g)) } }));
-  const read =
-    (f: (s: ChannelStrip) => number, idle = -60) =>
-    () =>
-      strip.current && source ? f(strip.current) : idle;
+  const live = (f: (m: Mixer) => number, idle = -60) => () => (mixer.current && playing ? f(mixer.current) : idle);
+  const read = (f: (s: ChannelStrip) => number, idle = -60) => live((m) => f(m.strips[sel]), idle);
+  const stereo = (bus: (m: Mixer) => Mixer["main"]) =>
+    ["L", "R"].map((label, ch) => ({ label, read: live((m) => bus(m).peaksDb[ch]) }));
   const { hpf, gate, eq, comp, geq, limiter } = state;
 
   return (
@@ -240,50 +329,158 @@ export function ConsolePage() {
         <ArrowLeft className="icon" size={15} />
         Retour aux modules
       </Link>
-      <p className="exercise-crumb">Console · Tranche de voie</p>
-      <h1 className="exercise-title">
-        Une voie de console, comme sur une vraie table
-      </h1>
+      <p className="exercise-crumb">Console · Multipiste</p>
+      <h1 className="exercise-title">Une petite table de mixage, comme une SQ6</h1>
       <p className="exercise-sub">
-        Le signal traverse les sections de gauche à droite, dans l'ordre d'une
-        SQ6 : gain, coupe-bas, gate, EQ, compresseur, limiteur, fader. Premier
-        réflexe : régler le <strong>Trim</strong> pour que le meter In reste
-        hors du rouge. Ensuite active une section avec <strong>IN</strong> et
-        compare. Double-clic sur un bouton pour le remettre à zéro.
+        Six pistes jouent ensemble. <strong>Sel</strong> ouvre le traitement d'une voie en dessous (gain, coupe-bas,
+        gate, EQ, compresseur, limiteur). Chaque voie part vers le <strong>Main LR</strong> ou vers un{" "}
+        <strong>groupe</strong>. Double-clic sur un fader ou un bouton pour le remettre à zéro.
       </p>
+      <ul className="mx-legend">
+        <li>
+          <strong>Groupe</strong> : les voies y sont additionnées, puis passent par son fader. C'est un vrai bus audio
+          (on pourrait y mettre un compresseur de bus).
+        </li>
+        <li>
+          <strong>DCA</strong> : aucun son ne le traverse. Il décale à distance les faders des voies qui lui sont
+          assignées (boutons 1–4 sur chaque voie), et son Mute les coupe toutes.
+        </li>
+      </ul>
 
       <div className="panel-row console-sources">
-        <button
-          type="button"
-          className={`panel-btn${source === "drums" ? " active" : ""}`}
-          onClick={() => void play("drums")}
-        >
-          {source === "drums" ? (
-            <Square className="icon" size={16} />
-          ) : (
-            <Drum className="icon" size={16} />
-          )}
-          Batterie
+        <button type="button" className={`panel-btn${playing ? " active" : ""}`} onClick={() => void togglePlay()}>
+          {playing ? <Square className="icon" size={16} /> : <Play className="icon" size={16} />}
+          {playing ? "Stop" : "Lecture multipiste"}
         </button>
-        <button
-          type="button"
-          className={`panel-btn${source === "noise" ? " active" : ""}`}
-          onClick={() => void play("noise")}
-        >
-          {source === "noise" ? (
-            <Square className="icon" size={16} />
-          ) : (
-            <Waves className="icon" size={16} />
-          )}
-          Bruit rose
-        </button>
-        <button
-          type="button"
-          className="panel-btn console-reset"
-          onClick={() => setState(DEFAULT_STRIP)}
-        >
+        <button type="button" className="panel-btn console-reset" onClick={() => setMix(INITIAL_MIX)}>
           <RotateCcw className="icon" size={16} />
           Tout remettre à zéro
+        </button>
+      </div>
+
+      <div className="mixer" role="group" aria-label="Table de mixage">
+        {mix.channels.map((c, i) => (
+          <div key={i} className={`mx-strip${sel === i ? " mx-strip--sel" : ""}`}>
+            <span className="mx-name">{c.name}</span>
+            <button
+              type="button"
+              className={`mx-btn${sel === i ? " active" : ""}`}
+              aria-pressed={sel === i}
+              aria-label={`Sel ${c.name}`}
+              onClick={() => setSel(i)}
+            >
+              Sel
+            </button>
+            <select
+              className="mx-route"
+              aria-label={`Routing ${c.name}`}
+              value={c.route}
+              onChange={(e) => setChannel(i, { route: e.target.value as Route })}
+            >
+              {(Object.keys(ROUTE_LABEL) as Route[]).map((r) => (
+                <option key={r} value={r}>
+                  {ROUTE_LABEL[r]}
+                </option>
+              ))}
+            </select>
+            <div className="mx-dcas">
+              {c.dcas.map((on, d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className={`mx-dca${on ? " active" : ""}`}
+                  aria-pressed={on}
+                  aria-label={`${c.name} dans ${mix.dcas[d].name}`}
+                  title={mix.dcas[d].name}
+                  onClick={() => setChannel(i, { dcas: c.dcas.map((x, k) => (k === d ? !x : x)) })}
+                >
+                  {d + 1}
+                </button>
+              ))}
+            </div>
+            <Knob
+              label="Pan"
+              value={c.strip.pan}
+              min={-1}
+              max={1}
+              step={0.01}
+              bipolar
+              defaultValue={0}
+              format={fmtPan}
+              onChange={(pan) => setChannel(i, { strip: { ...c.strip, pan } })}
+            />
+            <div className="mx-pair">
+              <MuteButton on={c.mute} label={c.name} onClick={() => setChannel(i, { mute: !c.mute })} />
+              <button
+                type="button"
+                className={`mx-btn mx-solo${c.solo ? " active" : ""}`}
+                aria-pressed={c.solo}
+                aria-label={`Solo ${c.name}`}
+                onClick={() => setChannel(i, { solo: !c.solo })}
+              >
+                Solo
+              </button>
+            </div>
+            <MixFader
+              label={c.name}
+              value={c.strip.faderDb}
+              onChange={(faderDb) => setChannel(i, { strip: { ...c.strip, faderDb } })}
+              meters={[{ label: "Out", read: live((m) => m.strips[i].outputPeakDb) }]}
+            />
+          </div>
+        ))}
+
+        {mix.groups.map((g, i) => (
+          <div key={`g${i}`} className="mx-strip mx-strip--bus">
+            <span className="mx-kind">Grp {i + 1}</span>
+            <span className="mx-name">{g.name}</span>
+            <span className="mx-members">
+              {mix.channels.filter((c) => c.route === `g${i + 1}`).map((c) => c.name).join(", ") || "—"}
+            </span>
+            <MuteButton on={g.mute} label={g.name} onClick={() => setBus("groups", i, { mute: !g.mute })} />
+            <MixFader
+              label={g.name}
+              value={g.faderDb}
+              onChange={(faderDb) => setBus("groups", i, { faderDb })}
+              meters={stereo((m) => m.groups[i])}
+            />
+          </div>
+        ))}
+
+        {mix.dcas.map((d, i) => (
+          <div key={`d${i}`} className="mx-strip mx-strip--bus">
+            <span className="mx-kind">DCA {i + 1}</span>
+            <span className="mx-name">{d.name}</span>
+            <span className="mx-members">
+              {mix.channels.filter((c) => c.dcas[i]).map((c) => c.name).join(", ") || "—"}
+            </span>
+            <MuteButton on={d.mute} label={d.name} onClick={() => setBus("dcas", i, { mute: !d.mute })} />
+            <MixFader label={d.name} value={d.faderDb} onChange={(faderDb) => setBus("dcas", i, { faderDb })} />
+          </div>
+        ))}
+
+        <div className="mx-strip mx-strip--bus mx-strip--main">
+          <span className="mx-kind">Master</span>
+          <span className="mx-name">{mix.main.name}</span>
+          <span className="mx-members" />
+          <MuteButton on={mix.main.mute} label="Main" onClick={() => setMix((m) => ({ ...m, main: { ...m.main, mute: !m.main.mute } }))} />
+          <MixFader
+            label="Main"
+            value={mix.main.faderDb}
+            onChange={(faderDb) => setMix((m) => ({ ...m, main: { ...m.main, faderDb } }))}
+            meters={stereo((m) => m.main)}
+          />
+        </div>
+      </div>
+
+      <div className="mx-sel-head">
+        <h2>Traitement : {mix.channels[sel].name}</h2>
+        <button
+          type="button"
+          className="cs-in"
+          onClick={() => setState((s) => ({ ...DEFAULT_STRIP, faderDb: s.faderDb, pan: s.pan }))}
+        >
+          Remettre la voie à zéro
         </button>
       </div>
 
@@ -552,45 +749,6 @@ export function ConsolePage() {
           <GrMeter read={read((s) => s.limiterGrDb, 0)} />
         </Section>
 
-        <Section title="Sortie">
-          <div className="fader-col">
-            <div className="fader-wrap">
-              <input
-                type="range"
-                className="fader"
-                aria-label="Fader"
-                aria-valuetext={
-                  state.faderDb <= FADER_MIN_DB ? "−∞" : db(state.faderDb)
-                }
-                min={FADER_MIN_DB}
-                max={10}
-                step={0.5}
-                value={state.faderDb}
-                onChange={(e) => set("faderDb", Number(e.target.value))}
-                onDoubleClick={() => set("faderDb", 0)}
-              />
-              <LevelMeter label="Out" read={read((s) => s.outputPeakDb)} />
-            </div>
-            <span className="knob-value-text">
-              {state.faderDb <= FADER_MIN_DB ? "−∞" : db(state.faderDb)}
-            </span>
-          </div>
-          <Knob
-            label="Pan"
-            value={state.pan}
-            min={-1}
-            max={1}
-            step={0.01}
-            bipolar
-            defaultValue={0}
-            format={(v) =>
-              Math.abs(v) < 0.005
-                ? "C"
-                : `${v < 0 ? "L" : "R"}${Math.round(Math.abs(v) * 100)}`
-            }
-            onChange={(v) => set("pan", v)}
-          />
-        </Section>
       </div>
     </div>
   );

@@ -17,6 +17,7 @@ export class AudioEngine {
     if (!this.ctx) {
       this.ctx = new AudioContext();
     }
+    await loadGateWorklet(this.ctx);
     if (this.ctx.state === "suspended") {
       await this.ctx.resume();
     }
@@ -243,49 +244,72 @@ export interface GateParams {
 }
 
 export interface Gate {
-  node: ScriptProcessorNode;
-  /** Mutable — the processor reads it on every block. */
-  params: GateParams;
+  node: AudioNode;
+  set(params: Partial<GateParams>): void;
   /** Current gate gain, 0 (closed) .. 1 (open), for a meter. */
   readonly openness: number;
 }
 
-/** Noise gate (threshold/attack/hold/release). There's no native GateNode,
- * so this is a minimal hand-rolled envelope follower driving a per-sample gain.
- * ponytail: ScriptProcessorNode is deprecated but needs no separate worklet
- * file/asset pipeline; swap for an AudioWorkletNode if that removal ever
- * lands. */
-export function createGate(ctx: BaseAudioContext, initial: GateParams): Gate {
-  const node = ctx.createScriptProcessor(1024, 1, 1);
-  const params = { ...initial };
-  let envelope = 0;
-  let holdSamplesLeft = 0;
-
-  node.onaudioprocess = (e) => {
-    const input = e.inputBuffer.getChannelData(0);
-    const output = e.outputBuffer.getChannelData(0);
-    const sr = ctx.sampleRate;
-    const thresholdLinear = Math.pow(10, params.thresholdDb / 20);
-    const attackCoeff = Math.exp(-1 / (sr * Math.max(params.attackSec, 0.0005)));
-    const releaseCoeff = Math.exp(-1 / (sr * Math.max(params.releaseSec, 0.0005)));
-
+// Noise gate (threshold/attack/hold/release) as an AudioWorklet: no native
+// GateNode exists, and a worklet adds no latency (a ScriptProcessor's ~20 ms
+// would flam a gated kick against the other tracks of the mixer).
+const GATE_WORKLET = `
+registerProcessor("diapason-gate", class extends AudioWorkletProcessor {
+  constructor(opts) {
+    super();
+    this.p = opts.processorOptions;
+    this.env = 0; this.hold = 0; this.blocks = 0;
+    this.port.onmessage = (e) => Object.assign(this.p, e.data);
+  }
+  process(inputs, outputs) {
+    const input = inputs[0][0], output = outputs[0][0];
+    if (!input) return true;
+    const p = this.p;
+    const thr = Math.pow(10, p.thresholdDb / 20);
+    const att = Math.exp(-1 / (sampleRate * Math.max(p.attackSec, 0.0005)));
+    const rel = Math.exp(-1 / (sampleRate * Math.max(p.releaseSec, 0.0005)));
     for (let i = 0; i < input.length; i++) {
-      const sample = input[i];
-      const above = Math.abs(sample) > thresholdLinear;
-      if (above) holdSamplesLeft = params.holdSec * sr;
-      else if (holdSamplesLeft > 0) holdSamplesLeft--;
-      const target = above || holdSamplesLeft > 0 ? 1 : 0;
-      const coeff = target > envelope ? attackCoeff : releaseCoeff;
-      envelope = target + (envelope - target) * coeff;
-      output[i] = sample * envelope;
+      const above = Math.abs(input[i]) > thr;
+      if (above) this.hold = p.holdSec * sampleRate; else if (this.hold > 0) this.hold--;
+      const target = above || this.hold > 0 ? 1 : 0;
+      this.env = target + (this.env - target) * (target > this.env ? att : rel);
+      output[i] = input[i] * this.env;
     }
-  };
+    if (++this.blocks % 8 === 0) this.port.postMessage(this.env);
+    return true;
+  }
+});`;
 
+const gateModuleLoaded = new WeakMap<BaseAudioContext, Promise<void>>();
+
+/** Registers the gate processor on `ctx`. Called by AudioEngine.ensureContext,
+ * so every caller that awaited it can use createGate synchronously. */
+export function loadGateWorklet(ctx: BaseAudioContext): Promise<void> {
+  let p = gateModuleLoaded.get(ctx);
+  if (!p) {
+    const url = URL.createObjectURL(new Blob([GATE_WORKLET], { type: "text/javascript" }));
+    p = ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
+    gateModuleLoaded.set(ctx, p);
+  }
+  return p;
+}
+
+export function createGate(ctx: BaseAudioContext, initial: GateParams): Gate {
+  const node = new AudioWorkletNode(ctx, "diapason-gate", {
+    numberOfInputs: 1,
+    numberOfOutputs: 1,
+    outputChannelCount: [1],
+    channelCount: 1,
+    channelCountMode: "explicit",
+    processorOptions: { ...initial },
+  });
+  let openness = 0;
+  node.port.onmessage = (e) => (openness = e.data);
   return {
     node,
-    params,
+    set: (params) => node.port.postMessage(params),
     get openness() {
-      return envelope;
+      return openness;
     },
   };
 }
@@ -314,7 +338,7 @@ export class GatedVoice {
   }
 
   setParams(params: Partial<GateParams>) {
-    Object.assign(this.gate.params, params);
+    this.gate.set(params);
   }
 
   stop() {
@@ -402,10 +426,14 @@ export class MultiBandVoice {
  * modules 6 and 7 need no sample bank. Rendered once via OfflineAudioContext
  * into a reusable AudioBuffer.
  */
-export async function renderDrumLoopBuffer(bpm: number): Promise<AudioBuffer> {
+export type DrumPart = "kick" | "snare" | "hihat";
+
+export async function renderDrumLoopBuffer(
+  bpm: number,
+  { bars = 2, parts = ["kick", "snare", "hihat"] as DrumPart[] } = {},
+): Promise<AudioBuffer> {
   const sampleRate = 44100;
   const beatsPerBar = 4;
-  const bars = 2;
   const secPerBeat = 60 / bpm;
   const totalSec = secPerBeat * beatsPerBar * bars;
   const offline = new OfflineAudioContext(1, Math.ceil(sampleRate * totalSec), sampleRate);
@@ -448,10 +476,12 @@ export async function renderDrumLoopBuffer(bpm: number): Promise<AudioBuffer> {
   for (let bar = 0; bar < bars; bar++) {
     for (let beat = 0; beat < beatsPerBar; beat++) {
       const beatTime = (bar * beatsPerBar + beat) * secPerBeat;
-      if (beat === 0 || beat === 2) kickAt(beatTime);
-      if (beat === 1 || beat === 3) snareAt(beatTime);
-      hihatAt(beatTime);
-      hihatAt(beatTime + secPerBeat / 2);
+      if (parts.includes("kick") && (beat === 0 || beat === 2)) kickAt(beatTime);
+      if (parts.includes("snare") && (beat === 1 || beat === 3)) snareAt(beatTime);
+      if (parts.includes("hihat")) {
+        hihatAt(beatTime);
+        hihatAt(beatTime + secPerBeat / 2);
+      }
     }
   }
 

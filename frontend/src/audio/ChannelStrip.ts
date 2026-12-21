@@ -54,7 +54,15 @@ export const DEFAULT_STRIP: StripState = {
   pan: 0,
 };
 
-const dbToGain = (db: number) => Math.pow(10, db / 20);
+export const dbToGain = (db: number) => Math.pow(10, db / 20);
+
+/** Peak of an analyser's current block, dBFS (scratch must be fftSize long). */
+export function peakDb(analyser: AnalyserNode, scratch: Float32Array<ArrayBuffer>) {
+  analyser.getFloatTimeDomainData(scratch);
+  let peak = 0;
+  for (const v of scratch) peak = Math.max(peak, Math.abs(v));
+  return 20 * Math.log10(peak || 1e-6);
+}
 
 /** DynamicsCompressorNode silently adds makeup gain of −0.6·T·(1−1/R) dB
  * (spec's fullRangeGain^−0.6; measured identical in Chrome, knee 0). Real
@@ -108,7 +116,7 @@ export class ChannelStrip {
   private sections: Record<"hpf" | "gate" | "eq" | "comp" | "geq" | "limiter", Section>;
   private scratch = new Float32Array(2048);
 
-  constructor(private ctx: AudioContext, state: StripState) {
+  constructor(private ctx: AudioContext, state: StripState, output: AudioNode = ctx.destination) {
     this.trim = ctx.createGain();
     this.inMeter = ctx.createAnalyser();
     this.inMeter.fftSize = 2048;
@@ -167,18 +175,25 @@ export class ChannelStrip {
     s.eq.output.connect(s.comp.input);
     s.comp.output.connect(s.geq.input);
     s.geq.output.connect(s.limiter.input);
-    s.limiter.output.connect(this.fader).connect(this.outMeter).connect(this.panner).connect(ctx.destination);
+    s.limiter.output.connect(this.fader).connect(this.outMeter).connect(this.panner).connect(output);
 
     this.apply(state);
   }
 
-  play(buffer: AudioBuffer) {
+  /** Sends the post-pan signal to another bus (Main LR or a group). */
+  route(dest: AudioNode) {
+    this.panner.disconnect();
+    this.panner.connect(dest);
+  }
+
+  /** `when` (context time) lets several strips start sample-aligned. */
+  play(buffer: AudioBuffer, when = 0) {
     this.stop();
     this.source = this.ctx.createBufferSource();
     this.source.buffer = buffer;
     this.source.loop = true;
     this.source.connect(this.trim);
-    this.source.start();
+    this.source.start(when);
   }
 
   stop() {
@@ -203,7 +218,7 @@ export class ChannelStrip {
 
     this.sections.gate.setOn(state.gate.on, t);
     const { thresholdDb, attackSec, holdSec, releaseSec } = state.gate;
-    Object.assign(this.gate.params, { thresholdDb, attackSec, holdSec, releaseSec });
+    this.gate.set({ thresholdDb, attackSec, holdSec, releaseSec });
 
     this.sections.eq.setOn(state.eq.on, t);
     state.eq.bands.forEach((b, i) => {
@@ -240,21 +255,14 @@ export class ChannelStrip {
     set(this.panner.pan, state.pan);
   }
 
-  private peakDb(analyser: AnalyserNode) {
-    analyser.getFloatTimeDomainData(this.scratch);
-    let peak = 0;
-    for (const v of this.scratch) peak = Math.max(peak, Math.abs(v));
-    return 20 * Math.log10(peak || 1e-6);
-  }
-
   /** Post-trim (pre-processing) peak, dBFS. */
   get inputPeakDb() {
-    return this.peakDb(this.inMeter);
+    return peakDb(this.inMeter, this.scratch);
   }
 
   /** Post-fader peak, dBFS. */
   get outputPeakDb() {
-    return this.peakDb(this.outMeter);
+    return peakDb(this.outMeter, this.scratch);
   }
 
   /** Gain reduction (≤ 0 dB) of each dynamics section; 0 when bypassed. */
