@@ -1474,3 +1474,65 @@ input[type="range"].geq-fader:focus-visible {
   align-items: center;
   gap: 6px;
 }
+
+/* --- console: compressor models, GR history, dynamic EQ --- */
+
+.comp-models {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.comp-help {
+  width: 100%;
+  margin: 0;
+}
+.comp-graphs {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.gr-history {
+  position: relative;
+  flex: 1 1 260px;
+  min-height: 200px;
+  border-radius: 6px;
+  background: oklch(17% 0.02 258);
+}
+.gr-history svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gr-hist-gr {
+  fill: var(--danger);
+  opacity: 0.45;
+}
+.gr-hist-thr {
+  stroke: var(--nav-text-dim);
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+.dyn-knobs--wide {
+  max-width: none;
+}
+.knob-sel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 62px;
+}
+.deq-col {
+  display: grid;
+  grid-template-columns: repeat(2, 62px);
+  justify-items: center;
+  gap: 8px 4px;
+  padding-right: 10px;
+}
+.deq-col > .eq-col-name,
+.deq-col > .gr {
+  grid-column: 1 / -1;
+}

@@ -19,7 +19,7 @@ const SOLUTIONS: Record<string, (m: MixState) => MixState> = {
   "geq-feedback": (m) => strip(m, 5, { geq: { on: true, gainsDb: m.channels[5].strip.geq.gainsDb.map((g, i) => (i === 21 ? -9 : i === 20 ? -2 : g)) } }),
   "snare-gate-hold": (m) => strip(m, 1, { gate: { ...m.channels[1].strip.gate, holdSec: 0.1, releaseSec: 0.1 } }),
   "bass-comp": (m) =>
-    strip(m, 3, { comp: { on: true, thresholdDb: -20, ratio: 4, attackSec: 0.02, releaseSec: 0.15, makeupDb: 5 } }),
+    strip(m, 3, { comp: { ...m.channels[3].strip.comp, on: true, thresholdDb: -20, ratio: 4, attackSec: 0.02, releaseSec: 0.15, makeupDb: 5 } }),
   "bass-limiter": (m) => strip(m, 3, { limiter: { on: true, ceilingDb: -4 } }),
   "stereo-image": (m) => ({
     ...m,
@@ -34,6 +34,7 @@ const SOLUTIONS: Record<string, (m: MixState) => MixState> = {
   }),
   "lead-reverb": (m) => ({ ...m, channels: m.channels.map((c, i) => (i === 5 ? { ...c, sends: [-12, ...c.sends.slice(1)] } : c)) }),
   "main-glue": (m) => ({ ...m, main: { ...m.main, strip: { ...m.main.strip, comp: { ...m.main.strip.comp, on: true, ratio: 2, attackSec: 0.03, thresholdDb: -18 } } } }),
+  "bass-opto": (m) => strip(m, 3, { comp: { ...m.channels[3].strip.comp, on: true, model: "opto", ratio: 3, thresholdDb: -20 } }),
   "no-sound": (m) => ({
     ...m,
     channels: m.channels.map((c) => ({ ...c, solo: false, mute: false })),

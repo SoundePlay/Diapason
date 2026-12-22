@@ -1,7 +1,93 @@
 import { createGate, type Gate, type GateParams } from "./AudioEngine";
 
+/** Compressor models: the desk's own, plus the DEEP-style models
+ * (16T, OptTronik, Bus). Each sets the detector and ballistics; the knobs a
+ * model doesn't expose are fixed by it. */
+export type CompModel = "standard" | "16t" | "opto" | "bus";
+export const COMP_MODELS: Record<CompModel, { label: string; help: string }> = {
+  standard: {
+    label: "Standard",
+    help: "Le compresseur de base de la console : tous les réglages, détection crête ou RMS, genou réglable.",
+  },
+  "16t": {
+    label: "16T",
+    help: "Inspiré du compresseur VCA américain à trois boutons (seuil, ratio, gain). Détection RMS, genou très doux, attaque et relâchement qui suivent le signal. Simple et efficace sur la basse, la caisse claire, le kick.",
+  },
+  opto: {
+    label: "OptTronik",
+    help: "Inspiré de l'amplificateur de nivellement électro-optique. Attaque douce, relâchement en deux temps (rapide puis lent après un long passage compressé). Très musical sur la voix et la basse.",
+  },
+  bus: {
+    label: "Bus",
+    help: "Inspiré du compresseur VCA de console britannique. Ratios, attaques et relâchements par crans, relâchement Auto. Donne de la cohésion et du punch à un groupe ou au Main LR.",
+  },
+};
+export const BUS_RATIOS = [2, 4, 10];
+export const BUS_ATTACKS = [0.0001, 0.0003, 0.001, 0.003, 0.01, 0.03];
+export const BUS_RELEASES = [0.1, 0.3, 0.6, 1.2];
+
+export interface CompState {
+  on: boolean;
+  model: CompModel;
+  thresholdDb: number;
+  ratio: number;
+  attackSec: number;
+  releaseSec: number;
+  makeupDb: number;
+  kneeDb: number;
+  rms: boolean;
+  /** Bus model: program-dependent release instead of releaseSec. */
+  autoRelease: boolean;
+  /** Parallel compression: 0 = dry only, 1 = compressed only. */
+  mix: number;
+}
+
+/** What the compressor processor really runs for a given model. */
+export function compModel(c: CompState) {
+  const base = {
+    thresholdDb: c.thresholdDb,
+    ratio: c.ratio,
+    attackSec: c.attackSec,
+    releaseSec: c.releaseSec,
+    kneeDb: c.kneeDb,
+    rms: c.rms,
+    feedback: false,
+    dual: false,
+    linearReleaseDbPerSec: 0,
+    makeupDb: c.makeupDb,
+    mix: c.mix,
+  };
+  switch (c.model) {
+    case "16t": // RMS, very soft knee, release at a constant 120 dB/s
+      return { ...base, rms: true, kneeDb: 10, attackSec: 0.015, linearReleaseDbPerSec: 120 };
+    case "opto": // feedback detector, soft attack, two-stage release
+      return { ...base, rms: false, kneeDb: 6, feedback: true, dual: true, attackSec: 0.01, releaseSec: 0.06 };
+    case "bus": // feed-forward VCA, small knee, auto = fast + slow release
+      return { ...base, rms: false, kneeDb: 2, dual: c.autoRelease, releaseSec: c.autoRelease ? 0.1 : c.releaseSec };
+    default:
+      return base;
+  }
+}
+
+/** Static output gain change (dB, ≤ 0) of the gain computer at input `x` dBFS. */
+export function compCurveDb(x: number, thresholdDb: number, ratio: number, kneeDb: number) {
+  const d = x - thresholdDb;
+  if (2 * d < -kneeDb) return 0;
+  if (kneeDb > 0 && 2 * Math.abs(d) <= kneeDb) return ((1 / ratio - 1) * (d + kneeDb / 2) ** 2) / (2 * kneeDb);
+  return (1 / ratio - 1) * d;
+}
+
+export interface DynBandState {
+  on: boolean;
+  freqHz: number;
+  q: number;
+  thresholdDb: number;
+  /** Maximum cut, dB. */
+  rangeDb: number;
+}
+
 // One console input channel, in the processing order of a real desk
-// (SQ6-style): Trim -> Polarity -> HPF -> Gate (with filtered sidechain) -> 4-band PEQ -> Compressor -> 31-band
+// (SQ6-style): Trim -> Polarity -> HPF -> Gate (with filtered sidechain) -> 4-band PEQ -> Dynamic EQ -> Compressor -> 31-band
 // GEQ -> Limiter -> Fader -> Pan. Each section has an IN switch. (On a desk the
 // GEQ lives on the outputs; here it sits before the limiter, which stays last.)
 
@@ -27,7 +113,9 @@ export interface StripState {
   /** keyHpfHz / keyLpfHz filter only what the gate listens to, not the audio. */
   gate: { on: boolean; keyHpfHz: number; keyLpfHz: number } & Required<GateParams>;
   eq: { on: boolean; bands: EqBandState[] };
-  comp: { on: boolean; thresholdDb: number; ratio: number; attackSec: number; releaseSec: number; makeupDb: number };
+  /** Dynamic EQ: bands that cut only while their frequency range is too loud. */
+  deq: { on: boolean; bands: DynBandState[] };
+  comp: CompState;
   geq: { on: boolean; gainsDb: number[] };
   limiter: { on: boolean; ceilingDb: number; releaseSec: number };
   /** At or below FADER_MIN_DB the fader is fully closed (−∞). */
@@ -51,7 +139,26 @@ export const DEFAULT_STRIP: StripState = {
       { type: "highshelf", freqHz: 8000, gainDb: 0, q: 0.7 },
     ],
   },
-  comp: { on: false, thresholdDb: -20, ratio: 4, attackSec: 0.01, releaseSec: 0.15, makeupDb: 0 },
+  deq: {
+    on: false,
+    bands: [
+      { on: true, freqHz: 300, q: 1.5, thresholdDb: -30, rangeDb: 6 },
+      { on: true, freqHz: 7000, q: 2, thresholdDb: -36, rangeDb: 6 },
+    ],
+  },
+  comp: {
+    on: false,
+    model: "standard",
+    thresholdDb: -20,
+    ratio: 4,
+    attackSec: 0.01,
+    releaseSec: 0.15,
+    makeupDb: 0,
+    kneeDb: 0,
+    rms: false,
+    autoRelease: true,
+    mix: 1,
+  },
   geq: { on: false, gainsDb: GEQ_FREQS.map(() => 0) },
   limiter: { on: false, ceilingDb: -1, releaseSec: 0.05 },
   faderDb: 0,
@@ -114,8 +221,12 @@ export class ChannelStrip {
   private hpf: BiquadFilterNode;
   private gate: Gate;
   private eqBands: BiquadFilterNode[];
-  private comp: DynamicsCompressorNode;
-  private compGain: GainNode;
+  private comp: AudioWorkletNode;
+  private compGr = 0;
+  private deqPeaks: BiquadFilterNode[];
+  private deqBands: BiquadFilterNode[];
+  private deqDet: AudioWorkletNode[];
+  private deqGr: number[];
   private limiter: DynamicsCompressorNode;
   private limGain: GainNode;
   private limClip: WaveShaperNode;
@@ -124,7 +235,7 @@ export class ChannelStrip {
   private outMeter: AnalyserNode;
   private panner: StereoPannerNode;
   private geqBands: BiquadFilterNode[];
-  private sections: Record<"hpf" | "gate" | "eq" | "comp" | "geq" | "limiter", Section>;
+  private sections: Record<"hpf" | "gate" | "eq" | "deq" | "comp" | "geq" | "limiter", Section>;
   private scratch = new Float32Array(2048);
 
   constructor(private ctx: AudioContext, state: StripState, output: AudioNode = ctx.destination) {
@@ -156,10 +267,33 @@ export class ChannelStrip {
     this.eqBands = state.eq.bands.map(() => ctx.createBiquadFilter());
     this.eqBands.reduce((a, b) => (a.connect(b), b));
 
-    this.comp = ctx.createDynamicsCompressor();
-    this.comp.knee.value = 0;
-    this.compGain = ctx.createGain();
-    this.comp.connect(this.compGain);
+    this.comp = new AudioWorkletNode(ctx, "diapason-comp", { processorOptions: compModel(state.comp) });
+    this.comp.port.onmessage = (e) => (this.compGr = e.data);
+
+    // Dynamic EQ: peaking filters in series whose gain is driven by a
+    // detector on the band-passed input (worklet output -> filter.gain).
+    this.deqGr = state.deq.bands.map(() => 0);
+    this.deqPeaks = state.deq.bands.map(() => {
+      const f = ctx.createBiquadFilter();
+      f.type = "peaking";
+      f.gain.value = 0;
+      return f;
+    });
+    this.deqPeaks.reduce((a, b) => (a.connect(b), b));
+    this.deqBands = state.deq.bands.map(() => {
+      const f = ctx.createBiquadFilter();
+      f.type = "bandpass";
+      return f;
+    });
+    this.deqDet = state.deq.bands.map((b, i) => {
+      const n = new AudioWorkletNode(ctx, "diapason-dyneq", {
+        outputChannelCount: [1],
+        processorOptions: { thresholdDb: b.thresholdDb, rangeDb: b.on ? b.rangeDb : 0 },
+      });
+      n.port.onmessage = (e) => (this.deqGr[i] = e.data);
+      this.deqBands[i].connect(n).connect(this.deqPeaks[i].gain);
+      return n;
+    });
 
     this.geqBands = GEQ_FREQS.map((f) => {
       const band = ctx.createBiquadFilter();
@@ -189,7 +323,8 @@ export class ChannelStrip {
       hpf: new Section(ctx, this.hpf, this.hpf),
       gate: new Section(ctx, this.gate.node, this.gate.node),
       eq: new Section(ctx, this.eqBands[0], this.eqBands[this.eqBands.length - 1]),
-      comp: new Section(ctx, this.comp, this.compGain),
+      deq: new Section(ctx, this.deqPeaks[0], this.deqPeaks[this.deqPeaks.length - 1]),
+      comp: new Section(ctx, this.comp, this.comp),
       geq: new Section(ctx, this.geqBands[0], this.geqBands[this.geqBands.length - 1]),
       limiter: new Section(ctx, this.limiter, this.limClip),
     };
@@ -199,7 +334,9 @@ export class ChannelStrip {
     s.hpf.output.connect(this.keyHpf).connect(this.keyLpf).connect(this.gate.node, 0, 1);
     s.gate.output.connect(s.eq.input);
     s.eq.output.connect(this.rta);
-    s.eq.output.connect(s.comp.input);
+    s.eq.output.connect(s.deq.input);
+    this.deqBands.forEach((b) => s.deq.input.connect(b));
+    s.deq.output.connect(s.comp.input);
     s.comp.input.connect(this.compIn);
     s.comp.output.connect(s.geq.input);
     s.geq.output.connect(s.limiter.input);
@@ -271,13 +408,17 @@ export class ChannelStrip {
       set(f.Q, b.q);
     });
 
-    const c = state.comp;
-    this.sections.comp.setOn(c.on, t);
-    set(this.comp.threshold, c.thresholdDb);
-    set(this.comp.ratio, c.ratio);
-    set(this.comp.attack, c.attackSec);
-    set(this.comp.release, c.releaseSec);
-    set(this.compGain.gain, dbToGain(autoMakeupCancelDb(c.thresholdDb, c.ratio) + c.makeupDb));
+    this.sections.deq.setOn(state.deq.on, t);
+    state.deq.bands.forEach((b, i) => {
+      set(this.deqPeaks[i].frequency, b.freqHz);
+      set(this.deqPeaks[i].Q, b.q);
+      set(this.deqBands[i].frequency, b.freqHz);
+      set(this.deqBands[i].Q, b.q);
+      this.deqDet[i].port.postMessage({ thresholdDb: b.thresholdDb, rangeDb: b.on ? b.rangeDb : 0 });
+    });
+
+    this.sections.comp.setOn(state.comp.on, t);
+    this.comp.port.postMessage(compModel(state.comp));
 
     this.sections.geq.setOn(state.geq.on, t);
     state.geq.gainsDb.forEach((g, i) => set(this.geqBands[i].gain, g));
@@ -321,7 +462,11 @@ export class ChannelStrip {
     return this.sections.gate.on ? 20 * Math.log10(Math.max(this.gate.openness, 0.001)) : 0;
   }
   get compGrDb() {
-    return this.sections.comp.on ? this.comp.reduction : 0;
+    return this.sections.comp.on ? this.compGr : 0;
+  }
+  /** Current cut of each dynamic EQ band, dB (≤ 0). */
+  deqGrDb(i: number) {
+    return this.sections.deq.on ? this.deqGr[i] : 0;
   }
   get limiterGrDb() {
     return this.sections.limiter.on ? this.limiter.reduction : 0;

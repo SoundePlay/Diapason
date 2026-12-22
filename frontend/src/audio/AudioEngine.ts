@@ -283,6 +283,88 @@ registerProcessor("diapason-gate", class extends AudioWorkletProcessor {
     if (++this.blocks % 8 === 0) this.port.postMessage(floor + (1 - floor) * this.env);
     return true;
   }
+});
+
+// Compressor with switchable detector and ballistics, so one processor can
+// play the console's compressor models (see compModel in ChannelStrip.ts).
+// Gain computer: soft knee in dB (Giannoulis et al. 2012). Stereo-linked.
+registerProcessor("diapason-comp", class extends AudioWorkletProcessor {
+  constructor(opts) {
+    super();
+    this.p = opts.processorOptions;
+    this.ms = 0; this.g = 0; this.gSlow = 0; this.blocks = 0;
+    this.port.onmessage = (e) => Object.assign(this.p, e.data);
+  }
+  // slope = gain change per dB over the threshold.
+  static gc(x, T, slope, W) {
+    const d = x - T;
+    if (2 * d < -W) return 0;
+    if (W > 0 && 2 * Math.abs(d) <= W) return slope * (d + W / 2) * (d + W / 2) / (2 * W);
+    return slope * d;
+  }
+  process(inputs, outputs) {
+    const ins = inputs[0], outs = outputs[0];
+    if (!ins.length) return true;
+    const p = this.p, n = ins[0].length;
+    const c = (t) => Math.exp(-1 / (sampleRate * Math.max(t, 0.0001)));
+    const att = c(p.attackSec), rel = c(p.releaseSec), rms = c(0.015);
+    const sAtt = c(0.4), sRel = c(1.5);
+    // Feed-forward: slope 1/R − 1. Feedback (the detector hears the output,
+    // x + g): g = s·(d + g) gives the static ratio R for s = −(R − 1).
+    const slope = p.feedback ? -(p.ratio - 1) : 1 / p.ratio - 1;
+    const makeup = Math.pow(10, p.makeupDb / 20), mix = p.mix;
+    const linRel = p.linearReleaseDbPerSec / sampleRate;
+    for (let i = 0; i < n; i++) {
+      let peak = 0;
+      for (let ch = 0; ch < ins.length; ch++) peak = Math.max(peak, Math.abs(ins[ch][i]));
+      let lvl = peak;
+      if (p.rms) { this.ms = peak * peak + (this.ms - peak * peak) * rms; lvl = Math.sqrt(this.ms); }
+      let x = 20 * Math.log10(lvl + 1e-9);
+      if (p.feedback) x += this.g;
+      const target = this.constructor.gc(x, p.thresholdDb, slope, p.kneeDb);
+      if (target < this.g) this.g = target + (this.g - target) * att;
+      else if (linRel > 0) this.g = Math.min(target, this.g + linRel);
+      else this.g = target + (this.g - target) * rel;
+      let g = this.g;
+      if (p.dual) {
+        // Slow second envelope: long compression charges it, so recovery
+        // after a sustained passage is slow (opto cell / auto release).
+        this.gSlow = target + (this.gSlow - target) * (target < this.gSlow ? sAtt : sRel);
+        g = Math.min(g, this.gSlow);
+      }
+      const wet = Math.pow(10, g / 20) * makeup;
+      for (let ch = 0; ch < ins.length; ch++) outs[ch][i] = ins[ch][i] * (mix * wet + 1 - mix);
+      this.gr = g;
+    }
+    if (++this.blocks % 8 === 0) this.port.postMessage(this.gr);
+    return true;
+  }
+});
+
+// Dynamic EQ band detector: input = the band (band-passed signal), output =
+// the gain in dB to add to that band's peaking filter (0 down to −range).
+registerProcessor("diapason-dyneq", class extends AudioWorkletProcessor {
+  constructor(opts) {
+    super();
+    this.p = opts.processorOptions;
+    this.g = 0; this.blocks = 0;
+    this.port.onmessage = (e) => Object.assign(this.p, e.data);
+  }
+  process(inputs, outputs) {
+    const ins = inputs[0], out = outputs[0][0];
+    const p = this.p;
+    const att = Math.exp(-1 / (sampleRate * 0.005)), rel = Math.exp(-1 / (sampleRate * 0.08));
+    for (let i = 0; i < out.length; i++) {
+      let peak = 0;
+      for (let ch = 0; ch < ins.length; ch++) peak = Math.max(peak, Math.abs(ins[ch][i]));
+      const over = 20 * Math.log10(peak + 1e-9) - p.thresholdDb;
+      const target = -Math.min(p.rangeDb, Math.max(0, over * 0.75)); // 4:1 above threshold
+      this.g = target + (this.g - target) * (target < this.g ? att : rel);
+      out[i] = this.g;
+    }
+    if (++this.blocks % 8 === 0) this.port.postMessage(this.g);
+    return true;
+  }
 });`;
 
 const gateModuleLoaded = new WeakMap<BaseAudioContext, Promise<void>>();
