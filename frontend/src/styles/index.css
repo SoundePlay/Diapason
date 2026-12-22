@@ -1536,3 +1536,35 @@ input[type="range"].geq-fader:focus-visible {
 .deq-col > .gr {
   grid-column: 1 / -1;
 }
+
+/* --- console: the user's own multitrack --- */
+
+.own-tracks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.own-tracks .btn-secondary {
+  cursor: pointer;
+  font-family: var(--font-body);
+}
+/* visually hidden but still reachable with the keyboard */
+.own-tracks input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.own-tracks label:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.own-tracks p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
