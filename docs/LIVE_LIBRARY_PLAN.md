@@ -17,6 +17,8 @@ Avec un live par semaine : environ 600 Go de bruts et 15 à 25 Go de chants comp
 
 ## Stockage choisi : OVHcloud, un seul espace
 
+Conteneur créé le 22/12/2026 : `fluffy-oppenheimer-5608`, Roubaix (`rbx`), dans le projet OVH « stockage- live & objects ». Il est privé pour l'instant. Endpoint : `https://fluffy-oppenheimer-5608.s3.rbx.io.cloud.ovh.net`.
+
 | Rôle | Espace (bucket) | Classe | Prix HT relevé le 21/12/2026 |
 |---|---|---|---|
 | Chants découpés, servis aux élèves | une zone : Gravelines (`gra`) ou Roubaix (`rbx`) | Standard | 0,0070956 €/Go/mois, téléchargements gratuits |
