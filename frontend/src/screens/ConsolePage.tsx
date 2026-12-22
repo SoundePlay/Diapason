@@ -37,23 +37,35 @@ const ms = (v: number) =>
 const BAND_NAMES = ["LF", "LM", "HM", "HF"];
 const geqLabel = (f: number) => (f >= 1000 ? `${f / 1000}k` : `${f}`);
 
-/** Re-renders its children every animation frame while mounted — keeps the
- * 60 fps meter updates out of the rest of the page. */
+const tickers = new Set<() => void>();
+let raf = 0;
+let lastTick = 0;
+function tick(now: number) {
+  raf = requestAnimationFrame(tick);
+  if (now - lastTick < 30) return; // ~30 fps is plenty for meters
+  lastTick = now;
+  tickers.forEach((f) => f()); // same callback: React batches them into one render
+}
+
+/** Re-renders the component ~30 times a second while mounted — keeps meter
+ * updates out of the rest of the page. */
 function useFrame() {
   const [, setTick] = useState(0);
   useEffect(() => {
-    let id = requestAnimationFrame(function loop() {
-      setTick((t) => t + 1);
-      id = requestAnimationFrame(loop);
-    });
-    return () => cancelAnimationFrame(id);
+    const f = () => setTick((t) => t + 1);
+    tickers.add(f);
+    if (tickers.size === 1) raf = requestAnimationFrame(tick);
+    return () => {
+      tickers.delete(f);
+      if (!tickers.size) cancelAnimationFrame(raf);
+    };
   }, []);
 }
 
 function LevelMeter({ label, read }: { label: string; read: () => number }) {
   useFrame();
   const held = useRef(-60);
-  held.current = Math.max(read(), held.current - 0.4, -60); // ~24 dB/s fall
+  held.current = Math.max(read(), held.current - 0.8, -60); // ~24 dB/s fall
   const pct = ((held.current + 60) / 60) * 100;
   return (
     <div className="lvl" title={`${label} : ${held.current.toFixed(1)} dBFS`}>
@@ -282,7 +294,7 @@ function DynGraph({
   );
 }
 
-const HIST = 240; // ~4 s at 60 fps
+const HIST = 120; // ~4 s at 30 fps
 
 /** Scrolling level history: input (fill), output (line), gain reduction
  * hanging from the top, threshold dashed. Shows *when* the compressor works. */

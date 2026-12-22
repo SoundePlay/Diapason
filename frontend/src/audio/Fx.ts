@@ -74,6 +74,7 @@ function impulse(ctx: BaseAudioContext, type: FxType, decaySec: number): AudioBu
     for (let i = 0; i < len; i++) d[i] *= k * 0.5;
   }
   IR_CACHE.set(key, buf);
+  if (IR_CACHE.size > 12) IR_CACHE.delete(IR_CACHE.keys().next().value!); // turning Decay would otherwise hoard MBs
   return buf;
 }
 
@@ -88,13 +89,21 @@ export class FxEngine {
   private type: FxType | null = null;
   private decay = NaN;
   private live: Live = {};
+  private conv: ConvolverNode | null = null;
+  private irTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private ctx: BaseAudioContext, private output: AudioNode) {
     this.input = ctx.createGain();
   }
 
   apply(type: FxType, prm: FxParams) {
-    if (type !== this.type || (isReverb(type) && prm.decaySec !== this.decay)) this.build(type, prm);
+    if (type !== this.type) this.build(type, prm);
+    else if (isReverb(type) && prm.decaySec !== this.decay) {
+      // Computing a tail is heavy: do it once the knob rests, not on every step.
+      this.decay = prm.decaySec;
+      clearTimeout(this.irTimer);
+      this.irTimer = setTimeout(() => this.conv && (this.conv.buffer = impulse(this.ctx, type, prm.decaySec)), 150);
+    }
     const t = this.ctx.currentTime;
     const to = (p: AudioParam | undefined, v: number) => p?.setTargetAtTime(v, t, 0.02);
     const l = this.live;
@@ -130,6 +139,7 @@ export class FxEngine {
       const conv = keep(ctx.createConvolver());
       conv.normalize = false;
       conv.buffer = impulse(ctx, type, prm.decaySec);
+      this.conv = conv;
       const damp = lowpass();
       this.input.connect(pre).connect(conv).connect(damp).connect(this.output);
       this.live = { preDelay: pre.delayTime, damp: damp.frequency };
@@ -184,6 +194,8 @@ export class FxEngine {
   }
 
   private teardown() {
+    clearTimeout(this.irTimer);
+    this.conv = null;
     this.input.disconnect();
     this.oscs.forEach((o) => o.stop());
     this.nodes.forEach((n) => n.disconnect());

@@ -180,28 +180,57 @@ export function peakDb(analyser: AnalyserNode, scratch: Float32Array<ArrayBuffer
  * desks are unity below threshold, so this cancels it. */
 const autoMakeupCancelDb = (thresholdDb: number, ratio: number) => 0.6 * thresholdDb * (1 - 1 / ratio);
 
+/** A wire that only exists while a section is on. "input" = the section input. */
+type SideWire = [from: AudioNode | "input", to: AudioNode, inputIndex: number];
+
 /** Wraps a processing chain with an IN switch: a short crossfade between the
- * processed path and a dry path, so toggling is click-free. */
+ * processed path and a dry path, so toggling is click-free. A section that is
+ * off is unplugged from the graph, so it costs no CPU (13 strips × 31 GEQ
+ * bands + worklets would otherwise saturate the audio thread). */
 class Section {
   readonly input: GainNode;
   readonly output: GainNode;
   private wet: GainNode;
   private dry: GainNode;
+  private plugged = false;
+  private unplugTimer: ReturnType<typeof setTimeout> | undefined;
   on = false;
 
-  constructor(ctx: BaseAudioContext, first: AudioNode, last: AudioNode) {
+  constructor(
+    ctx: BaseAudioContext,
+    private first: AudioNode,
+    private last: AudioNode,
+    private side: SideWire[] = [],
+  ) {
     this.input = ctx.createGain();
     this.output = ctx.createGain();
     this.wet = ctx.createGain();
     this.dry = ctx.createGain();
     this.wet.gain.value = 0;
     this.input.connect(this.dry).connect(this.output);
-    this.input.connect(first);
-    last.connect(this.wet).connect(this.output);
+    this.wet.connect(this.output);
+  }
+
+  private plug(on: boolean) {
+    if (on === this.plugged) return;
+    this.plugged = on;
+    const wires: [AudioNode, AudioNode, number][] = [
+      [this.input, this.first, 0],
+      [this.last, this.wet, 0],
+      ...this.side.map(([from, to, i]): [AudioNode, AudioNode, number] => [from === "input" ? this.input : from, to, i]),
+    ];
+    for (const [from, to, i] of wires) {
+      if (on) from.connect(to, 0, i);
+      else from.disconnect(to, 0, i);
+    }
   }
 
   setOn(on: boolean, t: number) {
+    if (on === this.on) return;
     this.on = on;
+    clearTimeout(this.unplugTimer);
+    if (on) this.plug(true);
+    else this.unplugTimer = setTimeout(() => this.plug(false), 100); // after the crossfade
     this.wet.gain.setTargetAtTime(on ? 1 : 0, t, 0.01);
     this.dry.gain.setTargetAtTime(on ? 0 : 1, t, 0.01);
   }
@@ -321,9 +350,9 @@ export class ChannelStrip {
 
     this.sections = {
       hpf: new Section(ctx, this.hpf, this.hpf),
-      gate: new Section(ctx, this.gate.node, this.gate.node),
+      gate: new Section(ctx, this.gate.node, this.gate.node, [[this.keyLpf, this.gate.node, 1]]),
       eq: new Section(ctx, this.eqBands[0], this.eqBands[this.eqBands.length - 1]),
-      deq: new Section(ctx, this.deqPeaks[0], this.deqPeaks[this.deqPeaks.length - 1]),
+      deq: new Section(ctx, this.deqPeaks[0], this.deqPeaks[this.deqPeaks.length - 1], this.deqBands.map((b): SideWire => ["input", b, 0])),
       comp: new Section(ctx, this.comp, this.comp),
       geq: new Section(ctx, this.geqBands[0], this.geqBands[this.geqBands.length - 1]),
       limiter: new Section(ctx, this.limiter, this.limClip),
@@ -331,11 +360,10 @@ export class ChannelStrip {
     const s = this.sections;
     this.trim.connect(this.polarity).connect(this.inMeter).connect(s.hpf.input);
     s.hpf.output.connect(s.gate.input);
-    s.hpf.output.connect(this.keyHpf).connect(this.keyLpf).connect(this.gate.node, 0, 1);
+    s.hpf.output.connect(this.keyHpf).connect(this.keyLpf); // into the gate only while it's on
     s.gate.output.connect(s.eq.input);
     s.eq.output.connect(this.rta);
     s.eq.output.connect(s.deq.input);
-    this.deqBands.forEach((b) => s.deq.input.connect(b));
     s.deq.output.connect(s.comp.input);
     s.comp.input.connect(this.compIn);
     s.comp.output.connect(s.geq.input);
@@ -383,22 +411,51 @@ export class ChannelStrip {
     this.source = null;
   }
 
+  private prev: StripState | null = null;
+
+  /** State objects are immutable, so only what actually changed is re-sent. */
   apply(state: StripState) {
     const t = this.ctx.currentTime;
     const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, 0.01);
+    const prev = this.prev;
+    this.prev = state;
+    const changed = (k: keyof StripState) => !prev || prev[k] !== state[k];
 
-    set(this.trim.gain, dbToGain(state.trimDb));
-    set(this.polarity.gain, state.polarity ? -1 : 1);
+    if (changed("trimDb")) set(this.trim.gain, dbToGain(state.trimDb));
+    if (changed("polarity")) set(this.polarity.gain, state.polarity ? -1 : 1);
 
+    if (changed("hpf")) this.applyHpf(state, t, set);
+    if (changed("gate")) this.applyGate(state, t, set);
+    if (changed("eq")) this.applyEq(state, t, set);
+    if (changed("deq")) this.applyDeq(state, t, set);
+    if (changed("comp")) {
+      this.sections.comp.setOn(state.comp.on, t);
+      this.comp.port.postMessage(compModel(state.comp));
+    }
+    if (changed("geq")) {
+      this.sections.geq.setOn(state.geq.on, t);
+      state.geq.gainsDb.forEach((g, i) => set(this.geqBands[i].gain, g));
+    }
+    if (changed("limiter")) this.applyLimiter(state, t, set);
+
+    if (changed("faderDb")) set(this.fader.gain, state.faderDb <= FADER_MIN_DB ? 0 : dbToGain(state.faderDb));
+    if (changed("pan")) set(this.panner.pan, state.pan);
+  }
+
+  private applyHpf(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
     this.sections.hpf.setOn(state.hpf.on, t);
     set(this.hpf.frequency, state.hpf.freqHz);
+  }
 
+  private applyGate(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
     this.sections.gate.setOn(state.gate.on, t);
     const { thresholdDb, attackSec, holdSec, releaseSec, rangeDb, keyHpfHz, keyLpfHz } = state.gate;
     this.gate.set({ thresholdDb, attackSec, holdSec, releaseSec, rangeDb });
     set(this.keyHpf.frequency, keyHpfHz);
     set(this.keyLpf.frequency, keyLpfHz);
+  }
 
+  private applyEq(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
     this.sections.eq.setOn(state.eq.on, t);
     state.eq.bands.forEach((b, i) => {
       const f = this.eqBands[i];
@@ -407,7 +464,9 @@ export class ChannelStrip {
       set(f.gain, b.gainDb);
       set(f.Q, b.q);
     });
+  }
 
+  private applyDeq(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
     this.sections.deq.setOn(state.deq.on, t);
     state.deq.bands.forEach((b, i) => {
       set(this.deqPeaks[i].frequency, b.freqHz);
@@ -416,13 +475,9 @@ export class ChannelStrip {
       set(this.deqBands[i].Q, b.q);
       this.deqDet[i].port.postMessage({ thresholdDb: b.thresholdDb, rangeDb: b.on ? b.rangeDb : 0 });
     });
+  }
 
-    this.sections.comp.setOn(state.comp.on, t);
-    this.comp.port.postMessage(compModel(state.comp));
-
-    this.sections.geq.setOn(state.geq.on, t);
-    state.geq.gainsDb.forEach((g, i) => set(this.geqBands[i].gain, g));
-
+  private applyLimiter(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
     this.sections.limiter.setOn(state.limiter.on, t);
     set(this.limiter.threshold, state.limiter.ceilingDb);
     set(this.limiter.release, state.limiter.releaseSec);
@@ -434,9 +489,6 @@ export class ChannelStrip {
       const c = dbToGain(this.clipCeilingDb);
       this.limClip.curve = Float32Array.from({ length: 4097 }, (_, i) => Math.max(-c, Math.min(c, i / 2048 - 1)));
     }
-
-    set(this.fader.gain, state.faderDb <= FADER_MIN_DB ? 0 : dbToGain(state.faderDb));
-    set(this.panner.pan, state.pan);
   }
 
   /** Post-trim (pre-processing) peak, dBFS. */
