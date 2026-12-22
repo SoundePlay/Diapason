@@ -15,20 +15,19 @@ Une bibliothèque de lives multipistes (cultes et concerts enregistrés sur la S
 
 Avec un live par semaine : environ 600 Go de bruts et 15 à 25 Go de chants compressés par an.
 
-## Stockage choisi : OVHcloud
+## Stockage choisi : OVHcloud, un seul espace
 
 | Rôle | Espace (bucket) | Classe | Prix HT relevé le 21/12/2026 |
 |---|---|---|---|
-| Sons servis aux élèves | une zone : Gravelines (`gra`) ou Roubaix (`rbx`) | Standard | 0,0070956 €/Go/mois, téléchargements gratuits |
-| Archive des bruts | Paris (`eu-west-par`), multi-zone | Cold Archive | 0,0016644 €/Go/mois, 180 jours minimum, restauration 0,009 €/Go |
+| Chants découpés, servis aux élèves | une zone : Gravelines (`gra`) ou Roubaix (`rbx`) | Standard | 0,0070956 €/Go/mois, téléchargements gratuits |
 
-- Coût estimé : environ 1,2 € HT par mois la première année. On reste sous le budget de 5 € TTC par mois pendant environ 3 ans.
+- Les bruts de la SQ6 ne vont pas en ligne : ils restent sur les disques de l'opérateur (clé USB, disque externe, PC Cubase).
+- Coût estimé : environ 0,15 € HT par mois après un an (20 Go de chants), largement sous le budget de 5 € par mois.
 - Données en France, ce qui compte pour le RGPD puisqu'on entend les voix des membres de l'église.
-- Les sons servis peuvent rester en une zone, parce qu'on peut les régénérer depuis l'archive. Cold Archive n'existe qu'à Paris.
-- Le mode une zone ou multi-zone se choisit par espace, pas par compte. Pour passer un espace en multi-zone, on en crée un nouveau à Paris et on copie les fichiers (rclone ou réplication OVH).
+- Une zone suffit : les chants peuvent être régénérés depuis les bruts. Pour passer en multi-zone, on crée un espace à Paris et on copie les fichiers.
 - On évite Strasbourg (`sbg`) : c'est le site de l'incendie de 2021.
 
-Alternatives écartées : Cloudflare R2 (0,0185 $/Go, moins cher seulement sous 10 Go), Scaleway (téléchargements payants au-delà de 75 Go par mois), Supabase (le plan gratuit se met en pause, le plan Pro coûte 25 $ par mois).
+Alternatives écartées : Cloudflare R2 (0,0185 $/Go), Scaleway (téléchargements payants au-delà de 75 Go par mois), Supabase (le plan gratuit se met en pause, le plan Pro coûte 25 $ par mois), archivage des bruts en ligne (environ 4,60 € HT par mois après un an, même en Cold Archive cela ajoute un deuxième espace à Paris).
 
 ## Catalogue
 
@@ -42,7 +41,7 @@ Cloudflare D1 (gratuit jusqu'à 5 Go), à côté du Worker qui sert le site. Tab
    - lit le fichier d'étiquettes ;
    - découpe toutes les voies aux mêmes temps avec ffmpeg, sans perte, en gardant une piste par voie ;
    - encode chaque piste en Opus ;
-   - envoie les bruts vers Cold Archive et les chants vers l'espace Standard ;
+   - envoie les chants vers l'espace Standard (les bruts restent sur place) ;
    - inscrit l'événement, les chants et les pistes dans D1.
 
 Pas besoin de Cubase. Depuis un projet Cubase, le dossier `Audio` contient déjà un WAV par piste.
@@ -55,7 +54,7 @@ Pas besoin de Cubase. Depuis un projet Cubase, le dossier `Audio` contient déj�
 
 ## À faire, dans l'ordre
 
-1. Créer le projet OVHcloud Public Cloud, les deux espaces et une clé S3. La clé est transmise par le formulaire sécurisé, jamais dans le chat.
+1. Créer le projet OVHcloud Public Cloud, l'espace Standard et un utilisateur S3. La clé reste sur l'ordinateur de l'opérateur, jamais dans le chat.
 2. Fournir un exemple du contenu de la clé USB : nombre de voies, un fichier par voie ou un seul fichier multicanal, noms des voies.
 3. Écrire l'outil d'import, créer le catalogue D1, ajouter le choix de chant dans la console.
 4. Ajouter l'assistant IA.
