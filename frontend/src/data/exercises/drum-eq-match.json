@@ -10,23 +10,23 @@
       "gainRangeDbMin": -12,
       "gainRangeDbMax": 12,
       "targetCurve": [
-        { "freq": 80, "gainDb": 4 },
-        { "freq": 250, "gainDb": -3 },
-        { "freq": 900, "gainDb": -1 },
-        { "freq": 3000, "gainDb": 2 },
-        { "freq": 9000, "gainDb": 3 }
+        { "freq": 80, "gainDb": 8 },
+        { "freq": 250, "gainDb": -8 },
+        { "freq": 900, "gainDb": -4 },
+        { "freq": 3000, "gainDb": 6 },
+        { "freq": 9000, "gainDb": 8 }
       ]
     },
     "answer": {
       "bands": [
-        { "freq": 80, "gainDb": 4 },
-        { "freq": 250, "gainDb": -3 },
-        { "freq": 900, "gainDb": -1 },
-        { "freq": 3000, "gainDb": 2 },
-        { "freq": 9000, "gainDb": 3 }
+        { "freq": 80, "gainDb": 8 },
+        { "freq": 250, "gainDb": -8 },
+        { "freq": 900, "gainDb": -4 },
+        { "freq": 3000, "gainDb": 6 },
+        { "freq": 9000, "gainDb": 8 }
       ]
     },
-    "explanation": "Boost du kick (80 Hz), coupe du boxy (250 Hz), léger creux dans le médium (900 Hz), attaque de la caisse claire (3 kHz) et air sur les cymbales (9 kHz).",
+    "explanation": "Boost du kick (80 Hz), coupe du boxy (250 Hz), creux dans le médium (900 Hz), attaque de la caisse claire (3 kHz) et air sur les cymbales (9 kHz).",
     "tolerance": 2.0
   },
   {
@@ -40,20 +40,20 @@
       "gainRangeDbMin": -12,
       "gainRangeDbMax": 12,
       "targetCurve": [
-        { "freq": 80, "gainDb": -2 },
-        { "freq": 250, "gainDb": -5 },
-        { "freq": 900, "gainDb": 1 },
-        { "freq": 3000, "gainDb": 4 },
-        { "freq": 9000, "gainDb": -2 }
+        { "freq": 80, "gainDb": -6 },
+        { "freq": 250, "gainDb": -10 },
+        { "freq": 900, "gainDb": 3 },
+        { "freq": 3000, "gainDb": 8 },
+        { "freq": 9000, "gainDb": -7 }
       ]
     },
     "answer": {
       "bands": [
-        { "freq": 80, "gainDb": -2 },
-        { "freq": 250, "gainDb": -5 },
-        { "freq": 900, "gainDb": 1 },
-        { "freq": 3000, "gainDb": 4 },
-        { "freq": 9000, "gainDb": -2 }
+        { "freq": 80, "gainDb": -6 },
+        { "freq": 250, "gainDb": -10 },
+        { "freq": 900, "gainDb": 3 },
+        { "freq": 3000, "gainDb": 8 },
+        { "freq": 9000, "gainDb": -7 }
       ]
     },
     "explanation": "Courbe orientée \"vintage\" : basses réduites, boxy nettement coupé, présence de la caisse claire renforcée, aigu adouci.",
@@ -70,20 +70,20 @@
       "gainRangeDbMin": -12,
       "gainRangeDbMax": 12,
       "targetCurve": [
-        { "freq": 60, "gainDb": 5 },
-        { "freq": 300, "gainDb": -4 },
+        { "freq": 60, "gainDb": 10 },
+        { "freq": 300, "gainDb": -8 },
         { "freq": 1200, "gainDb": 0 },
-        { "freq": 4000, "gainDb": -2 },
-        { "freq": 12000, "gainDb": 5 }
+        { "freq": 4000, "gainDb": -7 },
+        { "freq": 12000, "gainDb": 10 }
       ]
     },
     "answer": {
       "bands": [
-        { "freq": 60, "gainDb": 5 },
-        { "freq": 300, "gainDb": -4 },
+        { "freq": 60, "gainDb": 10 },
+        { "freq": 300, "gainDb": -8 },
         { "freq": 1200, "gainDb": 0 },
-        { "freq": 4000, "gainDb": -2 },
-        { "freq": 12000, "gainDb": 5 }
+        { "freq": 4000, "gainDb": -7 },
+        { "freq": 12000, "gainDb": 10 }
       ]
     },
     "explanation": "Courbe \"trap moderne\" : sub-kick très présent (60 Hz), boxy nettoyé, médium neutre, attaque de caisse claire adoucie, cymbales très brillantes (12 kHz).",
@@ -100,20 +100,20 @@
       "gainRangeDbMin": -12,
       "gainRangeDbMax": 12,
       "targetCurve": [
-        { "freq": 80, "gainDb": 1 },
+        { "freq": 80, "gainDb": -4 },
         { "freq": 250, "gainDb": 0 },
-        { "freq": 900, "gainDb": 3 },
-        { "freq": 3000, "gainDb": 5 },
-        { "freq": 9000, "gainDb": 1 }
+        { "freq": 900, "gainDb": 7 },
+        { "freq": 3000, "gainDb": 10 },
+        { "freq": 9000, "gainDb": -3 }
       ]
     },
     "answer": {
       "bands": [
-        { "freq": 80, "gainDb": 1 },
+        { "freq": 80, "gainDb": -4 },
         { "freq": 250, "gainDb": 0 },
-        { "freq": 900, "gainDb": 3 },
-        { "freq": 3000, "gainDb": 5 },
-        { "freq": 9000, "gainDb": 1 }
+        { "freq": 900, "gainDb": 7 },
+        { "freq": 3000, "gainDb": 10 },
+        { "freq": 9000, "gainDb": -3 }
       ]
     },
     "explanation": "Courbe \"punchy médium\" : basses discrètes, boxy neutre, médium et attaque de caisse claire fortement poussés pour percer dans un mix dense, aigu contenu.",
