@@ -8,7 +8,16 @@ import { FX_TYPES, type FxParams, type FxType } from "../audio/Fx";
 import { CHALLENGES, INITIAL_MIX, type Sel } from "./consoleChallenges";
 import { getDoneChallenges, recordChallenge } from "../state/sessionScore";
 import {
+  BUS_ATTACKS,
+  BUS_RATIOS,
+  BUS_RELEASES,
   type ChannelStrip,
+  COMP_MODELS,
+  compCurveDb,
+  compModel,
+  type CompModel,
+  type CompState,
+  type DynBandState,
   DEFAULT_STRIP,
   FADER_MIN_DB,
   GEQ_FREQS,
@@ -195,6 +204,7 @@ function DynGraph({
   thresholdDb,
   ratio,
   makeupDb = 0,
+  kneeDb = 0,
   onThreshold,
   onRatio,
   read,
@@ -204,6 +214,7 @@ function DynGraph({
   /** Infinity = limiter. */
   ratio: number;
   makeupDb?: number;
+  kneeDb?: number;
   onThreshold: (v: number) => void;
   onRatio?: (v: number) => void;
   read: () => { inDb: number; grDb: number } | null;
@@ -213,7 +224,7 @@ function DynGraph({
   const wrap = useRef<HTMLDivElement>(null);
   const drag = useRef<"thr" | "ratio" | null>(null);
   const T = thresholdDb;
-  const out = (x: number) => (x <= T ? x : T + (x - T) / ratio) + makeupDb;
+  const out = (x: number) => x + compCurveDb(x, T, ratio, kneeDb) + makeupDb;
   const X = (d: number) => dynFrac(d) * 160;
   const Y = (d: number) => (1 - dynFrac(d)) * 160;
   const live = read();
@@ -255,7 +266,10 @@ function DynGraph({
           </g>
         ))}
         <line x1="0" y1="160" x2="160" y2="0" className="eq-grid" />
-        <path d={`M0 ${Y(out(DYN_MIN))} L${X(T)} ${Y(out(T))} L160 ${Y(out(0))}`} className="eq-path" />
+        <path
+          d={Array.from({ length: 61 }, (_, i) => `${i ? "L" : "M"}${X(DYN_MIN + i)} ${Y(out(DYN_MIN + i))}`).join(" ")}
+          className="eq-path"
+        />
         {live && live.inDb > DYN_MIN && (
           <circle cx={X(live.inDb)} cy={Y(live.inDb + live.grDb + makeupDb)} r="4" className="dyn-dot" />
         )}
@@ -264,6 +278,40 @@ function DynGraph({
       <span className="eq-tick eq-tick--db" style={{ top: "12%" }}>sortie</span>
       {node("thr", T, out(T), "Seuil")}
       {onRatio && node("ratio", 0, out(0), "Ratio")}
+    </div>
+  );
+}
+
+const HIST = 240; // ~4 s at 60 fps
+
+/** Scrolling level history: input (fill), output (line), gain reduction
+ * hanging from the top, threshold dashed. Shows *when* the compressor works. */
+function GrHistory({ read, thresholdDb }: { read: () => { inDb: number; grDb: number; outDb: number } | null; thresholdDb: number }) {
+  useFrame();
+  const buf = useRef<{ inDb: number; grDb: number; outDb: number }[]>([]);
+  const v = read();
+  if (v) {
+    buf.current.push(v);
+    if (buf.current.length > HIST) buf.current.shift();
+  }
+  const pts = buf.current;
+  const X = (i: number) => ((i + HIST - pts.length) / (HIST - 1)) * 400;
+  const Y = (d: number) => (1 - dynFrac(d)) * 100;
+  const line = (f: (p: (typeof pts)[0]) => number) => pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${f(p).toFixed(1)}`).join(" ");
+  const first = pts.length ? X(0).toFixed(1) : "0";
+  return (
+    <div className="gr-history">
+      <svg viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="Historique des niveaux et de la réduction de gain">
+        {pts.length > 1 && (
+          <>
+            <path d={`M${first} 100 ${line((p) => Y(p.inDb)).replace(/^M/, "L")} L400 100 Z`} className="eq-rta" />
+            <path d={`M${first} 0 ${line((p) => clamp(-p.grDb / 24, 0, 1) * 100).replace(/^M/, "L")} L400 0 Z`} className="gr-hist-gr" />
+            <path d={line((p) => Y(p.outDb))} className="eq-path" />
+          </>
+        )}
+        <line x1="0" x2="400" y1={Y(thresholdDb)} y2={Y(thresholdDb)} className="gr-hist-thr" />
+      </svg>
+      <span className="eq-tick">entrée (gris) · sortie (trait) · réduction (du haut) · seuil (pointillés)</span>
     </div>
   );
 }
@@ -382,6 +430,49 @@ const FX_HELP: Record<FxType, string> = {
   chorus: "Deux copies légèrement désaccordées, une par côté. Épaissit et élargit.",
   flanger: "Copie très courte balayée, avec réinjection : effet de « réacteur ».",
 };
+const nearest = (v: number, steps: number[]) => steps.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
+/** Values a model forces when it's picked (its fixed controls / stepped knobs). */
+const MODEL_SNAP: Record<CompModel, (c: CompState) => Partial<CompState>> = {
+  standard: () => ({}),
+  "16t": () => ({}),
+  opto: (c) => ({ ratio: c.ratio >= 6 ? 10 : 3 }),
+  bus: (c) => ({
+    ratio: nearest(c.ratio, BUS_RATIOS),
+    attackSec: nearest(c.attackSec, BUS_ATTACKS),
+    releaseSec: nearest(c.releaseSec, BUS_RELEASES),
+  }),
+};
+
+/** A stepped control (the Bus model's switches), as a labelled select. */
+function StepSelect({
+  label,
+  value,
+  steps,
+  format,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  steps: number[];
+  format: (v: number) => string;
+  disabled?: boolean;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <label className="knob-sel">
+      <span className="knob-label">{label}</span>
+      <select className="mx-route" value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}>
+        {steps.map((v) => (
+          <option key={v} value={v}>
+            {format(v)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 const TEMPO_NOTES: [string, number][] = [["1/4", 1], ["1/8 pointée", 0.75], ["1/8", 0.5]];
 
 export function ConsolePage() {
@@ -477,7 +568,9 @@ export function ConsolePage() {
   const rta = mixer.current && playing ? (selStrip(mixer.current)?.rta ?? null) : null;
   const stereo = (b: (m: Mixer) => Mixer["main"]) =>
     ["L", "R"].map((label, ch) => ({ label, read: live((m) => b(m).peaksDb[ch]) }));
-  const { hpf, gate, eq, comp, geq, limiter } = state;
+  const { hpf, gate, eq, deq, comp, geq, limiter } = state;
+  const setDeqBand = (i: number, patch: Partial<DynBandState>) =>
+    setState((s) => ({ ...s, deq: { ...s.deq, bands: s.deq.bands.map((b, j) => (j === i ? { ...b, ...patch } : b)) } }));
 
   function resetSel() {
     if (fxIdx !== null) return setFx(fxIdx, { params: FX_TYPES[mix.fx[fxIdx].type].defaults });
@@ -977,19 +1070,114 @@ export function ConsolePage() {
             </div>
           </Section>
 
-          <Section title="Compresseur" on={comp.on} onToggle={() => set("comp", { ...comp, on: !comp.on })}>
-            <DynGraph
-              thresholdDb={comp.thresholdDb}
-              ratio={comp.ratio}
-              makeupDb={comp.makeupDb}
-              thresholdRange={[-46, 0]}
-              onThreshold={(v) => set("comp", { ...comp, thresholdDb: v })}
-              onRatio={(v) => set("comp", { ...comp, ratio: v })}
-              read={readDyn((s) => s.compInDb, (s) => s.compGrDb)}
-            />
-            <div className="dyn-knobs">
+          <Section title="EQ dynamique" on={deq.on} onToggle={() => set("deq", { ...deq, on: !deq.on })}>
+            {deq.bands.map((b, i) => (
+              <div key={i} className="eq-col deq-col">
+                <span className="eq-col-name">
+                  Bande {i + 1}{" "}
+                  <button
+                    type="button"
+                    className={`cs-in${b.on ? " active" : ""}`}
+                    aria-pressed={b.on}
+                    aria-label={`Bande dynamique ${i + 1}`}
+                    disabled={!deq.on}
+                    onClick={() => setDeqBand(i, { on: !b.on })}
+                  >
+                    On
+                  </button>
+                </span>
+                <Knob
+                  label="Freq"
+                  value={b.freqHz}
+                  min={40}
+                  max={16000}
+                  log
+                  step={1}
+                  defaultValue={DEFAULT_STRIP.deq.bands[i].freqHz}
+                  format={hz}
+                  disabled={!deq.on || !b.on}
+                  onChange={(v) => setDeqBand(i, { freqHz: v })}
+                />
+                <Knob
+                  label="Q"
+                  value={b.q}
+                  min={0.5}
+                  max={8}
+                  log
+                  step={0.1}
+                  defaultValue={DEFAULT_STRIP.deq.bands[i].q}
+                  format={(v) => v.toFixed(1)}
+                  disabled={!deq.on || !b.on}
+                  onChange={(v) => setDeqBand(i, { q: v })}
+                />
+                <Knob
+                  label="Thresh"
+                  value={b.thresholdDb}
+                  min={-60}
+                  max={0}
+                  step={0.5}
+                  defaultValue={DEFAULT_STRIP.deq.bands[i].thresholdDb}
+                  format={db}
+                  disabled={!deq.on || !b.on}
+                  onChange={(v) => setDeqBand(i, { thresholdDb: v })}
+                />
+                <Knob
+                  label="Range"
+                  value={b.rangeDb}
+                  min={0}
+                  max={18}
+                  step={0.5}
+                  defaultValue={6}
+                  format={(v) => `−${v.toFixed(1)} dB`}
+                  disabled={!deq.on || !b.on}
+                  onChange={(v) => setDeqBand(i, { rangeDb: v })}
+                />
+                <GrMeter read={read((s) => s.deqGrDb(i), 0)} />
+              </div>
+            ))}
+            <p className="eq-hint">
+              Un EQ qui ne coupe que lorsque sa bande dépasse le seuil, de « Range » au plus. Bande 1 : une voix qui
+              devient cartonnée (250–500 Hz) quand elle pousse. Bande 2 : les sifflantes (5–9 kHz), comme un de-esser.
+            </p>
+          </Section>
+
+          <Section title="Compresseur" grow on={comp.on} onToggle={() => set("comp", { ...comp, on: !comp.on })}>
+            <div className="comp-models" role="group" aria-label="Modèle de compresseur">
+              {(Object.keys(COMP_MODELS) as CompModel[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`cs-in${comp.model === k ? " active" : ""}`}
+                  aria-pressed={comp.model === k}
+                  onClick={() => set("comp", { ...comp, model: k, ...MODEL_SNAP[k](comp) })}
+                >
+                  {COMP_MODELS[k].label}
+                </button>
+              ))}
+            </div>
+            <p className="eq-hint comp-help">{COMP_MODELS[comp.model].help}</p>
+            <div className="comp-graphs">
+              <DynGraph
+                thresholdDb={comp.thresholdDb}
+                ratio={comp.ratio}
+                makeupDb={comp.makeupDb}
+                kneeDb={compModel(comp).kneeDb}
+                thresholdRange={[-46, 0]}
+                onThreshold={(v) => set("comp", { ...comp, thresholdDb: v })}
+                onRatio={comp.model === "standard" || comp.model === "16t" ? (v) => set("comp", { ...comp, ratio: v }) : undefined}
+                read={readDyn((s) => s.compInDb, (s) => s.compGrDb)}
+              />
+              <GrHistory
+                thresholdDb={comp.thresholdDb}
+                read={() => {
+                  const s = mixer.current && playing ? selStrip(mixer.current) : null;
+                  return s && comp.on ? { inDb: s.compInDb, grDb: s.compGrDb, outDb: s.compInDb + s.compGrDb + comp.makeupDb } : null;
+                }}
+              />
+            </div>
+            <div className="dyn-knobs dyn-knobs--wide">
               <Knob
-                label="Thresh"
+                label={comp.model === "opto" ? "Peak red." : "Thresh"}
                 value={comp.thresholdDb}
                 min={-46}
                 max={0}
@@ -999,40 +1187,103 @@ export function ConsolePage() {
                 disabled={!comp.on}
                 onChange={(v) => set("comp", { ...comp, thresholdDb: v })}
               />
-              <Knob
-                label="Ratio"
-                value={comp.ratio}
-                min={1}
-                max={20}
-                log
-                step={0.1}
-                defaultValue={4}
-                format={(v) => `${v.toFixed(1)}:1`}
-                disabled={!comp.on}
-                onChange={(v) => set("comp", { ...comp, ratio: v })}
-              />
-              <Knob
-                label="Attack"
-                value={comp.attackSec}
-                min={0.0003}
-                max={0.3}
-                log
-                defaultValue={0.01}
-                format={ms}
-                disabled={!comp.on}
-                onChange={(v) => set("comp", { ...comp, attackSec: v })}
-              />
-              <Knob
-                label="Release"
-                value={comp.releaseSec}
-                min={0.01}
-                max={1}
-                log
-                defaultValue={0.15}
-                format={ms}
-                disabled={!comp.on}
-                onChange={(v) => set("comp", { ...comp, releaseSec: v })}
-              />
+              {(comp.model === "standard" || comp.model === "16t") && (
+                <Knob
+                  label="Ratio"
+                  value={comp.ratio}
+                  min={1}
+                  max={20}
+                  log
+                  step={0.1}
+                  defaultValue={4}
+                  format={(v) => `${v.toFixed(1)}:1`}
+                  disabled={!comp.on}
+                  onChange={(v) => set("comp", { ...comp, ratio: v })}
+                />
+              )}
+              {comp.model === "opto" && (
+                <div className="knob-sel">
+                  <span className="knob-label">Mode</span>
+                  {([["Compress", 3], ["Limit", 10]] as const).map(([label, r]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      className={`cs-in${comp.ratio === r ? " active" : ""}`}
+                      aria-pressed={comp.ratio === r}
+                      disabled={!comp.on}
+                      onClick={() => set("comp", { ...comp, ratio: r })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {comp.model === "bus" && (
+                <>
+                  <StepSelect label="Ratio" value={comp.ratio} steps={BUS_RATIOS} format={(v) => `${v}:1`} disabled={!comp.on} onChange={(ratio) => set("comp", { ...comp, ratio })} />
+                  <StepSelect label="Attack" value={comp.attackSec} steps={BUS_ATTACKS} format={ms} disabled={!comp.on} onChange={(attackSec) => set("comp", { ...comp, attackSec })} />
+                  <StepSelect
+                    label="Release"
+                    value={comp.autoRelease ? 0 : comp.releaseSec}
+                    steps={[0, ...BUS_RELEASES]}
+                    format={(v) => (v === 0 ? "Auto" : `${v} s`)}
+                    disabled={!comp.on}
+                    onChange={(v) => set("comp", { ...comp, autoRelease: v === 0, releaseSec: v || comp.releaseSec })}
+                  />
+                </>
+              )}
+              {comp.model === "standard" && (
+                <>
+                  <Knob
+                    label="Attack"
+                    value={comp.attackSec}
+                    min={0.0003}
+                    max={0.3}
+                    log
+                    defaultValue={0.01}
+                    format={ms}
+                    disabled={!comp.on}
+                    onChange={(v) => set("comp", { ...comp, attackSec: v })}
+                  />
+                  <Knob
+                    label="Release"
+                    value={comp.releaseSec}
+                    min={0.01}
+                    max={1}
+                    log
+                    defaultValue={0.15}
+                    format={ms}
+                    disabled={!comp.on}
+                    onChange={(v) => set("comp", { ...comp, releaseSec: v })}
+                  />
+                  <Knob
+                    label="Knee"
+                    value={comp.kneeDb}
+                    min={0}
+                    max={12}
+                    step={0.5}
+                    defaultValue={0}
+                    format={(v) => `${v.toFixed(1)} dB`}
+                    disabled={!comp.on}
+                    onChange={(v) => set("comp", { ...comp, kneeDb: v })}
+                  />
+                  <div className="knob-sel">
+                    <span className="knob-label">Détection</span>
+                    {([["Peak", false], ["RMS", true]] as const).map(([label, rms]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        className={`cs-in${comp.rms === rms ? " active" : ""}`}
+                        aria-pressed={comp.rms === rms}
+                        disabled={!comp.on}
+                        onClick={() => set("comp", { ...comp, rms })}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
               <Knob
                 label="Gain"
                 value={comp.makeupDb}
@@ -1044,8 +1295,23 @@ export function ConsolePage() {
                 disabled={!comp.on}
                 onChange={(v) => set("comp", { ...comp, makeupDb: v })}
               />
+              <Knob
+                label="Mix"
+                value={comp.mix}
+                min={0}
+                max={1}
+                step={0.01}
+                defaultValue={1}
+                format={pct}
+                disabled={!comp.on}
+                onChange={(v) => set("comp", { ...comp, mix: v })}
+              />
               <GrMeter read={read((s) => s.compGrDb, 0)} />
             </div>
+            <p className="eq-hint">
+              Mix : en dessous de 100 %, le son compressé est mélangé au son d'origine (compression parallèle) — on garde
+              les attaques tout en remontant les détails.
+            </p>
           </Section>
 
           <Section title="GEQ 31 bandes" wide on={geq.on} onToggle={() => set("geq", { ...geq, on: !geq.on })}>

@@ -401,4 +401,18 @@ export const CHALLENGES: Challenge[] = [
       { label: "Seuil entre −30 et −10 dB", ok: (m) => between(m.main.strip.comp.thresholdDb, -30, -10) },
     ],
   },
+  {
+    id: "bass-opto",
+    title: "Une basse régulière à l'opto",
+    sel: BASS,
+    brief:
+      "Le niveau de la basse varie trop d'une note à l'autre. Passe son compresseur sur le modèle OptTronik, en mode Compress, et règle-le pour retirer 3 à 8 dB sur les crêtes.",
+    hint: "Le modèle se choisit en haut du compresseur. En mode Compress, l'opto travaille à 3:1 : avec des crêtes à −12 dBFS, un Peak reduction entre −24 et −17 dB donne 3 à 8 dB de réduction.",
+    setup: (m) => m,
+    criteria: [
+      { label: "Compresseur de la basse actif", ok: (m) => m.channels[BASS].strip.comp.on },
+      { label: "Modèle OptTronik, mode Compress", ok: (m) => m.channels[BASS].strip.comp.model === "opto" && m.channels[BASS].strip.comp.ratio === 3 },
+      { label: "3 à 8 dB de réduction sur les crêtes", ok: (m) => between(compGr(m.channels[BASS].strip), 3, 8) },
+    ],
+  },
 ];
