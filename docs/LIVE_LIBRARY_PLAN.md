@@ -27,7 +27,7 @@ Avec un live par semaine : environ 600 Go de bruts et 15 à 25 Go de chants comp
 - Une zone suffit : les chants peuvent être régénérés depuis les bruts. Pour passer en multi-zone, on crée un espace à Paris et on copie les fichiers.
 - On évite Strasbourg (`sbg`) : c'est le site de l'incendie de 2021.
 
-Alternatives écartées : Cloudflare R2 (0,0185 $/Go), Scaleway (téléchargements payants au-delà de 75 Go par mois), Supabase (le plan gratuit se met en pause, le plan Pro coûte 25 $ par mois), archivage des bruts en ligne (environ 4,60 € HT par mois après un an, même en Cold Archive cela ajoute un deuxième espace à Paris).
+Alternatives écartées : Cloudflare R2 (0,0185 $/Go), Scaleway (téléchargements payants au-delà de 75 Go par mois), Supabase (le plan gratuit se met en pause, le plan Pro coûte 25 $ par mois), archivage des bruts en ligne (environ 4,60 € HT par mois après un an en Standard ; Cold Archive coûte moins cher mais demande un deuxième espace à Paris).
 
 ## Catalogue
 
