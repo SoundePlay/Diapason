@@ -32,6 +32,8 @@ const SOLUTIONS: Record<string, (m: MixState) => MixState> = {
     channels: m.channels.map((c, i) => ({ ...c, dcas: c.dcas.map((d, k) => (k === 2 ? i >= 3 : d)) })),
     dcas: m.dcas.map((d, k) => (k === 2 ? { ...d, faderDb: -6 } : d)),
   }),
+  "lead-reverb": (m) => ({ ...m, channels: m.channels.map((c, i) => (i === 5 ? { ...c, sends: [-12, ...c.sends.slice(1)] } : c)) }),
+  "main-glue": (m) => ({ ...m, main: { ...m.main, strip: { ...m.main.strip, comp: { ...m.main.strip.comp, on: true, ratio: 2, attackSec: 0.03, thresholdDb: -18 } } } }),
   "no-sound": (m) => ({
     ...m,
     channels: m.channels.map((c) => ({ ...c, solo: false, mute: false })),

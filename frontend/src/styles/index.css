@@ -764,7 +764,7 @@ input[type="range"].bare::-moz-range-thumb {
   padding: 14px 14px 16px;
   min-width: 96px;
 }
-.cs-section:nth-child(4) {
+.cs-section--grow {
   flex: 1 1 400px;
 }
 .cs-head {
@@ -1423,4 +1423,54 @@ input[type="range"].geq-fader:focus-visible {
   .nav-links {
     gap: 10px;
   }
+}
+
+/* --- console: dynamics graphs, RTA, FX --- */
+
+.eq-rta {
+  fill: var(--nav-bg-soft);
+  stroke: none;
+}
+.dyn-graph {
+  position: relative;
+  width: 200px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: oklch(17% 0.02 258);
+  touch-action: none;
+}
+.dyn-graph svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.dyn-dot {
+  fill: #fff;
+}
+.dyn-knobs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 4px;
+  max-width: 200px;
+}
+.cs-phase {
+  align-self: center;
+  font-size: 13px;
+}
+.fx-type {
+  padding: 6px 8px;
+  font-size: 13px;
+}
+.fx-help {
+  max-width: 260px;
+}
+.fx-tempo {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }

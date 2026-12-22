@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode
 import { Link } from "react-router-dom";
 import { ArrowLeft, Check, Lightbulb, Play, RotateCcw, Square, X } from "lucide-react";
 import { useAudioEngine } from "../audio/useAudioEngine";
-import { Mixer, type BusState, type ChannelState, type MixState, type Route } from "../audio/Mixer";
-import { renderTracks } from "../audio/tracks";
-import { CHALLENGES, INITIAL_MIX } from "./consoleChallenges";
+import { Mixer, type BusState, type ChannelState, type FxState, type MixState, type Route } from "../audio/Mixer";
+import { renderTracks, TRACK_BPM } from "../audio/tracks";
+import { FX_TYPES, type FxParams, type FxType } from "../audio/Fx";
+import { CHALLENGES, INITIAL_MIX, type Sel } from "./consoleChallenges";
 import { getDoneChallenges, recordChallenge } from "../state/sessionScore";
 import {
   type ChannelStrip,
@@ -87,10 +88,12 @@ function EqGraph({
   state,
   onBand,
   onHpf,
+  rta,
 }: {
   state: StripState;
   onBand: (i: number, patch: Partial<EqBandState>) => void;
   onHpf: (freqHz: number) => void;
+  rta: AnalyserNode | null;
 }) {
   const freqs = useMemo(() => Float32Array.from({ length: 200 }, (_, i) => 20 * Math.pow(1000, i / 199)), []);
   const resp = stripResponseDb(state, freqs);
@@ -123,6 +126,7 @@ function EqGraph({
 
   return (
     <div className="eq-graph" ref={wrap}>
+      {rta && <Rta analyser={rta} />}
       <svg viewBox="0 0 400 120" preserveAspectRatio="none" role="img" aria-label="Courbe de réponse HPF + EQ">
         {[100, 1000, 10000].map((f) => (
           <line key={f} x1={fracX(f) * 400} x2={fracX(f) * 400} y1="0" y2="120" className="eq-grid" />
@@ -161,21 +165,128 @@ function EqGraph({
   );
 }
 
+/** Post-EQ spectrum behind the EQ curve, like the SQ's RTA. */
+function Rta({ analyser }: { analyser: AnalyserNode }) {
+  useFrame();
+  const bins = useRef(new Float32Array(analyser.frequencyBinCount));
+  analyser.getFloatFrequencyData(bins.current);
+  const hzPerBin = analyser.context.sampleRate / analyser.fftSize;
+  const pts = Array.from({ length: 120 }, (_, i) => {
+    const f = 20 * Math.pow(1000, i / 119);
+    const d = bins.current[Math.min(bins.current.length - 1, Math.round(f / hzPerBin))];
+    const y = 120 - clamp((d + 100) / 80, 0, 1) * 120; // −100..−20 dBFS
+    return `L${(fracX(f) * 400).toFixed(1)} ${y.toFixed(1)}`;
+  });
+  return (
+    <svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+      <path d={`M0 120 ${pts.join(" ")} L400 120 Z`} className="eq-rta" />
+    </svg>
+  );
+}
+
+const DYN_MIN = -60; // dBFS range of the transfer graph, both axes
+const dynFrac = (d: number) => clamp((d - DYN_MIN) / -DYN_MIN, 0, 1);
+
+/** Compressor / limiter transfer curve, as on a desk's touchscreen: input
+ * level across, output level up. Drag the threshold point sideways; on a
+ * compressor, drag the right-hand point up/down for the ratio. The dot shows
+ * the live level going in and what comes out. */
+function DynGraph({
+  thresholdDb,
+  ratio,
+  makeupDb = 0,
+  onThreshold,
+  onRatio,
+  read,
+  thresholdRange,
+}: {
+  thresholdDb: number;
+  /** Infinity = limiter. */
+  ratio: number;
+  makeupDb?: number;
+  onThreshold: (v: number) => void;
+  onRatio?: (v: number) => void;
+  read: () => { inDb: number; grDb: number } | null;
+  thresholdRange: [number, number];
+}) {
+  useFrame();
+  const wrap = useRef<HTMLDivElement>(null);
+  const drag = useRef<"thr" | "ratio" | null>(null);
+  const T = thresholdDb;
+  const out = (x: number) => (x <= T ? x : T + (x - T) / ratio) + makeupDb;
+  const X = (d: number) => dynFrac(d) * 160;
+  const Y = (d: number) => (1 - dynFrac(d)) * 160;
+  const live = read();
+
+  function onMove(e: PointerEvent<HTMLDivElement>) {
+    if (!drag.current || !wrap.current) return;
+    const r = wrap.current.getBoundingClientRect();
+    const x = DYN_MIN * (1 - clamp((e.clientX - r.left) / r.width, 0, 1));
+    const y = DYN_MIN * clamp((e.clientY - r.top) / r.height, 0, 1);
+    if (drag.current === "thr") onThreshold(clamp(Math.round(x * 2) / 2, ...thresholdRange));
+    // y at 0 dBFS in = T·(1 − 1/R)  =>  R = 1 / (1 − y/T)
+    else if (onRatio && T < 0) onRatio(clamp(Math.round((1 / (1 - clamp((y - makeupDb) / T, 0, 0.95))) * 10) / 10, 1, 20));
+  }
+  const node = (key: "thr" | "ratio", x: number, y: number, label: string) => (
+    <div
+      key={key}
+      title={label}
+      aria-hidden="true"
+      className="eq-node"
+      style={{ left: `${dynFrac(x) * 100}%`, top: `${(1 - dynFrac(y)) * 100}%` }}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = key;
+      }}
+      onPointerMove={onMove}
+      onPointerUp={() => (drag.current = null)}
+    >
+      {key === "thr" ? "T" : "R"}
+    </div>
+  );
+
+  return (
+    <div className="dyn-graph" ref={wrap}>
+      <svg viewBox="0 0 160 160" preserveAspectRatio="none" role="img" aria-label="Courbe de transfert entrée/sortie">
+        {[-48, -36, -24, -12].map((d) => (
+          <g key={d} className="eq-grid eq-grid--minor">
+            <line x1={X(d)} x2={X(d)} y1="0" y2="160" />
+            <line x1="0" x2="160" y1={Y(d)} y2={Y(d)} />
+          </g>
+        ))}
+        <line x1="0" y1="160" x2="160" y2="0" className="eq-grid" />
+        <path d={`M0 ${Y(out(DYN_MIN))} L${X(T)} ${Y(out(T))} L160 ${Y(out(0))}`} className="eq-path" />
+        {live && live.inDb > DYN_MIN && (
+          <circle cx={X(live.inDb)} cy={Y(live.inDb + live.grDb + makeupDb)} r="4" className="dyn-dot" />
+        )}
+      </svg>
+      <span className="eq-tick">entrée →</span>
+      <span className="eq-tick eq-tick--db" style={{ top: "12%" }}>sortie</span>
+      {node("thr", T, out(T), "Seuil")}
+      {onRatio && node("ratio", 0, out(0), "Ratio")}
+    </div>
+  );
+}
+
 function Section({
   title,
   on,
   onToggle,
   wide,
+  grow,
   children,
 }: {
   title: string;
   on?: boolean;
   onToggle?: () => void;
   wide?: boolean;
+  grow?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className={`cs-section${on === false ? " cs-section--off" : ""}${wide ? " cs-section--wide" : ""}`}>
+    <section
+      className={`cs-section${on === false ? " cs-section--off" : ""}${wide ? " cs-section--wide" : ""}${grow ? " cs-section--grow" : ""}`}
+    >
       <header className="cs-head">
         <h2>{title}</h2>
         {onToggle && (
@@ -242,10 +353,41 @@ function MuteButton({ on, label, onClick }: { on: boolean; label: string; onClic
   );
 }
 
+function SelButton({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  return (
+    <button type="button" className={`mx-btn${on ? " active" : ""}`} aria-pressed={on} aria-label={`Sel ${label}`} onClick={onClick}>
+      Sel
+    </button>
+  );
+}
+
+const sec = (v: number) => `${v.toFixed(v < 1 ? 2 : 1)} s`;
+const pct = (v: number) => `${Math.round(v * 100)} %`;
+const FX_KNOBS: Record<keyof FxParams, { label: string; min: number; max: number; log?: boolean; step?: number; format: (v: number) => string }> = {
+  decaySec: { label: "Decay", min: 0.1, max: 8, log: true, format: sec },
+  preDelayMs: { label: "Pre-delay", min: 0, max: 200, step: 1, format: (v) => `${Math.round(v)} ms` },
+  dampHz: { label: "Coupe-haut", min: 1000, max: 20000, log: true, step: 1, format: hz },
+  timeMs: { label: "Temps", min: 20, max: 2000, log: true, step: 1, format: (v) => `${Math.round(v)} ms` },
+  feedback: { label: "Feedback", min: 0, max: 0.95, step: 0.01, format: pct },
+  rateHz: { label: "Vitesse", min: 0.05, max: 5, log: true, format: (v) => `${v.toFixed(2)} Hz` },
+  depth: { label: "Depth", min: 0, max: 1, step: 0.01, format: pct },
+};
+const FX_HELP: Record<FxType, string> = {
+  hall: "Grande salle : montée progressive, queue longue. Pour donner de la profondeur aux voix et aux nappes.",
+  plate: "Plaque : dense et brillante dès le départ. Le classique sur la caisse claire et les voix.",
+  room: "Petite pièce : premières réflexions marquées, queue courte. Rapproche sans noyer.",
+  gated: "Reverb coupée net après le temps de Gate. Le son de caisse claire des années 80.",
+  delay: "Écho qui se répète, chaque répétition plus sombre. Cale le temps sur le tempo.",
+  pingpong: "Écho qui rebondit de gauche à droite. Élargit sans rendre le mix flou.",
+  chorus: "Deux copies légèrement désaccordées, une par côté. Épaissit et élargit.",
+  flanger: "Copie très courte balayée, avec réinjection : effet de « réacteur ».",
+};
+const TEMPO_NOTES: [string, number][] = [["1/4", 1], ["1/8 pointée", 0.75], ["1/8", 0.5]];
+
 export function ConsolePage() {
   const engine = useAudioEngine();
   const [mix, setMix] = useState<MixState>(INITIAL_MIX);
-  const [sel, setSel] = useState(0);
+  const [sel, setSel] = useState<Sel>(0);
   const [playing, setPlaying] = useState(false);
   const [challenge, setChallenge] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
@@ -288,17 +430,28 @@ export function ConsolePage() {
     }
   }
 
-  const state = mix.channels[sel].strip;
+  const fxIdx = typeof sel === "string" && sel.startsWith("fx") ? Number(sel.slice(2)) : null;
+  const grpIdx = typeof sel === "string" && sel.startsWith("g") ? Number(sel.slice(1)) : null;
+  const isCh = typeof sel === "number";
+  const bus = sel === "main" ? mix.main : grpIdx !== null ? mix.groups[grpIdx] : null;
+  const state: StripState = isCh ? mix.channels[sel].strip : (bus?.strip ?? DEFAULT_STRIP);
+  const selName = isCh ? mix.channels[sel].name : fxIdx !== null ? mix.fx[fxIdx].name : bus!.name;
+
   const setChannel = (i: number, patch: Partial<ChannelState>) =>
     setMix((m) => ({ ...m, channels: m.channels.map((c, j) => (j === i ? { ...c, ...patch } : c)) }));
-  /** Updates the selected channel's processing. */
+  /** Updates the processing of whatever Sel points at (channel, group, Main). */
   const setState = (u: StripState | ((s: StripState) => StripState)) =>
-    setMix((m) => ({
-      ...m,
-      channels: m.channels.map((c, j) => (j === sel ? { ...c, strip: typeof u === "function" ? u(c.strip) : u } : c)),
-    }));
+    setMix((m) => {
+      const f = (s: StripState) => (typeof u === "function" ? u(s) : u);
+      if (typeof sel === "number") return { ...m, channels: m.channels.map((c, j) => (j === sel ? { ...c, strip: f(c.strip) } : c)) };
+      if (sel === "main") return { ...m, main: { ...m.main, strip: f(m.main.strip) } };
+      if (grpIdx !== null) return { ...m, groups: m.groups.map((g, j) => (j === grpIdx ? { ...g, strip: f(g.strip) } : g)) };
+      return m;
+    });
   const setBus = (kind: "groups" | "dcas", i: number, patch: Partial<BusState>) =>
     setMix((m) => ({ ...m, [kind]: m[kind].map((b, j) => (j === i ? { ...b, ...patch } : b)) }));
+  const setFx = (i: number, patch: Partial<FxState>) =>
+    setMix((m) => ({ ...m, fx: m.fx.map((f, j) => (j === i ? { ...f, ...patch } : f)) }));
 
   const set = <K extends keyof StripState>(key: K, value: StripState[K]) =>
     setState((s) => ({ ...s, [key]: value }));
@@ -310,10 +463,26 @@ export function ConsolePage() {
   const setGeq = (i: number, gainDb: number) =>
     setState((s) => ({ ...s, geq: { ...s.geq, gainsDb: s.geq.gainsDb.map((g, j) => (j === i ? gainDb : g)) } }));
   const live = (f: (m: Mixer) => number, idle = -60) => () => (mixer.current && playing ? f(mixer.current) : idle);
-  const read = (f: (s: ChannelStrip) => number, idle = -60) => live((m) => f(m.strips[sel]), idle);
-  const stereo = (bus: (m: Mixer) => Mixer["main"]) =>
-    ["L", "R"].map((label, ch) => ({ label, read: live((m) => bus(m).peaksDb[ch]) }));
+  const selStrip = (m: Mixer): ChannelStrip | null =>
+    typeof sel === "number" ? m.strips[sel] : sel === "main" ? m.main.proc : grpIdx !== null ? m.groups[grpIdx].proc : null;
+  const read = (f: (s: ChannelStrip) => number, idle = -60) =>
+    live((m) => {
+      const s = selStrip(m);
+      return s ? f(s) : idle;
+    }, idle);
+  const readDyn = (inDb: (s: ChannelStrip) => number, grDb: (s: ChannelStrip) => number) => () => {
+    const s = mixer.current && playing ? selStrip(mixer.current) : null;
+    return s ? { inDb: inDb(s), grDb: grDb(s) } : null;
+  };
+  const rta = mixer.current && playing ? (selStrip(mixer.current)?.rta ?? null) : null;
+  const stereo = (b: (m: Mixer) => Mixer["main"]) =>
+    ["L", "R"].map((label, ch) => ({ label, read: live((m) => b(m).peaksDb[ch]) }));
   const { hpf, gate, eq, comp, geq, limiter } = state;
+
+  function resetSel() {
+    if (fxIdx !== null) return setFx(fxIdx, { params: FX_TYPES[mix.fx[fxIdx].type].defaults });
+    setState((s) => (isCh ? { ...DEFAULT_STRIP, faderDb: s.faderDb, pan: s.pan } : DEFAULT_STRIP));
+  }
 
   return (
     <div className="console-page">
@@ -324,18 +493,23 @@ export function ConsolePage() {
       <p className="exercise-crumb">Console · Multipiste</p>
       <h1 className="exercise-title">Une petite table de mixage, comme une SQ6</h1>
       <p className="exercise-sub">
-        Six pistes jouent ensemble. <strong>Sel</strong> ouvre le traitement d'une voie en dessous (gain, coupe-bas,
-        gate, EQ, compresseur, limiteur). Chaque voie part vers le <strong>Main LR</strong> ou vers un{" "}
-        <strong>groupe</strong>. Double-clic sur un fader ou un bouton pour le remettre à zéro.
+        Six pistes jouent ensemble. <strong>Sel</strong> ouvre le traitement d'une voie, d'un groupe, du Main ou d'un
+        effet en dessous (gain, coupe-bas, gate, EQ, compresseur, limiteur, envois d'effets). Chaque voie part vers le{" "}
+        <strong>Main LR</strong> ou vers un <strong>groupe</strong>. Double-clic sur un fader ou un bouton pour le
+        remettre à zéro.
       </p>
       <ul className="mx-legend">
         <li>
-          <strong>Groupe</strong> : les voies y sont additionnées, puis passent par son fader. C'est un vrai bus audio
-          (on pourrait y mettre un compresseur de bus).
+          <strong>Groupe</strong> : les voies y sont additionnées, puis passent par son traitement (EQ, compresseur…)
+          et son fader. C'est un vrai bus audio.
         </li>
         <li>
           <strong>DCA</strong> : aucun son ne le traverse. Il décale à distance les faders des voies qui lui sont
           assignées (boutons 1–4 sur chaque voie), et son Mute les coupe toutes.
+        </li>
+        <li>
+          <strong>FX</strong> : chaque voie envoie une copie (après son fader) vers un moteur d'effet. L'effet revient
+          sur son propre fader de retour, le son direct reste sur la voie.
         </li>
       </ul>
 
@@ -419,15 +593,7 @@ export function ConsolePage() {
         {mix.channels.map((c, i) => (
           <div key={i} className={`mx-strip${sel === i ? " mx-strip--sel" : ""}`}>
             <span className="mx-name">{c.name}</span>
-            <button
-              type="button"
-              className={`mx-btn${sel === i ? " active" : ""}`}
-              aria-pressed={sel === i}
-              aria-label={`Sel ${c.name}`}
-              onClick={() => setSel(i)}
-            >
-              Sel
-            </button>
+            <SelButton on={sel === i} label={c.name} onClick={() => setSel(i)} />
             <select
               className="mx-route"
               aria-label={`Routing ${c.name}`}
@@ -488,18 +654,37 @@ export function ConsolePage() {
         ))}
 
         {mix.groups.map((g, i) => (
-          <div key={`g${i}`} className="mx-strip mx-strip--bus">
+          <div key={`g${i}`} className={`mx-strip mx-strip--bus${sel === `g${i}` ? " mx-strip--sel" : ""}`}>
             <span className="mx-kind">Grp {i + 1}</span>
             <span className="mx-name">{g.name}</span>
             <span className="mx-members">
               {mix.channels.filter((c) => c.route === `g${i + 1}`).map((c) => c.name).join(", ") || "—"}
             </span>
+            <SelButton on={sel === `g${i}`} label={g.name} onClick={() => setSel(`g${i}`)} />
             <MuteButton on={g.mute} label={g.name} onClick={() => setBus("groups", i, { mute: !g.mute })} />
             <MixFader
               label={g.name}
               value={g.faderDb}
               onChange={(faderDb) => setBus("groups", i, { faderDb })}
               meters={stereo((m) => m.groups[i])}
+            />
+          </div>
+        ))}
+
+        {mix.fx.map((f, i) => (
+          <div key={`fx${i}`} className={`mx-strip mx-strip--bus${sel === `fx${i}` ? " mx-strip--sel" : ""}`}>
+            <span className="mx-kind">FX {i + 1}</span>
+            <span className="mx-name">{f.name}</span>
+            <span className="mx-members">
+              {mix.channels.filter((c) => c.sends[i] > FADER_MIN_DB).map((c) => c.name).join(", ") || "—"}
+            </span>
+            <SelButton on={sel === `fx${i}`} label={f.name} onClick={() => setSel(`fx${i}`)} />
+            <MuteButton on={f.mute} label={f.name} onClick={() => setFx(i, { mute: !f.mute })} />
+            <MixFader
+              label={`retour ${f.name}`}
+              value={f.faderDb}
+              onChange={(faderDb) => setFx(i, { faderDb })}
+              meters={stereo((m) => m.fxReturns[i])}
             />
           </div>
         ))}
@@ -516,10 +701,11 @@ export function ConsolePage() {
           </div>
         ))}
 
-        <div className="mx-strip mx-strip--bus mx-strip--main">
+        <div className={`mx-strip mx-strip--bus mx-strip--main${sel === "main" ? " mx-strip--sel" : ""}`}>
           <span className="mx-kind">Master</span>
           <span className="mx-name">{mix.main.name}</span>
           <span className="mx-members" />
+          <SelButton on={sel === "main"} label="Main" onClick={() => setSel("main")} />
           <MuteButton on={mix.main.mute} label="Main" onClick={() => setMix((m) => ({ ...m, main: { ...m.main, mute: !m.main.mute } }))} />
           <MixFader
             label="Main"
@@ -531,282 +717,429 @@ export function ConsolePage() {
       </div>
 
       <div className="mx-sel-head">
-        <h2>Traitement : {mix.channels[sel].name}</h2>
-        <button
-          type="button"
-          className="cs-in"
-          onClick={() => setState((s) => ({ ...DEFAULT_STRIP, faderDb: s.faderDb, pan: s.pan }))}
-        >
-          Remettre la voie à zéro
+        <h2>
+          {fxIdx !== null ? `Effet FX ${fxIdx + 1} : ${selName}` : `Traitement : ${selName}`}
+        </h2>
+        <button type="button" className="cs-in" onClick={resetSel}>
+          {fxIdx !== null ? "Remettre l'effet à zéro" : isCh ? "Remettre la voie à zéro" : "Remettre le bus à zéro"}
         </button>
       </div>
 
-      <div className="strip">
-        <Section title="Gain">
-          <Knob
-            label="Trim"
-            value={state.trimDb}
-            min={-24}
-            max={24}
-            step={0.5}
-            bipolar
-            defaultValue={0}
-            format={db}
-            onChange={(v) => set("trimDb", v)}
-          />
-          <LevelMeter label="In" read={read((s) => s.inputPeakDb)} />
-        </Section>
-
-        <Section
-          title="HPF"
-          on={hpf.on}
-          onToggle={() => set("hpf", { ...hpf, on: !hpf.on })}
-        >
-          <Knob
-            label="Freq"
-            value={hpf.freqHz}
-            min={20}
-            max={1000}
-            log
-            step={1}
-            defaultValue={80}
-            format={hz}
-            disabled={!hpf.on}
-            onChange={(v) => set("hpf", { ...hpf, freqHz: v })}
-          />
-        </Section>
-
-        <Section
-          title="Gate"
-          on={gate.on}
-          onToggle={() => set("gate", { ...gate, on: !gate.on })}
-        >
-          <Knob
-            label="Thresh"
-            value={gate.thresholdDb}
-            min={-72}
-            max={0}
-            step={0.5}
-            defaultValue={-40}
-            format={db}
-            disabled={!gate.on}
-            onChange={(v) => set("gate", { ...gate, thresholdDb: v })}
-          />
-          <Knob
-            label="Attack"
-            value={gate.attackSec}
-            min={0.0001}
-            max={0.05}
-            log
-            defaultValue={0.001}
-            format={ms}
-            disabled={!gate.on}
-            onChange={(v) => set("gate", { ...gate, attackSec: v })}
-          />
-          <Knob
-            label="Hold"
-            value={gate.holdSec}
-            min={0.001}
-            max={1}
-            log
-            defaultValue={0.05}
-            format={ms}
-            disabled={!gate.on}
-            onChange={(v) => set("gate", { ...gate, holdSec: v })}
-          />
-          <Knob
-            label="Release"
-            value={gate.releaseSec}
-            min={0.005}
-            max={2}
-            log
-            defaultValue={0.1}
-            format={ms}
-            disabled={!gate.on}
-            onChange={(v) => set("gate", { ...gate, releaseSec: v })}
-          />
-          <GrMeter read={read((s) => s.gateGrDb, 0)} />
-        </Section>
-
-        <Section
-          title="EQ"
-          on={eq.on}
-          onToggle={() => set("eq", { ...eq, on: !eq.on })}
-        >
-          <EqGraph
-            state={state}
-            onBand={setBand}
-            onHpf={(freqHz) => setState((s) => ({ ...s, hpf: { ...s.hpf, freqHz } }))}
-          />
-          <p className="eq-hint">
-            Glisse les points sur la courbe (gauche/droite : fréquence, haut/bas : gain) ou tourne les boutons — c'est
-            le même réglage. Double-clic sur un point pour le remettre à zéro.
-          </p>
-          <div className="eq-grid-knobs">
-            {eq.bands.map((b, i) => (
-              <div key={i} className="eq-col">
-                <span className="eq-col-name">{BAND_NAMES[i]}</span>
-                <Knob
-                  label="Gain"
-                  value={b.gainDb}
-                  min={-18}
-                  max={18}
-                  step={0.5}
-                  bipolar
-                  defaultValue={0}
-                  format={db}
-                  disabled={!eq.on}
-                  onChange={(v) => setBand(i, { gainDb: v })}
-                />
-                <Knob
-                  label="Freq"
-                  value={b.freqHz}
-                  min={20}
-                  max={20000}
-                  log
-                  step={1}
-                  defaultValue={DEFAULT_STRIP.eq.bands[i].freqHz}
-                  format={hz}
-                  disabled={!eq.on}
-                  onChange={(v) => setBand(i, { freqHz: v })}
-                />
-                {b.type === "peaking" && (
-                  <Knob
-                    label="Q"
-                    value={b.q}
-                    min={0.3}
-                    max={10}
-                    log
-                    step={0.1}
-                    defaultValue={1}
-                    format={(v) => v.toFixed(1)}
-                    disabled={!eq.on}
-                    onChange={(v) => setBand(i, { q: v })}
-                  />
+      {fxIdx !== null ? (
+        (() => {
+          const f = mix.fx[fxIdx];
+          const def = FX_TYPES[f.type].defaults;
+          return (
+            <div className="strip">
+              <Section title="Type d'effet">
+                <select
+                  className="mx-route fx-type"
+                  aria-label={`Type de l'effet FX ${fxIdx + 1}`}
+                  value={f.type}
+                  onChange={(e) => {
+                    const type = e.target.value as FxType;
+                    setFx(fxIdx, { type, name: FX_TYPES[type].label, params: FX_TYPES[type].defaults });
+                  }}
+                >
+                  {(Object.keys(FX_TYPES) as FxType[]).map((t) => (
+                    <option key={t} value={t}>
+                      {FX_TYPES[t].label}
+                    </option>
+                  ))}
+                </select>
+                <p className="eq-hint fx-help">{FX_HELP[f.type]}</p>
+              </Section>
+              <Section title="Réglages" grow>
+                {FX_TYPES[f.type].params.map((k) => {
+                  const spec = FX_KNOBS[k];
+                  return (
+                    <Knob
+                      key={k}
+                      label={k === "decaySec" && f.type === "gated" ? "Gate" : spec.label}
+                      value={f.params[k]}
+                      min={spec.min}
+                      max={spec.max}
+                      log={spec.log}
+                      step={spec.step}
+                      defaultValue={def[k]}
+                      format={spec.format}
+                      onChange={(v) => setFx(fxIdx, { params: { ...f.params, [k]: v } })}
+                    />
+                  );
+                })}
+                {(f.type === "delay" || f.type === "pingpong") && (
+                  <div className="fx-tempo">
+                    <span className="knob-label">Tempo {TRACK_BPM} BPM</span>
+                    {TEMPO_NOTES.map(([label, beats]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        className="cs-in"
+                        onClick={() => setFx(fxIdx, { params: { ...f.params, timeMs: Math.round((60000 / TRACK_BPM) * beats) } })}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 )}
-              </div>
-            ))}
-          </div>
-        </Section>
+              </Section>
+            </div>
+          );
+        })()
+      ) : (
+        <div className="strip">
+          {isCh && (
+            <Section title="Gain">
+              <Knob
+                label="Trim"
+                value={state.trimDb}
+                min={-24}
+                max={24}
+                step={0.5}
+                bipolar
+                defaultValue={0}
+                format={db}
+                onChange={(v) => set("trimDb", v)}
+              />
+              <button
+                type="button"
+                className={`cs-in cs-phase${state.polarity ? " active" : ""}`}
+                aria-pressed={state.polarity}
+                aria-label="Inverser la polarité"
+                title="Inverser la polarité (phase)"
+                onClick={() => set("polarity", !state.polarity)}
+              >
+                Ø
+              </button>
+              <LevelMeter label="In" read={read((s) => s.inputPeakDb)} />
+            </Section>
+          )}
 
-        <Section
-          title="Compresseur"
-          on={comp.on}
-          onToggle={() => set("comp", { ...comp, on: !comp.on })}
-        >
-          <Knob
-            label="Thresh"
-            value={comp.thresholdDb}
-            min={-46}
-            max={0}
-            step={0.5}
-            defaultValue={-20}
-            format={db}
-            disabled={!comp.on}
-            onChange={(v) => set("comp", { ...comp, thresholdDb: v })}
-          />
-          <Knob
-            label="Ratio"
-            value={comp.ratio}
-            min={1}
-            max={20}
-            log
-            step={0.1}
-            defaultValue={4}
-            format={(v) => `${v.toFixed(1)}:1`}
-            disabled={!comp.on}
-            onChange={(v) => set("comp", { ...comp, ratio: v })}
-          />
-          <Knob
-            label="Attack"
-            value={comp.attackSec}
-            min={0.0003}
-            max={0.3}
-            log
-            defaultValue={0.01}
-            format={ms}
-            disabled={!comp.on}
-            onChange={(v) => set("comp", { ...comp, attackSec: v })}
-          />
-          <Knob
-            label="Release"
-            value={comp.releaseSec}
-            min={0.01}
-            max={1}
-            log
-            defaultValue={0.15}
-            format={ms}
-            disabled={!comp.on}
-            onChange={(v) => set("comp", { ...comp, releaseSec: v })}
-          />
-          <Knob
-            label="Gain"
-            value={comp.makeupDb}
-            min={0}
-            max={24}
-            step={0.5}
-            defaultValue={0}
-            format={db}
-            disabled={!comp.on}
-            onChange={(v) => set("comp", { ...comp, makeupDb: v })}
-          />
-          <GrMeter read={read((s) => s.compGrDb, 0)} />
-        </Section>
+          <Section title="HPF" on={hpf.on} onToggle={() => set("hpf", { ...hpf, on: !hpf.on })}>
+            <Knob
+              label="Freq"
+              value={hpf.freqHz}
+              min={20}
+              max={1000}
+              log
+              step={1}
+              defaultValue={80}
+              format={hz}
+              disabled={!hpf.on}
+              onChange={(v) => set("hpf", { ...hpf, freqHz: v })}
+            />
+          </Section>
 
-        <Section title="GEQ 31 bandes" wide on={geq.on} onToggle={() => set("geq", { ...geq, on: !geq.on })}>
-          <div className="geq">
-            {GEQ_FREQS.map((f, i) => (
-              <label key={f} className="geq-band" title={`${geqLabel(f)} Hz : ${db(geq.gainsDb[i])}`}>
-                <input
-                  type="range"
-                  className="geq-fader"
-                  min={-12}
-                  max={12}
+          {isCh && (
+            <Section title="Gate" on={gate.on} onToggle={() => set("gate", { ...gate, on: !gate.on })}>
+              <Knob
+                label="Thresh"
+                value={gate.thresholdDb}
+                min={-72}
+                max={0}
+                step={0.5}
+                defaultValue={-40}
+                format={db}
+                disabled={!gate.on}
+                onChange={(v) => set("gate", { ...gate, thresholdDb: v })}
+              />
+              <Knob
+                label="Range"
+                value={gate.rangeDb}
+                min={0}
+                max={80}
+                step={1}
+                defaultValue={80}
+                format={(v) => `${Math.round(v)} dB`}
+                disabled={!gate.on}
+                onChange={(v) => set("gate", { ...gate, rangeDb: v })}
+              />
+              <Knob
+                label="Attack"
+                value={gate.attackSec}
+                min={0.0001}
+                max={0.05}
+                log
+                defaultValue={0.001}
+                format={ms}
+                disabled={!gate.on}
+                onChange={(v) => set("gate", { ...gate, attackSec: v })}
+              />
+              <Knob
+                label="Hold"
+                value={gate.holdSec}
+                min={0.001}
+                max={1}
+                log
+                defaultValue={0.05}
+                format={ms}
+                disabled={!gate.on}
+                onChange={(v) => set("gate", { ...gate, holdSec: v })}
+              />
+              <Knob
+                label="Release"
+                value={gate.releaseSec}
+                min={0.005}
+                max={2}
+                log
+                defaultValue={0.1}
+                format={ms}
+                disabled={!gate.on}
+                onChange={(v) => set("gate", { ...gate, releaseSec: v })}
+              />
+              <Knob
+                label="Key HPF"
+                value={gate.keyHpfHz}
+                min={20}
+                max={2000}
+                log
+                step={1}
+                defaultValue={20}
+                format={hz}
+                disabled={!gate.on}
+                onChange={(v) => set("gate", { ...gate, keyHpfHz: v })}
+              />
+              <Knob
+                label="Key LPF"
+                value={gate.keyLpfHz}
+                min={200}
+                max={20000}
+                log
+                step={1}
+                defaultValue={20000}
+                format={hz}
+                disabled={!gate.on}
+                onChange={(v) => set("gate", { ...gate, keyLpfHz: v })}
+              />
+              <GrMeter read={read((s) => s.gateGrDb, 0)} />
+              <p className="eq-hint">
+                Key HPF / LPF filtrent ce que le gate écoute (sidechain), pas le son : sur un tom, coupe le grave pour
+                que le kick ne l'ouvre plus. Range : de combien il baisse le son une fois fermé.
+              </p>
+            </Section>
+          )}
+
+          <Section title="EQ" grow on={eq.on} onToggle={() => set("eq", { ...eq, on: !eq.on })}>
+            <EqGraph
+              state={state}
+              onBand={setBand}
+              onHpf={(freqHz) => setState((s) => ({ ...s, hpf: { ...s.hpf, freqHz } }))}
+              rta={rta}
+            />
+            <p className="eq-hint">
+              Glisse les points sur la courbe (gauche/droite : fréquence, haut/bas : gain) ou tourne les boutons — c'est
+              le même réglage. En fond, l'analyseur (RTA) montre le spectre après l'EQ pendant la lecture.
+            </p>
+            <div className="eq-grid-knobs">
+              {eq.bands.map((b, i) => (
+                <div key={i} className="eq-col">
+                  <span className="eq-col-name">{BAND_NAMES[i]}</span>
+                  <Knob
+                    label="Gain"
+                    value={b.gainDb}
+                    min={-18}
+                    max={18}
+                    step={0.5}
+                    bipolar
+                    defaultValue={0}
+                    format={db}
+                    disabled={!eq.on}
+                    onChange={(v) => setBand(i, { gainDb: v })}
+                  />
+                  <Knob
+                    label="Freq"
+                    value={b.freqHz}
+                    min={20}
+                    max={20000}
+                    log
+                    step={1}
+                    defaultValue={DEFAULT_STRIP.eq.bands[i].freqHz}
+                    format={hz}
+                    disabled={!eq.on}
+                    onChange={(v) => setBand(i, { freqHz: v })}
+                  />
+                  {b.type === "peaking" && (
+                    <Knob
+                      label="Q"
+                      value={b.q}
+                      min={0.3}
+                      max={10}
+                      log
+                      step={0.1}
+                      defaultValue={1}
+                      format={(v) => v.toFixed(1)}
+                      disabled={!eq.on}
+                      onChange={(v) => setBand(i, { q: v })}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </Section>
+
+          <Section title="Compresseur" on={comp.on} onToggle={() => set("comp", { ...comp, on: !comp.on })}>
+            <DynGraph
+              thresholdDb={comp.thresholdDb}
+              ratio={comp.ratio}
+              makeupDb={comp.makeupDb}
+              thresholdRange={[-46, 0]}
+              onThreshold={(v) => set("comp", { ...comp, thresholdDb: v })}
+              onRatio={(v) => set("comp", { ...comp, ratio: v })}
+              read={readDyn((s) => s.compInDb, (s) => s.compGrDb)}
+            />
+            <div className="dyn-knobs">
+              <Knob
+                label="Thresh"
+                value={comp.thresholdDb}
+                min={-46}
+                max={0}
+                step={0.5}
+                defaultValue={-20}
+                format={db}
+                disabled={!comp.on}
+                onChange={(v) => set("comp", { ...comp, thresholdDb: v })}
+              />
+              <Knob
+                label="Ratio"
+                value={comp.ratio}
+                min={1}
+                max={20}
+                log
+                step={0.1}
+                defaultValue={4}
+                format={(v) => `${v.toFixed(1)}:1`}
+                disabled={!comp.on}
+                onChange={(v) => set("comp", { ...comp, ratio: v })}
+              />
+              <Knob
+                label="Attack"
+                value={comp.attackSec}
+                min={0.0003}
+                max={0.3}
+                log
+                defaultValue={0.01}
+                format={ms}
+                disabled={!comp.on}
+                onChange={(v) => set("comp", { ...comp, attackSec: v })}
+              />
+              <Knob
+                label="Release"
+                value={comp.releaseSec}
+                min={0.01}
+                max={1}
+                log
+                defaultValue={0.15}
+                format={ms}
+                disabled={!comp.on}
+                onChange={(v) => set("comp", { ...comp, releaseSec: v })}
+              />
+              <Knob
+                label="Gain"
+                value={comp.makeupDb}
+                min={0}
+                max={24}
+                step={0.5}
+                defaultValue={0}
+                format={db}
+                disabled={!comp.on}
+                onChange={(v) => set("comp", { ...comp, makeupDb: v })}
+              />
+              <GrMeter read={read((s) => s.compGrDb, 0)} />
+            </div>
+          </Section>
+
+          <Section title="GEQ 31 bandes" wide on={geq.on} onToggle={() => set("geq", { ...geq, on: !geq.on })}>
+            <div className="geq">
+              {GEQ_FREQS.map((f, i) => (
+                <label key={f} className="geq-band" title={`${geqLabel(f)} Hz : ${db(geq.gainsDb[i])}`}>
+                  <input
+                    type="range"
+                    className="geq-fader"
+                    min={-12}
+                    max={12}
+                    step={0.5}
+                    value={geq.gainsDb[i]}
+                    disabled={!geq.on}
+                    aria-label={`GEQ ${geqLabel(f)} Hz`}
+                    aria-valuetext={db(geq.gainsDb[i])}
+                    onChange={(e) => setGeq(i, Number(e.target.value))}
+                    onDoubleClick={() => setGeq(i, 0)}
+                  />
+                  <span className="geq-freq">{geqLabel(f)}</span>
+                </label>
+              ))}
+            </div>
+            <div className="geq-foot">
+              <span className="eq-hint">±12 dB par bande, tiers d'octave. Double-clic sur un fader pour le remettre à 0.</span>
+              <button
+                type="button"
+                className="cs-in"
+                disabled={!geq.on}
+                onClick={() => set("geq", { ...geq, gainsDb: GEQ_FREQS.map(() => 0) })}
+              >
+                Flat
+              </button>
+            </div>
+          </Section>
+
+          <Section title="Limiteur" on={limiter.on} onToggle={() => set("limiter", { ...limiter, on: !limiter.on })}>
+            <DynGraph
+              thresholdDb={limiter.ceilingDb}
+              ratio={Infinity}
+              thresholdRange={[-24, 0]}
+              onThreshold={(v) => set("limiter", { ...limiter, ceilingDb: v })}
+              read={readDyn((s) => s.limInDb, (s) => s.limiterGrDb)}
+            />
+            <div className="dyn-knobs">
+              <Knob
+                label="Plafond"
+                value={limiter.ceilingDb}
+                min={-24}
+                max={0}
+                step={0.5}
+                defaultValue={-1}
+                format={db}
+                disabled={!limiter.on}
+                onChange={(v) => set("limiter", { ...limiter, ceilingDb: v })}
+              />
+              <Knob
+                label="Release"
+                value={limiter.releaseSec}
+                min={0.005}
+                max={1}
+                log
+                defaultValue={0.05}
+                format={ms}
+                disabled={!limiter.on}
+                onChange={(v) => set("limiter", { ...limiter, releaseSec: v })}
+              />
+              <GrMeter read={read((s) => s.limiterGrDb, 0)} />
+            </div>
+          </Section>
+
+          {isCh && (
+            <Section title="Envois FX">
+              {mix.fx.map((_, k) => (
+                <Knob
+                  key={k}
+                  label={`FX ${k + 1}`}
+                  value={mix.channels[sel].sends[k]}
+                  min={FADER_MIN_DB}
+                  max={10}
                   step={0.5}
-                  value={geq.gainsDb[i]}
-                  disabled={!geq.on}
-                  aria-label={`GEQ ${geqLabel(f)} Hz`}
-                  aria-valuetext={db(geq.gainsDb[i])}
-                  onChange={(e) => setGeq(i, Number(e.target.value))}
-                  onDoubleClick={() => setGeq(i, 0)}
+                  defaultValue={FADER_MIN_DB}
+                  format={fmtFader}
+                  onChange={(v) => setChannel(sel, { sends: mix.channels[sel].sends.map((x, j) => (j === k ? v : x)) })}
                 />
-                <span className="geq-freq">{geqLabel(f)}</span>
-              </label>
-            ))}
-          </div>
-          <div className="geq-foot">
-            <span className="eq-hint">±12 dB par bande, tiers d'octave. Double-clic sur un fader pour le remettre à 0.</span>
-            <button
-              type="button"
-              className="cs-in"
-              disabled={!geq.on}
-              onClick={() => set("geq", { ...geq, gainsDb: GEQ_FREQS.map(() => 0) })}
-            >
-              Flat
-            </button>
-          </div>
-        </Section>
-
-        <Section
-          title="Limiteur"
-          on={limiter.on}
-          onToggle={() => set("limiter", { ...limiter, on: !limiter.on })}
-        >
-          <Knob
-            label="Plafond"
-            value={limiter.ceilingDb}
-            min={-24}
-            max={0}
-            step={0.5}
-            defaultValue={-1}
-            format={db}
-            disabled={!limiter.on}
-            onChange={(v) => set("limiter", { ...limiter, ceilingDb: v })}
-          />
-          <GrMeter read={read((s) => s.limiterGrDb, 0)} />
-        </Section>
-
-      </div>
+              ))}
+              <p className="eq-hint">
+                Post-fader : {mix.fx.map((f, k) => `FX ${k + 1} ${f.name}`).join(", ")}. Sel sur un retour FX pour régler
+                l'effet.
+              </p>
+            </Section>
+          )}
+        </div>
+      )}
     </div>
   );
 }

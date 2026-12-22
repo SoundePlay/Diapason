@@ -1,7 +1,7 @@
 import { createGate, type Gate, type GateParams } from "./AudioEngine";
 
 // One console input channel, in the processing order of a real desk
-// (SQ6-style): Trim -> HPF -> Gate -> 4-band PEQ -> Compressor -> 31-band
+// (SQ6-style): Trim -> Polarity -> HPF -> Gate (with filtered sidechain) -> 4-band PEQ -> Compressor -> 31-band
 // GEQ -> Limiter -> Fader -> Pan. Each section has an IN switch. (On a desk the
 // GEQ lives on the outputs; here it sits before the limiter, which stays last.)
 
@@ -21,12 +21,15 @@ export interface EqBandState {
 
 export interface StripState {
   trimDb: number;
+  /** Polarity (phase) invert, the Ø button. */
+  polarity: boolean;
   hpf: { on: boolean; freqHz: number };
-  gate: { on: boolean } & GateParams;
+  /** keyHpfHz / keyLpfHz filter only what the gate listens to, not the audio. */
+  gate: { on: boolean; keyHpfHz: number; keyLpfHz: number } & Required<GateParams>;
   eq: { on: boolean; bands: EqBandState[] };
   comp: { on: boolean; thresholdDb: number; ratio: number; attackSec: number; releaseSec: number; makeupDb: number };
   geq: { on: boolean; gainsDb: number[] };
-  limiter: { on: boolean; ceilingDb: number };
+  limiter: { on: boolean; ceilingDb: number; releaseSec: number };
   /** At or below FADER_MIN_DB the fader is fully closed (−∞). */
   faderDb: number;
   pan: number;
@@ -36,8 +39,9 @@ export const FADER_MIN_DB = -60;
 
 export const DEFAULT_STRIP: StripState = {
   trimDb: 0,
+  polarity: false,
   hpf: { on: false, freqHz: 80 },
-  gate: { on: false, thresholdDb: -40, attackSec: 0.001, holdSec: 0.05, releaseSec: 0.1 },
+  gate: { on: false, thresholdDb: -40, attackSec: 0.001, holdSec: 0.05, releaseSec: 0.1, rangeDb: 80, keyHpfHz: 20, keyLpfHz: 20000 },
   eq: {
     on: false,
     bands: [
@@ -49,7 +53,7 @@ export const DEFAULT_STRIP: StripState = {
   },
   comp: { on: false, thresholdDb: -20, ratio: 4, attackSec: 0.01, releaseSec: 0.15, makeupDb: 0 },
   geq: { on: false, gainsDb: GEQ_FREQS.map(() => 0) },
-  limiter: { on: false, ceilingDb: -1 },
+  limiter: { on: false, ceilingDb: -1, releaseSec: 0.05 },
   faderDb: 0,
   pan: 0,
 };
@@ -99,6 +103,13 @@ class Section {
 export class ChannelStrip {
   private source: AudioBufferSourceNode | null = null;
   private trim: GainNode;
+  private polarity: GainNode;
+  private keyHpf: BiquadFilterNode;
+  private keyLpf: BiquadFilterNode;
+  /** Level entering the compressor / limiter, and the post-EQ spectrum (RTA). */
+  private compIn: AnalyserNode;
+  private limIn: AnalyserNode;
+  readonly rta: AnalyserNode;
   private inMeter: AnalyserNode;
   private hpf: BiquadFilterNode;
   private gate: Gate;
@@ -118,6 +129,21 @@ export class ChannelStrip {
 
   constructor(private ctx: AudioContext, state: StripState, output: AudioNode = ctx.destination) {
     this.trim = ctx.createGain();
+    this.polarity = ctx.createGain();
+    const analyser = () => {
+      const a = ctx.createAnalyser();
+      a.fftSize = 2048;
+      return a;
+    };
+    this.compIn = analyser();
+    this.limIn = analyser();
+    this.rta = ctx.createAnalyser();
+    this.rta.fftSize = 8192;
+    this.rta.smoothingTimeConstant = 0.85;
+    this.keyHpf = ctx.createBiquadFilter();
+    this.keyHpf.type = "highpass";
+    this.keyLpf = ctx.createBiquadFilter();
+    this.keyLpf.type = "lowpass";
     this.inMeter = ctx.createAnalyser();
     this.inMeter.fftSize = 2048;
 
@@ -150,7 +176,6 @@ export class ChannelStrip {
     this.limiter.knee.value = 0;
     this.limiter.ratio.value = 20;
     this.limiter.attack.value = 0;
-    this.limiter.release.value = 0.05;
     this.limGain = ctx.createGain();
     this.limClip = ctx.createWaveShaper();
     this.limiter.connect(this.limGain).connect(this.limClip);
@@ -169,15 +194,29 @@ export class ChannelStrip {
       limiter: new Section(ctx, this.limiter, this.limClip),
     };
     const s = this.sections;
-    this.trim.connect(this.inMeter).connect(s.hpf.input);
+    this.trim.connect(this.polarity).connect(this.inMeter).connect(s.hpf.input);
     s.hpf.output.connect(s.gate.input);
+    s.hpf.output.connect(this.keyHpf).connect(this.keyLpf).connect(this.gate.node, 0, 1);
     s.gate.output.connect(s.eq.input);
+    s.eq.output.connect(this.rta);
     s.eq.output.connect(s.comp.input);
+    s.comp.input.connect(this.compIn);
     s.comp.output.connect(s.geq.input);
     s.geq.output.connect(s.limiter.input);
+    s.limiter.input.connect(this.limIn);
     s.limiter.output.connect(this.fader).connect(this.outMeter).connect(this.panner).connect(output);
 
     this.apply(state);
+  }
+
+  /** Where a bus feeds its summed signal in (no source on a bus strip). */
+  get input(): AudioNode {
+    return this.trim;
+  }
+
+  /** Post-fader, pre-pan tap for FX sends. */
+  get postFader(): AudioNode {
+    return this.outMeter;
   }
 
   /** Sends the post-pan signal to another bus (Main LR or a group). */
@@ -212,13 +251,16 @@ export class ChannelStrip {
     const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, 0.01);
 
     set(this.trim.gain, dbToGain(state.trimDb));
+    set(this.polarity.gain, state.polarity ? -1 : 1);
 
     this.sections.hpf.setOn(state.hpf.on, t);
     set(this.hpf.frequency, state.hpf.freqHz);
 
     this.sections.gate.setOn(state.gate.on, t);
-    const { thresholdDb, attackSec, holdSec, releaseSec } = state.gate;
-    this.gate.set({ thresholdDb, attackSec, holdSec, releaseSec });
+    const { thresholdDb, attackSec, holdSec, releaseSec, rangeDb, keyHpfHz, keyLpfHz } = state.gate;
+    this.gate.set({ thresholdDb, attackSec, holdSec, releaseSec, rangeDb });
+    set(this.keyHpf.frequency, keyHpfHz);
+    set(this.keyLpf.frequency, keyLpfHz);
 
     this.sections.eq.setOn(state.eq.on, t);
     state.eq.bands.forEach((b, i) => {
@@ -242,6 +284,7 @@ export class ChannelStrip {
 
     this.sections.limiter.setOn(state.limiter.on, t);
     set(this.limiter.threshold, state.limiter.ceilingDb);
+    set(this.limiter.release, state.limiter.releaseSec);
     set(this.limGain.gain, dbToGain(autoMakeupCancelDb(state.limiter.ceilingDb, 20)));
     if (state.limiter.ceilingDb !== this.clipCeilingDb) {
       // Identity over the shaper's −1..1 input, flat beyond the ceiling
@@ -258,6 +301,14 @@ export class ChannelStrip {
   /** Post-trim (pre-processing) peak, dBFS. */
   get inputPeakDb() {
     return peakDb(this.inMeter, this.scratch);
+  }
+
+  /** Peak entering the compressor / limiter, dBFS. */
+  get compInDb() {
+    return peakDb(this.compIn, this.scratch);
+  }
+  get limInDb() {
+    return peakDb(this.limIn, this.scratch);
   }
 
   /** Post-fader peak, dBFS. */

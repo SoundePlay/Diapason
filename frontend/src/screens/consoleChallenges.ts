@@ -1,5 +1,6 @@
 import { DEFAULT_STRIP, FADER_MIN_DB, GEQ_FREQS, type StripState } from "../audio/ChannelStrip";
-import { effectiveFaderDb, type ChannelState, type MixState, type Route } from "../audio/Mixer";
+import { FX_TYPES, type FxType } from "../audio/Fx";
+import { effectiveFaderDb, type ChannelState, type FxState, type MixState, type Route } from "../audio/Mixer";
 import { TRACK_NAMES } from "../audio/tracks";
 
 const channel = (name: string, route: Route, dcas: boolean[], pan = 0): ChannelState => ({
@@ -9,7 +10,10 @@ const channel = (name: string, route: Route, dcas: boolean[], pan = 0): ChannelS
   mute: false,
   solo: false,
   dcas,
+  sends: [FADER_MIN_DB, FADER_MIN_DB, FADER_MIN_DB, FADER_MIN_DB],
 });
+const bus = (name: string) => ({ name, faderDb: 0, mute: false, strip: DEFAULT_STRIP });
+const fx = (type: FxType): FxState => ({ name: FX_TYPES[type].label, type, params: FX_TYPES[type].defaults, faderDb: 0, mute: false });
 const RYTHM = [true, false, false, false];
 const HARMO = [false, true, false, false];
 
@@ -22,17 +26,15 @@ export const INITIAL_MIX: MixState = {
     channel(TRACK_NAMES[4], "lr", HARMO, -0.25),
     channel(TRACK_NAMES[5], "lr", HARMO, 0.2),
   ],
-  groups: [
-    { name: "Batterie", faderDb: 0, mute: false },
-    { name: "Groupe 2", faderDb: 0, mute: false },
-  ],
+  groups: [bus("Batterie"), bus("Groupe 2")],
   dcas: [
     { name: "Rythmique", faderDb: 0, mute: false },
     { name: "Harmonie", faderDb: 0, mute: false },
     { name: "DCA 3", faderDb: 0, mute: false },
     { name: "DCA 4", faderDb: 0, mute: false },
   ],
-  main: { name: "Main LR", faderDb: 0, mute: false },
+  fx: [fx("hall"), fx("plate"), fx("delay"), fx("chorus")],
+  main: bus("Main LR"),
 };
 
 const KICK = 0, SNARE = 1, HAT = 2, BASS = 3, KEYS = 4, LEAD = 5;
@@ -66,11 +68,14 @@ export interface Criterion {
   ok: (m: MixState) => boolean;
 }
 
+/** What Sel opens below the mixer: a channel index, a group, an FX or Main LR. */
+export type Sel = number | "main" | `g${number}` | `fx${number}`;
+
 export interface Challenge {
   id: string;
   title: string;
-  /** Channel opened with Sel when the challenge loads. */
-  sel: number;
+  /** Opened with Sel when the challenge loads. */
+  sel: Sel;
   brief: string;
   hint: string;
   setup: (m: MixState) => MixState;
@@ -364,6 +369,36 @@ export const CHALLENGES: Challenge[] = [
           m.groups.every((g, i) => !m.channels.some((c) => c.route === `g${i + 1}`) || (!g.mute && g.faderDb > FADER_MIN_DB)),
       },
       { label: "Main LR ouvert", ok: (m) => !m.main.mute && m.main.faderDb > FADER_MIN_DB },
+    ],
+  },
+  {
+    id: "lead-reverb",
+    title: "De l'espace sur le lead",
+    sel: LEAD,
+    brief:
+      "Le lead sonne sec, collé aux enceintes. Donne-lui de l'espace avec la reverb Hall (FX 1), par un envoi : la voie garde son son direct, la reverb s'ajoute à côté. Le fader du lead ne bouge pas.",
+    hint: "Dans le traitement du Lead, section Envois FX : monte l'envoi FX 1 entre −20 et −6 dB. Sur une vraie table, l'envoi d'effet est post-fader.",
+    setup: (m) => m,
+    criteria: [
+      { label: "Envoi du Lead vers FX 1 entre −20 et −6 dB", ok: (m) => between(m.channels[LEAD].sends[0], -20, -6) },
+      { label: "FX 1 est bien une reverb Hall, retour ouvert", ok: (m) => m.fx[0].type === "hall" && !m.fx[0].mute && m.fx[0].faderDb > FADER_MIN_DB },
+      { label: "Fader du Lead toujours à 0 dB", ok: (m) => m.channels[LEAD].strip.faderDb === 0 },
+      { label: "Le Lead s'entend", ok: (m) => audible(m, LEAD) },
+    ],
+  },
+  {
+    id: "main-glue",
+    title: "Coller le mix au Main LR",
+    sel: "main",
+    brief:
+      "Le mix manque de cohésion. Mets un compresseur doux sur le Main LR : ratio léger, attaque assez lente pour laisser passer les coups de caisse claire, seuil qui ne travaille que sur les crêtes.",
+    hint: "Sel sur le Main LR ouvre son traitement. Un compresseur de bus « colle » avec un ratio de 1,5:1 à 4:1, une attaque d'au moins 10 ms et un seuil entre −30 et −10 dB.",
+    setup: (m) => m,
+    criteria: [
+      { label: "Compresseur du Main LR actif", ok: (m) => m.main.strip.comp.on },
+      { label: "Ratio entre 1,5:1 et 4:1", ok: (m) => between(m.main.strip.comp.ratio, 1.5, 4) },
+      { label: "Attaque d'au moins 10 ms", ok: (m) => m.main.strip.comp.attackSec >= 0.01 },
+      { label: "Seuil entre −30 et −10 dB", ok: (m) => between(m.main.strip.comp.thresholdDb, -30, -10) },
     ],
   },
 ];

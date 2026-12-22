@@ -241,12 +241,14 @@ export interface GateParams {
   attackSec: number;
   holdSec: number;
   releaseSec: number;
+  /** How far a closed gate attenuates (dB); 80 = fully shut. */
+  rangeDb?: number;
 }
 
 export interface Gate {
   node: AudioNode;
   set(params: Partial<GateParams>): void;
-  /** Current gate gain, 0 (closed) .. 1 (open), for a meter. */
+  /** Current gate gain, from the range floor (closed) to 1 (open), for a meter. */
   readonly openness: number;
 }
 
@@ -264,18 +266,21 @@ registerProcessor("diapason-gate", class extends AudioWorkletProcessor {
   process(inputs, outputs) {
     const input = inputs[0][0], output = outputs[0][0];
     if (!input) return true;
+    // Input 1 is the sidechain key (filtered copy); without it, key = input.
+    const key = (inputs[1] && inputs[1][0]) || input;
     const p = this.p;
     const thr = Math.pow(10, p.thresholdDb / 20);
+    const floor = Math.pow(10, -(p.rangeDb ?? 80) / 20);
     const att = Math.exp(-1 / (sampleRate * Math.max(p.attackSec, 0.0005)));
     const rel = Math.exp(-1 / (sampleRate * Math.max(p.releaseSec, 0.0005)));
     for (let i = 0; i < input.length; i++) {
-      const above = Math.abs(input[i]) > thr;
+      const above = Math.abs(key[i]) > thr;
       if (above) this.hold = p.holdSec * sampleRate; else if (this.hold > 0) this.hold--;
       const target = above || this.hold > 0 ? 1 : 0;
       this.env = target + (this.env - target) * (target > this.env ? att : rel);
-      output[i] = input[i] * this.env;
+      output[i] = input[i] * (floor + (1 - floor) * this.env);
     }
-    if (++this.blocks % 8 === 0) this.port.postMessage(this.env);
+    if (++this.blocks % 8 === 0) this.port.postMessage(floor + (1 - floor) * this.env);
     return true;
   }
 });`;
@@ -296,7 +301,7 @@ export function loadGateWorklet(ctx: BaseAudioContext): Promise<void> {
 
 export function createGate(ctx: BaseAudioContext, initial: GateParams): Gate {
   const node = new AudioWorkletNode(ctx, "diapason-gate", {
-    numberOfInputs: 1,
+    numberOfInputs: 2,
     numberOfOutputs: 1,
     outputChannelCount: [1],
     channelCount: 1,

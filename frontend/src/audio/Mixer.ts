@@ -1,8 +1,10 @@
-import { ChannelStrip, dbToGain, FADER_MIN_DB, peakDb, type StripState } from "./ChannelStrip";
+import { ChannelStrip, dbToGain, DEFAULT_STRIP, FADER_MIN_DB, peakDb, type StripState } from "./ChannelStrip";
+import { FxEngine, type FxParams, type FxType } from "./Fx";
 
 // A small desk: N input channels, each routed to Main LR or to a group
-// (an audio sub-mix with its own fader), plus DCAs. A DCA carries no audio:
-// it only offsets the faders of the channels assigned to it, like on an SQ6.
+// (an audio sub-mix with its own fader), plus DCAs and FX engines. A DCA
+// carries no audio: it only offsets the faders of the channels assigned to it,
+// like on an SQ6. Groups and Main LR have their own processing (EQ, comp…).
 
 export type Route = "lr" | "g1" | "g2";
 
@@ -14,6 +16,8 @@ export interface ChannelState {
   solo: boolean;
   /** One flag per DCA. */
   dcas: boolean[];
+  /** Post-fader send level to each FX engine, dB (FADER_MIN_DB = off). */
+  sends: number[];
 }
 
 export interface BusState {
@@ -22,11 +26,22 @@ export interface BusState {
   mute: boolean;
 }
 
+/** An audio bus (group, Main LR): fader + processing. */
+export interface MixBusState extends BusState {
+  strip: StripState;
+}
+
+export interface FxState extends BusState {
+  type: FxType;
+  params: FxParams;
+}
+
 export interface MixState {
   channels: ChannelState[];
-  groups: BusState[];
+  groups: MixBusState[];
   dcas: BusState[];
-  main: BusState;
+  fx: FxState[];
+  main: MixBusState;
 }
 
 /** The gain a channel's fader really applies once mute, solo and its DCAs are
@@ -42,17 +57,20 @@ export function effectiveFaderDb(mix: MixState, i: number): number {
 
 const busGain = (b: BusState) => (b.mute || b.faderDb <= FADER_MIN_DB ? 0 : dbToGain(b.faderDb));
 
-/** Post-fader stereo bus: input -> fader -> L/R meters -> output. */
+/** Stereo bus: input -> processing -> fader -> L/R meters -> output. */
 class Bus {
-  readonly input: GainNode;
+  readonly input: AudioNode;
   readonly fader: GainNode;
+  /** The bus processing (gate/trim unused); its own fader stays at 0 dB. */
+  readonly proc: ChannelStrip;
   private meters: AnalyserNode[];
   private scratch = new Float32Array(2048);
 
   constructor(ctx: AudioContext, output: AudioNode) {
-    this.input = ctx.createGain();
     this.fader = ctx.createGain();
-    this.input.connect(this.fader).connect(output);
+    this.proc = new ChannelStrip(ctx, DEFAULT_STRIP, this.fader);
+    this.input = this.proc.input;
+    this.fader.connect(output);
     const split = ctx.createChannelSplitter(2);
     this.fader.connect(split);
     this.meters = [0, 1].map((ch) => {
@@ -67,18 +85,36 @@ class Bus {
   get peaksDb() {
     return this.meters.map((m) => peakDb(m, this.scratch));
   }
+
+  apply(b: BusState & { strip?: StripState }, t: number) {
+    if (b.strip) this.proc.apply({ ...b.strip, trimDb: 0, faderDb: 0, pan: 0 });
+    this.fader.gain.setTargetAtTime(busGain(b), t, 0.01);
+  }
 }
 
 export class Mixer {
   readonly strips: ChannelStrip[];
   readonly groups: Bus[];
   readonly main: Bus;
+  readonly fxReturns: Bus[];
+  private fx: FxEngine[];
+  private sends: GainNode[][];
   private routes: Route[];
 
   constructor(private ctx: AudioContext, state: MixState) {
     this.main = new Bus(ctx, ctx.destination);
     this.groups = state.groups.map(() => new Bus(ctx, this.main.input));
+    this.fxReturns = state.fx.map(() => new Bus(ctx, this.main.input));
+    this.fx = this.fxReturns.map((r) => new FxEngine(ctx, r.input));
     this.strips = state.channels.map((c) => new ChannelStrip(ctx, c.strip, this.main.input));
+    this.sends = this.strips.map((s) =>
+      this.fx.map((fx) => {
+        const g = ctx.createGain();
+        g.gain.value = 0;
+        s.postFader.connect(g).connect(fx.input);
+        return g;
+      }),
+    );
     this.routes = state.channels.map(() => "lr");
     this.apply(state);
   }
@@ -100,8 +136,13 @@ export class Mixer {
         this.strips[i].route(c.route === "lr" ? this.main.input : this.groups[c.route === "g1" ? 0 : 1].input);
       }
       this.strips[i].apply({ ...c.strip, faderDb: effectiveFaderDb(state, i) });
+      c.sends.forEach((db, k) => this.sends[i][k].gain.setTargetAtTime(db <= FADER_MIN_DB ? 0 : dbToGain(db), t, 0.01));
     });
-    state.groups.forEach((g, i) => this.groups[i].fader.gain.setTargetAtTime(busGain(g), t, 0.01));
-    this.main.fader.gain.setTargetAtTime(busGain(state.main), t, 0.01);
+    state.groups.forEach((g, i) => this.groups[i].apply(g, t));
+    state.fx.forEach((f, i) => {
+      this.fx[i].apply(f.type, f.params);
+      this.fxReturns[i].apply(f, t);
+    });
+    this.main.apply(state.main, t);
   }
 }
