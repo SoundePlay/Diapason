@@ -2,6 +2,7 @@
 import { grade, type Exercise } from "./grading";
 import { readdirSync, readFileSync } from "node:fs";
 import { STEM_ROLE, VOICE } from "../audio/extracts";
+import { COMPRESSION_START, GATE_START } from "./startSettings";
 
 const dir = "src/data/exercises"; // npm runs scripts from frontend/
 const all: Exercise[] = readdirSync(dir).flatMap((f) => JSON.parse(readFileSync(`${dir}/${f}`, "utf8")));
@@ -21,6 +22,16 @@ for (const ex of all) {
     : ex.module === "choir-tessitura" ? ex.answer.optionId === p.voice && p.notes.every((n: number) => n >= VOICE[p.voice as keyof typeof VOICE].lo && n <= VOICE[p.voice as keyof typeof VOICE].hi)
     : true;
   if (!ok) throw new Error(`${ex.id}: answer does not match its synth params`);
+}
+
+// No matching exercise is passed by validating without touching anything.
+for (const ex of all) {
+  const start =
+    ex.module === "compression-match" ? COMPRESSION_START
+    : ex.module === "gate-match" ? GATE_START
+    : ex.module === "drum-eq-match" ? { bands: ex.answer.bands.map((b: { freq: number }) => ({ freq: b.freq, gainDb: 0 })) }
+    : null;
+  if (start && grade(ex, start).correct) throw new Error(`${ex.id}: passes without touching anything`);
 }
 
 const pick = (module: string) => all.find((e) => e.module === module)!;

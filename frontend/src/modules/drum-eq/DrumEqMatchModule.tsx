@@ -142,8 +142,8 @@ export function DrumEqMatchModule() {
       </div>
 
       {!result && (
-        <button type="button" className="submit" onClick={() => void onSubmit()}>
-          Valider
+        <button type="button" className="submit" disabled={gains.every((g) => g === 0)} onClick={() => void onSubmit()}>
+          {gains.every((g) => g === 0) ? "Fais un réglage pour valider" : "Valider"}
         </button>
       )}
 

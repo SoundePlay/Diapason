@@ -8,8 +8,10 @@ import { CompressedVoice, renderDrumLoopBuffer } from "../../audio/AudioEngine";
 import { Feedback } from "../../components/Feedback";
 import { ScoreBadge } from "../../components/ScoreBadge";
 import { recordAttempt } from "../../state/sessionScore";
+import { COMPRESSION_START } from "../../api/startSettings";
 
-const DEFAULT_PARAMS: CompressorAnswer = { thresholdDb: -12, ratio: 2, attackSec: 0.02, releaseSec: 0.2 };
+const describe = (c: CompressorAnswer) =>
+  `seuil ${c.thresholdDb} dB, ratio ${c.ratio}:1, attaque ${Math.round(c.attackSec * 1000)} ms, release ${Math.round(c.releaseSec * 1000)} ms`;
 
 export function CompressionMatchModule() {
   const engine = useAudioEngine();
@@ -17,7 +19,7 @@ export function CompressionMatchModule() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnswerResult<CompressorAnswer> | null>(null);
-  const [params, setParams] = useState<CompressorAnswer>(DEFAULT_PARAMS);
+  const [params, setParams] = useState<CompressorAnswer>(COMPRESSION_START);
   const [mode, setMode] = useState<"stopped" | "yours" | "reference">("stopped");
 
   const yourVoice = useRef<CompressedVoice | null>(null);
@@ -32,7 +34,7 @@ export function CompressionMatchModule() {
     try {
       const ex = await randomExercise<CompressionMatchParams>("compression-match");
       setExercise(ex);
-      setParams(DEFAULT_PARAMS);
+      setParams(COMPRESSION_START);
       loopBuffer.current = null;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur inconnue");
@@ -143,8 +145,8 @@ export function CompressionMatchModule() {
       </div>
 
       {!result && (
-        <button type="button" className="submit" onClick={() => void onSubmit()}>
-          Valider
+        <button type="button" className="submit" disabled={params === COMPRESSION_START} onClick={() => void onSubmit()}>
+          {params === COMPRESSION_START ? "Fais un réglage pour valider" : "Valider"}
         </button>
       )}
 
@@ -152,7 +154,7 @@ export function CompressionMatchModule() {
         <Feedback
           correct={result.correct}
           score={result.score}
-          explanation={result.explanation}
+          explanation={`${result.explanation} Cible : ${describe(result.answer)}. Toi : ${describe(params)}.`}
           onNext={() => void loadExercise()}
         />
       )}

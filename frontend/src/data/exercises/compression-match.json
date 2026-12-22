@@ -27,8 +27,7 @@
       "attackSec": 0.01,
       "releaseSec": 0.25
     },
-    "explanation": "Compression modérée (ratio 4:1) avec une attaque rapide pour contrôler les transitoires et un release moyen pour rester naturel.",
-    "tolerance": 0.15
+    "explanation": "Compression modérée (ratio 4:1) avec une attaque rapide pour contrôler les transitoires et un release moyen pour rester naturel."
   },
   {
     "id": "comp-2",
@@ -58,8 +57,7 @@
       "attackSec": 0.001,
       "releaseSec": 0.08
     },
-    "explanation": "Compression \"écrasée\" façon parallèle : ratio élevé, attaque quasi instantanée, release court — effet pompant volontaire.",
-    "tolerance": 0.15
+    "explanation": "Compression \"écrasée\" façon parallèle : ratio élevé, attaque quasi instantanée, release court — effet pompant volontaire."
   },
   {
     "id": "comp-3",
@@ -77,20 +75,19 @@
       "releaseSecMin": 0.01,
       "releaseSecMax": 1.0,
       "targetParams": {
-        "thresholdDb": -8,
-        "ratio": 2,
+        "thresholdDb": -16,
+        "ratio": 3,
         "attackSec": 0.03,
         "releaseSec": 0.4
       }
     },
     "answer": {
-      "thresholdDb": -8,
-      "ratio": 2,
+      "thresholdDb": -16,
+      "ratio": 3,
       "attackSec": 0.03,
       "releaseSec": 0.4
     },
-    "explanation": "Compression \"glue\" légère façon bus : faible ratio, seuil haut, attaque et release lents pour rester quasi inaudible et juste souder le groupe.",
-    "tolerance": 0.15
+    "explanation": "Compression « glue » façon bus : ratio modéré (3:1), attaque et release lents pour souder le groupe sans l'écraser."
   },
   {
     "id": "comp-4",
@@ -120,8 +117,7 @@
       "attackSec": 0.005,
       "releaseSec": 0.15
     },
-    "explanation": "Compression de nivellement façon voix lead : seuil bas, ratio assez élevé, attaque rapide pour contrôler les pics, release court pour rester réactif.",
-    "tolerance": 0.15
+    "explanation": "Compression de nivellement façon voix lead : seuil bas, ratio assez élevé, attaque rapide pour contrôler les pics, release court pour rester réactif."
   },
   {
     "id": "comp-5",
@@ -151,7 +147,6 @@
       "attackSec": 0.05,
       "releaseSec": 0.6
     },
-    "explanation": "Attaque volontairement lente : les premières transitoires passent sans être compressées, ce qui laisse le kick \"claquer\" avant que le release ample crée un effet de pompage.",
-    "tolerance": 0.15
+    "explanation": "Attaque volontairement lente : les premières transitoires passent sans être compressées, ce qui laisse le kick \"claquer\" avant que le release ample crée un effet de pompage."
   }
 ]

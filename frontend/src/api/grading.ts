@@ -17,9 +17,12 @@ export interface Exercise {
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-/** 0..1 distance normalized by the parameter's natural range, so dB, ratios
- * and seconds can be averaged together fairly. */
-const normDist = (a: number, b: number, scale: number) => Math.min(1, Math.abs(a - b) / scale);
+const factor = (got: number, want: number, limit: number) => Math.abs(Math.log(got / want)) / Math.log(limit);
+/** Passes if every error is within its limit (≤ 1); the score fades to 0 at twice the limit. */
+const perKnob = (errors: number[]) => ({
+  correct: errors.every((e) => e <= 1),
+  score: errors.reduce((sum, e) => sum + Math.max(0, 1 - e / 2), 0) / errors.length,
+});
 const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -64,25 +67,24 @@ function score(ex: Exercise, got: any): { correct: boolean; score: number } {
       return { correct: dists.every((d: number) => d <= t), score: avg(dists.map((d: number) => clamp01(1 - d / t))) };
     }
 
-    case "compression-match": {
-      const d = avg([
-        normDist(got.thresholdDb, want.thresholdDb, 24),
-        normDist(got.ratio, want.ratio, 10),
-        normDist(got.attackSec, want.attackSec, 1),
-        normDist(got.releaseSec, want.releaseSec, 1),
+    // Each knob must be close on its own (1 = at the limit), so a good
+    // threshold can't make up for an untouched attack. Ratio and times are
+    // compared as factors: 5 ms vs 20 ms is as wrong as 50 ms vs 200 ms.
+    case "compression-match":
+      return perKnob([
+        Math.abs(got.thresholdDb - want.thresholdDb) / 5,
+        factor(got.ratio, want.ratio, 1.8),
+        factor(got.attackSec, want.attackSec, 4),
+        factor(got.releaseSec, want.releaseSec, 4),
       ]);
-      return { correct: d <= tol(0.15), score: 1 - d };
-    }
 
-    case "gate-match": {
-      const d = avg([
-        normDist(got.thresholdDb, want.thresholdDb, 24),
-        normDist(got.attackSec, want.attackSec, 0.3),
-        normDist(got.holdSec, want.holdSec, 0.5),
-        normDist(got.releaseSec, want.releaseSec, 1),
+    case "gate-match":
+      return perKnob([
+        Math.abs(got.thresholdDb - want.thresholdDb) / 4,
+        factor(got.attackSec, want.attackSec, 4),
+        Math.abs(got.holdSec - want.holdSec) / 0.1,
+        factor(got.releaseSec, want.releaseSec, 4),
       ]);
-      return { correct: d <= tol(0.15), score: 1 - d };
-    }
   }
 }
 

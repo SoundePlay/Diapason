@@ -8,8 +8,10 @@ import { GatedVoice, renderDrumLoopBuffer } from "../../audio/AudioEngine";
 import { Feedback } from "../../components/Feedback";
 import { ScoreBadge } from "../../components/ScoreBadge";
 import { recordAttempt } from "../../state/sessionScore";
+import { GATE_START } from "../../api/startSettings";
 
-const DEFAULT_PARAMS: GateAnswer = { thresholdDb: -20, attackSec: 0.02, holdSec: 0.1, releaseSec: 0.2 };
+const describe = (g: GateAnswer) =>
+  `seuil ${g.thresholdDb} dB, attaque ${Math.round(g.attackSec * 1000)} ms, hold ${Math.round(g.holdSec * 1000)} ms, release ${Math.round(g.releaseSec * 1000)} ms`;
 
 export function GateMatchModule() {
   const engine = useAudioEngine();
@@ -17,7 +19,7 @@ export function GateMatchModule() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnswerResult<GateAnswer> | null>(null);
-  const [params, setParams] = useState<GateAnswer>(DEFAULT_PARAMS);
+  const [params, setParams] = useState<GateAnswer>(GATE_START);
   const [mode, setMode] = useState<"stopped" | "yours" | "reference">("stopped");
 
   const yourVoice = useRef<GatedVoice | null>(null);
@@ -32,7 +34,7 @@ export function GateMatchModule() {
     try {
       const ex = await randomExercise<GateMatchParams>("gate-match");
       setExercise(ex);
-      setParams(DEFAULT_PARAMS);
+      setParams(GATE_START);
       loopBuffer.current = null;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur inconnue");
@@ -143,8 +145,8 @@ export function GateMatchModule() {
       </div>
 
       {!result && (
-        <button type="button" className="submit" onClick={() => void onSubmit()}>
-          Valider
+        <button type="button" className="submit" disabled={params === GATE_START} onClick={() => void onSubmit()}>
+          {params === GATE_START ? "Fais un réglage pour valider" : "Valider"}
         </button>
       )}
 
@@ -152,7 +154,7 @@ export function GateMatchModule() {
         <Feedback
           correct={result.correct}
           score={result.score}
-          explanation={result.explanation}
+          explanation={`${result.explanation} Cible : ${describe(result.answer)}. Toi : ${describe(params)}.`}
           onNext={() => void loadExercise()}
         />
       )}
