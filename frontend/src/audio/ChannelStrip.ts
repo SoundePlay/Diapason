@@ -170,25 +170,30 @@ const autoMakeupCancelDb = (thresholdDb: number, ratio: number) => 0.6 * thresho
 
 /** A wire that only exists while a section is on. "input" = the section input. */
 type SideWire = [from: AudioNode | "input", to: AudioNode, inputIndex: number];
+type Chain = { first: AudioNode; last: AudioNode; side?: SideWire[] };
+
+const ORDER = ["hpf", "gate", "eq", "deq", "comp", "geq", "limiter"] as const;
+type SectionKey = (typeof ORDER)[number];
 
 /** Wraps a processing chain with an IN switch: a short crossfade between the
- * processed path and a dry path, so toggling is click-free. A section that is
- * off is unplugged from the graph, so it costs no CPU (13 strips × 31 GEQ
- * bands + worklets would otherwise saturate the audio thread). */
+ * processed path and a dry path, so toggling is click-free.
+ * A section only exists once it has been switched on, and is only in the
+ * strip's chain while it is on: 35 flat channels cost almost nothing, instead
+ * of saturating the audio thread and dropping out. */
 class Section {
   readonly input: GainNode;
   readonly output: GainNode;
   private wet: GainNode;
   private dry: GainNode;
-  private plugged = false;
   private unplugTimer: ReturnType<typeof setTimeout> | undefined;
   on = false;
+  /** In the strip's chain (stays true during the fade-out). */
+  active = false;
 
   constructor(
     ctx: BaseAudioContext,
-    private first: AudioNode,
-    private last: AudioNode,
-    private side: SideWire[] = [],
+    private chain: Chain,
+    private onChange: () => void,
   ) {
     this.input = ctx.createGain();
     this.output = ctx.createGain();
@@ -200,17 +205,19 @@ class Section {
   }
 
   private plug(on: boolean) {
-    if (on === this.plugged) return;
-    this.plugged = on;
+    if (on === this.active) return;
+    this.active = on;
+    const { first, last, side = [] } = this.chain;
     const wires: [AudioNode, AudioNode, number][] = [
-      [this.input, this.first, 0],
-      [this.last, this.wet, 0],
-      ...this.side.map(([from, to, i]): [AudioNode, AudioNode, number] => [from === "input" ? this.input : from, to, i]),
+      [this.input, first, 0],
+      [last, this.wet, 0],
+      ...side.map(([from, to, i]): [AudioNode, AudioNode, number] => [from === "input" ? this.input : from, to, i]),
     ];
     for (const [from, to, i] of wires) {
       if (on) from.connect(to, 0, i);
       else from.disconnect(to, 0, i);
     }
+    this.onChange();
   }
 
   setOn(on: boolean, t: number) {
@@ -228,31 +235,29 @@ export class ChannelStrip {
   private source: AudioBufferSourceNode | null = null;
   private trim: GainNode;
   private polarity: GainNode;
-  private keyHpf: BiquadFilterNode;
-  private keyLpf: BiquadFilterNode;
   /** Level entering the compressor / limiter, and the post-EQ spectrum (RTA). */
   private compIn: AnalyserNode;
   private limIn: AnalyserNode;
   readonly rta: AnalyserNode;
   private inMeter: AnalyserNode;
-  private hpf: BiquadFilterNode;
-  private gate: Gate;
-  private eqBands: BiquadFilterNode[];
-  private comp: AudioWorkletNode;
-  private compGr = 0;
-  private deqPeaks: BiquadFilterNode[];
-  private deqBands: BiquadFilterNode[];
-  private deqDet: AudioWorkletNode[];
-  private deqGr: number[];
-  private limiter: DynamicsCompressorNode;
-  private limGain: GainNode;
-  private limClip: WaveShaperNode;
-  private clipCeilingDb = NaN;
+  /** End of the processing chain, before the fader. */
+  private pre: GainNode;
   private fader: GainNode;
   private outMeter: AnalyserNode;
   private panner: StereoPannerNode;
-  private geqBands: BiquadFilterNode[];
-  private sections: Record<"hpf" | "gate" | "eq" | "deq" | "comp" | "geq" | "limiter", Section>;
+  private sections: Partial<Record<SectionKey, Section>> = {};
+  private wires: [AudioNode, AudioNode][] = [];
+  // Processing nodes, built the first time their section is switched on.
+  private hpf?: BiquadFilterNode;
+  private gate?: { gate: Gate; keyHpf: BiquadFilterNode; keyLpf: BiquadFilterNode };
+  private eqBands?: BiquadFilterNode[];
+  private comp?: AudioWorkletNode;
+  private compGr = 0;
+  private deq?: { peaks: BiquadFilterNode[]; bands: BiquadFilterNode[]; det: AudioWorkletNode[] };
+  private deqGr: number[];
+  private geqBands?: BiquadFilterNode[];
+  private limiter?: { comp: DynamicsCompressorNode; gain: GainNode; clip: WaveShaperNode };
+  private clipCeilingDb = NaN;
   private scratch = new Float32Array(2048);
   private probed = false;
 
@@ -260,7 +265,7 @@ export class ChannelStrip {
     private ctx: AudioContext,
     state: StripState,
     private output: AudioNode = ctx.destination,
-    channels = 1,
+    private channels = 1,
   ) {
     this.trim = ctx.createGain();
     this.polarity = ctx.createGain();
@@ -274,95 +279,42 @@ export class ChannelStrip {
     this.rta = ctx.createAnalyser();
     this.rta.fftSize = 8192;
     this.rta.smoothingTimeConstant = 0.85;
-    this.keyHpf = ctx.createBiquadFilter();
-    this.keyHpf.type = "highpass";
-    this.keyLpf = ctx.createBiquadFilter();
-    this.keyLpf.type = "lowpass";
-    this.inMeter = ctx.createAnalyser();
-    this.inMeter.fftSize = 2048;
-
-    this.hpf = ctx.createBiquadFilter();
-    this.hpf.type = "highpass";
-    this.hpf.Q.value = 0.707;
-
-    this.gate = createGate(ctx, state.gate, channels);
-
-    this.eqBands = state.eq.bands.map(() => ctx.createBiquadFilter());
-    this.eqBands.reduce((a, b) => (a.connect(b), b));
-
-    this.comp = new AudioWorkletNode(ctx, "diapason-comp", { processorOptions: compModel(state.comp) });
-    this.comp.port.onmessage = (e) => (this.compGr = e.data);
-
-    // Dynamic EQ: peaking filters in series whose gain is driven by a
-    // detector on the band-passed input (worklet output -> filter.gain).
-    this.deqGr = state.deq.bands.map(() => 0);
-    this.deqPeaks = state.deq.bands.map(() => {
-      const f = ctx.createBiquadFilter();
-      f.type = "peaking";
-      f.gain.value = 0;
-      return f;
-    });
-    this.deqPeaks.reduce((a, b) => (a.connect(b), b));
-    this.deqBands = state.deq.bands.map(() => {
-      const f = ctx.createBiquadFilter();
-      f.type = "bandpass";
-      return f;
-    });
-    this.deqDet = state.deq.bands.map((b, i) => {
-      const n = new AudioWorkletNode(ctx, "diapason-dyneq", {
-        outputChannelCount: [1],
-        processorOptions: { thresholdDb: b.thresholdDb, rangeDb: b.on ? b.rangeDb : 0 },
-      });
-      n.port.onmessage = (e) => (this.deqGr[i] = e.data);
-      this.deqBands[i].connect(n).connect(this.deqPeaks[i].gain);
-      return n;
-    });
-
-    this.geqBands = GEQ_FREQS.map((f) => {
-      const band = ctx.createBiquadFilter();
-      band.type = "peaking";
-      band.frequency.value = f;
-      band.Q.value = GEQ_Q;
-      return band;
-    });
-    this.geqBands.reduce((a, b) => (a.connect(b), b));
-
-    // Ratio-20 compressor does the musical limiting; a hard clip at the
-    // ceiling catches what its envelope lets through (true brickwall).
-    this.limiter = ctx.createDynamicsCompressor();
-    this.limiter.knee.value = 0;
-    this.limiter.ratio.value = 20;
-    this.limiter.attack.value = 0;
-    this.limGain = ctx.createGain();
-    this.limClip = ctx.createWaveShaper();
-    this.limiter.connect(this.limGain).connect(this.limClip);
-
+    this.inMeter = analyser();
+    this.outMeter = analyser();
+    this.pre = ctx.createGain();
     this.fader = ctx.createGain();
-    this.outMeter = ctx.createAnalyser();
-    this.outMeter.fftSize = 2048;
     this.panner = ctx.createStereoPanner();
+    this.deqGr = state.deq.bands.map(() => 0);
 
-    this.sections = {
-      hpf: new Section(ctx, this.hpf, this.hpf),
-      gate: new Section(ctx, this.gate.node, this.gate.node, [[this.keyLpf, this.gate.node, 1]]),
-      eq: new Section(ctx, this.eqBands[0], this.eqBands[this.eqBands.length - 1]),
-      deq: new Section(ctx, this.deqPeaks[0], this.deqPeaks[this.deqPeaks.length - 1], this.deqBands.map((b): SideWire => ["input", b, 0])),
-      comp: new Section(ctx, this.comp, this.comp),
-      geq: new Section(ctx, this.geqBands[0], this.geqBands[this.geqBands.length - 1]),
-      limiter: new Section(ctx, this.limiter, this.limClip),
-    };
-    const s = this.sections;
-    this.trim.connect(this.polarity).connect(this.inMeter).connect(s.hpf.input);
-    s.hpf.output.connect(s.gate.input);
-    s.hpf.output.connect(this.keyHpf).connect(this.keyLpf); // into the gate only while it's on
-    s.gate.output.connect(s.eq.input);
-    s.eq.output.connect(s.deq.input);
-    s.deq.output.connect(s.comp.input);
-    s.comp.output.connect(s.geq.input);
-    s.geq.output.connect(s.limiter.input);
-    s.limiter.output.connect(this.fader).connect(this.outMeter).connect(this.panner).connect(this.output);
-
+    this.trim.connect(this.polarity).connect(this.inMeter);
+    this.pre.connect(this.fader).connect(this.outMeter).connect(this.panner).connect(this.output);
+    this.rewire();
     this.apply(state);
+  }
+
+  private section(key: SectionKey, build: () => Chain) {
+    return (this.sections[key] ??= new Section(this.ctx, build(), () => this.rewire()));
+  }
+
+  /** Chains the sections that are on (and the graph taps), changing only the wires that differ. */
+  private rewire() {
+    const next: [AudioNode, AudioNode][] = [];
+    let at: AudioNode = this.inMeter;
+    for (const key of ORDER) {
+      const s = this.sections[key];
+      if (this.probed && key === "comp") next.push([at, this.compIn]);
+      if (this.probed && key === "limiter") next.push([at, this.limIn]);
+      if (s?.active) {
+        next.push([at, s.input]);
+        at = s.output;
+      }
+      if (this.probed && key === "eq") next.push([at, this.rta]);
+    }
+    next.push([at, this.pre]);
+    const has = (list: [AudioNode, AudioNode][], [a, b]: [AudioNode, AudioNode]) => list.some(([x, y]) => x === a && y === b);
+    for (const w of this.wires) if (!has(next, w)) w[0].disconnect(w[1]);
+    for (const w of next) if (!has(this.wires, w)) w[0].connect(w[1]);
+    this.wires = next;
   }
 
   /** Where a bus feeds its summed signal in (no source on a bus strip). */
@@ -372,7 +324,7 @@ export class ChannelStrip {
 
   /** Processed, before the fader: the PFL tap. */
   get preFader(): AudioNode {
-    return this.sections.limiter.output;
+    return this.pre;
   }
   /** After fader and pan: the AFL tap. */
   get postPan(): AudioNode {
@@ -382,15 +334,7 @@ export class ChannelStrip {
   probe(on: boolean) {
     if (on === this.probed) return;
     this.probed = on;
-    const taps: [AudioNode, AnalyserNode][] = [
-      [this.sections.eq.output, this.rta],
-      [this.sections.comp.input, this.compIn],
-      [this.sections.limiter.input, this.limIn],
-    ];
-    for (const [from, to] of taps) {
-      if (on) from.connect(to);
-      else from.disconnect(to);
-    }
+    this.rewire();
   }
   /** Post-fader, pre-pan tap for FX sends. */
   get postFader(): AudioNode {
@@ -442,37 +386,60 @@ export class ChannelStrip {
     if (changed("gate")) this.applyGate(state, t, set);
     if (changed("eq")) this.applyEq(state, t, set);
     if (changed("deq")) this.applyDeq(state, t, set);
-    if (changed("comp")) {
-      this.sections.comp.setOn(state.comp.on, t);
-      this.comp.port.postMessage(compModel(state.comp));
-    }
-    if (changed("geq")) {
-      this.sections.geq.setOn(state.geq.on, t);
-      state.geq.gainsDb.forEach((g, i) => set(this.geqBands[i].gain, g));
-    }
+    if (changed("comp")) this.applyComp(state, t);
+    if (changed("geq")) this.applyGeq(state, t, set);
     if (changed("limiter")) this.applyLimiter(state, t, set);
 
     if (changed("faderDb")) set(this.fader.gain, state.faderDb <= FADER_MIN_DB ? 0 : dbToGain(state.faderDb));
     if (changed("pan")) set(this.panner.pan, state.pan);
   }
 
+  // Each apply* does nothing until its section has been switched on once.
+
   private applyHpf(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
-    this.sections.hpf.setOn(state.hpf.on, t);
-    set(this.hpf.frequency, state.hpf.freqHz);
+    if (!state.hpf.on && !this.sections.hpf) return;
+    const section = this.section("hpf", () => {
+      this.hpf = this.ctx.createBiquadFilter();
+      this.hpf.type = "highpass";
+      this.hpf.Q.value = 0.707;
+      return { first: this.hpf, last: this.hpf };
+    });
+    section.setOn(state.hpf.on, t);
+    set(this.hpf!.frequency, state.hpf.freqHz);
   }
 
   private applyGate(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
-    this.sections.gate.setOn(state.gate.on, t);
+    if (!state.gate.on && !this.sections.gate) return;
+    const section = this.section("gate", () => {
+      const gate = createGate(this.ctx, state.gate, this.channels);
+      const keyHpf = this.ctx.createBiquadFilter();
+      keyHpf.type = "highpass";
+      const keyLpf = this.ctx.createBiquadFilter();
+      keyLpf.type = "lowpass";
+      keyHpf.connect(keyLpf);
+      this.gate = { gate, keyHpf, keyLpf };
+      // The key (sidechain) is a filtered copy of what enters the section.
+      return { first: gate.node, last: gate.node, side: [["input", keyHpf, 0], [keyLpf, gate.node, 1]] };
+    });
+    section.setOn(state.gate.on, t);
+    const { gate, keyHpf, keyLpf } = this.gate!;
     const { thresholdDb, attackSec, holdSec, releaseSec, rangeDb, keyHpfHz, keyLpfHz } = state.gate;
-    this.gate.set({ thresholdDb, attackSec, holdSec, releaseSec, rangeDb });
-    set(this.keyHpf.frequency, keyHpfHz);
-    set(this.keyLpf.frequency, keyLpfHz);
+    gate.set({ thresholdDb, attackSec, holdSec, releaseSec, rangeDb });
+    set(keyHpf.frequency, keyHpfHz);
+    set(keyLpf.frequency, keyLpfHz);
   }
 
   private applyEq(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
-    this.sections.eq.setOn(state.eq.on, t);
+    if (!state.eq.on && !this.sections.eq) return;
+    const section = this.section("eq", () => {
+      const bands = state.eq.bands.map(() => this.ctx.createBiquadFilter());
+      bands.reduce((a, b) => (a.connect(b), b));
+      this.eqBands = bands;
+      return { first: bands[0], last: bands[bands.length - 1] };
+    });
+    section.setOn(state.eq.on, t);
     state.eq.bands.forEach((b, i) => {
-      const f = this.eqBands[i];
+      const f = this.eqBands![i];
       if (f.type !== b.type) f.type = b.type;
       set(f.frequency, b.freqHz);
       set(f.gain, b.gainDb);
@@ -480,28 +447,102 @@ export class ChannelStrip {
     });
   }
 
+  /** Dynamic EQ: peaking filters in series whose gain is driven by a detector
+   * on the band-passed input (worklet output -> filter.gain). */
   private applyDeq(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
-    this.sections.deq.setOn(state.deq.on, t);
+    if (!state.deq.on && !this.sections.deq) return;
+    const section = this.section("deq", () => {
+      const peaks = state.deq.bands.map(() => {
+        const f = this.ctx.createBiquadFilter();
+        f.type = "peaking";
+        f.gain.value = 0;
+        return f;
+      });
+      peaks.reduce((a, b) => (a.connect(b), b));
+      const bands = state.deq.bands.map(() => {
+        const f = this.ctx.createBiquadFilter();
+        f.type = "bandpass";
+        return f;
+      });
+      const det = state.deq.bands.map((b, i) => {
+        const n = new AudioWorkletNode(this.ctx, "diapason-dyneq", {
+          outputChannelCount: [1],
+          processorOptions: { thresholdDb: b.thresholdDb, rangeDb: b.on ? b.rangeDb : 0 },
+        });
+        n.port.onmessage = (e) => (this.deqGr[i] = e.data);
+        bands[i].connect(n).connect(peaks[i].gain);
+        return n;
+      });
+      this.deq = { peaks, bands, det };
+      return { first: peaks[0], last: peaks[peaks.length - 1], side: bands.map((b): SideWire => ["input", b, 0]) };
+    });
+    section.setOn(state.deq.on, t);
+    const { peaks, bands, det } = this.deq!;
     state.deq.bands.forEach((b, i) => {
-      set(this.deqPeaks[i].frequency, b.freqHz);
-      set(this.deqPeaks[i].Q, b.q);
-      set(this.deqBands[i].frequency, b.freqHz);
-      set(this.deqBands[i].Q, b.q);
-      this.deqDet[i].port.postMessage({ thresholdDb: b.thresholdDb, rangeDb: b.on ? b.rangeDb : 0 });
+      set(peaks[i].frequency, b.freqHz);
+      set(peaks[i].Q, b.q);
+      set(bands[i].frequency, b.freqHz);
+      set(bands[i].Q, b.q);
+      det[i].port.postMessage({ thresholdDb: b.thresholdDb, rangeDb: b.on ? b.rangeDb : 0 });
     });
   }
 
+  private applyComp(state: StripState, t: number) {
+    if (!state.comp.on && !this.sections.comp) return;
+    const section = this.section("comp", () => {
+      const comp = new AudioWorkletNode(this.ctx, "diapason-comp", { processorOptions: compModel(state.comp) });
+      comp.port.onmessage = (e) => (this.compGr = e.data);
+      this.comp = comp;
+      return { first: comp, last: comp };
+    });
+    section.setOn(state.comp.on, t);
+    this.comp!.port.postMessage(compModel(state.comp));
+  }
+
+  private applyGeq(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
+    if (!state.geq.on && !this.sections.geq) return;
+    const section = this.section("geq", () => {
+      const bands = GEQ_FREQS.map((f) => {
+        const band = this.ctx.createBiquadFilter();
+        band.type = "peaking";
+        band.frequency.value = f;
+        band.Q.value = GEQ_Q;
+        return band;
+      });
+      bands.reduce((a, b) => (a.connect(b), b));
+      this.geqBands = bands;
+      return { first: bands[0], last: bands[bands.length - 1] };
+    });
+    section.setOn(state.geq.on, t);
+    state.geq.gainsDb.forEach((g, i) => set(this.geqBands![i].gain, g));
+  }
+
   private applyLimiter(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
-    this.sections.limiter.setOn(state.limiter.on, t);
-    set(this.limiter.threshold, state.limiter.ceilingDb);
-    set(this.limiter.release, state.limiter.releaseSec);
-    set(this.limGain.gain, dbToGain(autoMakeupCancelDb(state.limiter.ceilingDb, 20)));
+    if (!state.limiter.on && !this.sections.limiter) return;
+    const section = this.section("limiter", () => {
+      // Ratio-20 compressor does the musical limiting; a hard clip at the
+      // ceiling catches what its envelope lets through (true brickwall).
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.knee.value = 0;
+      comp.ratio.value = 20;
+      comp.attack.value = 0;
+      const gain = this.ctx.createGain();
+      const clip = this.ctx.createWaveShaper();
+      comp.connect(gain).connect(clip);
+      this.limiter = { comp, gain, clip };
+      return { first: comp, last: clip };
+    });
+    section.setOn(state.limiter.on, t);
+    const { comp, gain, clip } = this.limiter!;
+    set(comp.threshold, state.limiter.ceilingDb);
+    set(comp.release, state.limiter.releaseSec);
+    set(gain.gain, dbToGain(autoMakeupCancelDb(state.limiter.ceilingDb, 20)));
     if (state.limiter.ceilingDb !== this.clipCeilingDb) {
       // Identity over the shaper's −1..1 input, flat beyond the ceiling
       // (inputs past ±1 read the end points, i.e. ±ceiling too).
       this.clipCeilingDb = state.limiter.ceilingDb;
       const c = dbToGain(this.clipCeilingDb);
-      this.limClip.curve = Float32Array.from({ length: 4097 }, (_, i) => Math.max(-c, Math.min(c, i / 2048 - 1)));
+      clip.curve = Float32Array.from({ length: 4097 }, (_, i) => Math.max(-c, Math.min(c, i / 2048 - 1)));
     }
   }
 
@@ -525,17 +566,17 @@ export class ChannelStrip {
 
   /** Gain reduction (≤ 0 dB) of each dynamics section; 0 when bypassed. */
   get gateGrDb() {
-    return this.sections.gate.on ? 20 * Math.log10(Math.max(this.gate.openness, 0.001)) : 0;
+    return this.sections.gate?.on ? 20 * Math.log10(Math.max(this.gate!.gate.openness, 0.001)) : 0;
   }
   get compGrDb() {
-    return this.sections.comp.on ? this.compGr : 0;
+    return this.sections.comp?.on ? this.compGr : 0;
   }
   /** Current cut of each dynamic EQ band, dB (≤ 0). */
   deqGrDb(i: number) {
-    return this.sections.deq.on ? this.deqGr[i] : 0;
+    return this.sections.deq?.on ? this.deqGr[i] : 0;
   }
   get limiterGrDb() {
-    return this.sections.limiter.on ? this.limiter.reduction : 0;
+    return this.sections.limiter?.on ? this.limiter!.comp.reduction : 0;
   }
 }
 

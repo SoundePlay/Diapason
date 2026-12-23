@@ -16,7 +16,8 @@ export class AudioEngine {
   async ensureContext(): Promise<AudioContext> {
     if (!this.ctx) {
       // "playback": bigger buffers, so a loaded desk doesn't crackle.
-      this.ctx = new AudioContext({ latencyHint: "playback" });
+      // 48 kHz even on a 96 kHz sound card, which would double the work.
+      this.ctx = new AudioContext({ latencyHint: "playback", sampleRate: 48000 });
     }
     await loadGateWorklet(this.ctx);
     if (this.ctx.state === "suspended") {
@@ -356,6 +357,7 @@ registerProcessor("diapason-dyneq", class extends AudioWorkletProcessor {
   }
   process(inputs, outputs) {
     const ins = inputs[0], out = outputs[0][0];
+    if (!ins.length) return true;
     const p = this.p;
     const att = Math.exp(-1 / (sampleRate * 0.005)), rel = Math.exp(-1 / (sampleRate * 0.08));
     for (let i = 0; i < out.length; i++) {

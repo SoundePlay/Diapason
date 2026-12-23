@@ -105,7 +105,8 @@ export class Mixer {
   readonly groups: Bus[];
   readonly main: Bus;
   readonly fxReturns: Bus[];
-  private fx: FxEngine[];
+  /** Built at the first send: a reverb nobody feeds still costs CPU. */
+  private fx: (FxEngine | undefined)[] = [];
   /** Created on first use: an unused send costs nothing. */
   private sends: (GainNode | undefined)[][];
   private routes: Route[];
@@ -122,7 +123,6 @@ export class Mixer {
     this.main = new Bus(ctx, this.mainOut);
     this.groups = state.groups.map(() => new Bus(ctx, this.main.input));
     this.fxReturns = state.fx.map(() => new Bus(ctx, this.main.input));
-    this.fx = this.fxReturns.map((r) => new FxEngine(ctx, r.input));
     this.strips = state.channels.map((c) => new ChannelStrip(ctx, c.strip, this.main.input, c.stereo ? 2 : 1));
     this.sends = this.strips.map(() => []);
     this.routes = state.channels.map(() => "lr");
@@ -152,14 +152,15 @@ export class Mixer {
           if (db <= FADER_MIN_DB) return;
           send = this.sends[i][k] = this.ctx.createGain();
           send.gain.value = 0;
-          this.strips[i].postFader.connect(send).connect(this.fx[k].input);
+          const fx = (this.fx[k] ??= new FxEngine(this.ctx, this.fxReturns[k].input));
+          this.strips[i].postFader.connect(send).connect(fx.input);
         }
         send.gain.setTargetAtTime(db <= FADER_MIN_DB ? 0 : dbToGain(db), t, 0.01);
       });
     });
     state.groups.forEach((g, i) => this.groups[i].apply(g, t));
     state.fx.forEach((f, i) => {
-      this.fx[i].apply(f.type, f.params);
+      this.fx[i]?.apply(f.type, f.params);
       this.fxReturns[i].apply(f, t);
     });
     this.main.apply(state.main, t);
