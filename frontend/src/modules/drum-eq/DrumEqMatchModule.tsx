@@ -10,6 +10,10 @@ import { ScoreBadge } from "../../components/ScoreBadge";
 import { recordAttempt } from "../../state/sessionScore";
 import { formatFreq } from "../../audio/AudioEngine";
 
+const describe = (gainsDb: number[]) => gainsDb.map((g) => `${g > 0 ? "+" : ""}${g}`).join(" / ") + " dB";
+/** Headroom for big EQ boosts: at 0.8 the boosted loop clipped. */
+const OUTPUT_GAIN = 0.45;
+
 export function DrumEqMatchModule() {
   const engine = useAudioEngine();
   const [exercise, setExercise] = useState<PublicExercise<DrumEqMatchParams> | null>(null);
@@ -63,11 +67,11 @@ export function DrumEqMatchModule() {
     stopAll();
     const freqs = exercise.params.userBands;
     if (which === "yours") {
-      yourVoice.current = new MultiBandVoice(engine.context, loopBuffer.current, freqs, gains);
+      yourVoice.current = new MultiBandVoice(engine.context, loopBuffer.current, freqs, gains, OUTPUT_GAIN);
       yourVoice.current.start();
     } else {
       const targetGains = exercise.params.targetCurve.map((b) => b.gainDb);
-      refVoice.current = new MultiBandVoice(engine.context, loopBuffer.current, freqs, targetGains);
+      refVoice.current = new MultiBandVoice(engine.context, loopBuffer.current, freqs, targetGains, OUTPUT_GAIN);
       refVoice.current.start();
     }
     setMode(which);
@@ -142,8 +146,8 @@ export function DrumEqMatchModule() {
       </div>
 
       {!result && (
-        <button type="button" className="submit" onClick={() => void onSubmit()}>
-          Valider
+        <button type="button" className="submit" disabled={gains.every((g) => g === 0)} onClick={() => void onSubmit()}>
+          {gains.every((g) => g === 0) ? "Fais un réglage pour valider" : "Valider"}
         </button>
       )}
 
@@ -151,7 +155,7 @@ export function DrumEqMatchModule() {
         <Feedback
           correct={result.correct}
           score={result.score}
-          explanation={result.explanation}
+          explanation={`${result.explanation} Cible : ${describe(result.answer.bands.map((b) => b.gainDb))}. Toi : ${describe(gains)}.`}
           onNext={() => void loadExercise()}
         />
       )}
