@@ -15,7 +15,8 @@ export class AudioEngine {
    * suspend AudioContext until one occurs. Safe to call repeatedly. */
   async ensureContext(): Promise<AudioContext> {
     if (!this.ctx) {
-      this.ctx = new AudioContext();
+      // "playback": bigger buffers, so a loaded desk doesn't crackle.
+      this.ctx = new AudioContext({ latencyHint: "playback" });
     }
     await loadGateWorklet(this.ctx);
     if (this.ctx.state === "suspended") {
@@ -264,21 +265,24 @@ registerProcessor("diapason-gate", class extends AudioWorkletProcessor {
     this.port.onmessage = (e) => Object.assign(this.p, e.data);
   }
   process(inputs, outputs) {
-    const input = inputs[0][0], output = outputs[0][0];
-    if (!input) return true;
+    const ins = inputs[0], outs = outputs[0];
+    if (!ins.length) return true;
     // Input 1 is the sidechain key (filtered copy); without it, key = input.
-    const key = (inputs[1] && inputs[1][0]) || input;
+    const key = inputs[1] && inputs[1].length ? inputs[1] : ins;
     const p = this.p;
     const thr = Math.pow(10, p.thresholdDb / 20);
     const floor = Math.pow(10, -(p.rangeDb ?? 80) / 20);
     const att = Math.exp(-1 / (sampleRate * Math.max(p.attackSec, 0.0005)));
     const rel = Math.exp(-1 / (sampleRate * Math.max(p.releaseSec, 0.0005)));
-    for (let i = 0; i < input.length; i++) {
-      const above = Math.abs(key[i]) > thr;
+    for (let i = 0; i < ins[0].length; i++) {
+      let level = 0;
+      for (let ch = 0; ch < key.length; ch++) level = Math.max(level, Math.abs(key[ch][i]));
+      const above = level > thr;
       if (above) this.hold = p.holdSec * sampleRate; else if (this.hold > 0) this.hold--;
       const target = above || this.hold > 0 ? 1 : 0;
       this.env = target + (this.env - target) * (target > this.env ? att : rel);
-      output[i] = input[i] * (floor + (1 - floor) * this.env);
+      const gain = floor + (1 - floor) * this.env;
+      for (let ch = 0; ch < outs.length; ch++) outs[ch][i] = ins[ch][i] * gain;
     }
     if (++this.blocks % 8 === 0) this.port.postMessage(floor + (1 - floor) * this.env);
     return true;
@@ -381,12 +385,12 @@ export function loadGateWorklet(ctx: BaseAudioContext): Promise<void> {
   return p;
 }
 
-export function createGate(ctx: BaseAudioContext, initial: GateParams): Gate {
+export function createGate(ctx: BaseAudioContext, initial: GateParams, channels = 1): Gate {
   const node = new AudioWorkletNode(ctx, "diapason-gate", {
     numberOfInputs: 2,
     numberOfOutputs: 1,
-    outputChannelCount: [1],
-    channelCount: 1,
+    outputChannelCount: [channels],
+    channelCount: channels,
     channelCountMode: "explicit",
     processorOptions: { ...initial },
   });

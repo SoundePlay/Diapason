@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode
 import { Link } from "react-router-dom";
 import { ArrowLeft, Check, Lightbulb, Play, RotateCcw, Square, X } from "lucide-react";
 import { useAudioEngine } from "../audio/useAudioEngine";
-import { Mixer, type BusState, type ChannelState, type FxState, type MixState, type Route } from "../audio/Mixer";
+import { type Listen, Mixer, type BusState, type ChannelState, type FxState, type MixState, type Route } from "../audio/Mixer";
 import { renderTracks, TRACK_BPM } from "../audio/tracks";
 import { FX_TYPES, type FxParams, type FxType } from "../audio/Fx";
 import { CHALLENGES, INITIAL_MIX, mixFor, type Sel } from "./consoleChallenges";
@@ -50,10 +50,12 @@ function tick(now: number) {
 
 /** Re-renders the component ~30 times a second while mounted — keeps meter
  * updates out of the rest of the page. */
-function useFrame() {
-  const [, setTick] = useState(0);
+function useTick(fn: () => void) {
+  const latest = useRef(fn);
+  latest.current = fn;
   useEffect(() => {
-    const f = () => setTick((t) => t + 1);
+    const f = () => latest.current();
+    f();
     tickers.add(f);
     if (tickers.size === 1) raf = requestAnimationFrame(tick);
     return () => {
@@ -62,20 +64,29 @@ function useFrame() {
     };
   }, []);
 }
+function useFrame() {
+  const [, setTick] = useState(0);
+  useTick(() => setTick((t) => t + 1));
+}
 
+/** Updates the DOM itself: a desk has dozens of meters, too many for React renders. */
 function LevelMeter({ label, read }: { label: string; read: () => number }) {
-  useFrame();
+  const root = useRef<HTMLDivElement>(null);
+  const fill = useRef<HTMLDivElement>(null);
+  const clip = useRef<HTMLDivElement>(null);
   const held = useRef(-60);
-  held.current = Math.max(read(), held.current - 0.8, -60); // ~24 dB/s fall
-  const pct = ((held.current + 60) / 60) * 100;
+  useTick(() => {
+    held.current = Math.max(read(), held.current - 0.8, -60); // ~24 dB/s fall
+    if (!root.current || !fill.current || !clip.current) return;
+    root.current.title = `${label} : ${held.current.toFixed(1)} dBFS`;
+    fill.current.style.height = `${Math.min(100, ((held.current + 60) / 60) * 100)}%`;
+    clip.current.hidden = held.current < -0.1;
+  });
   return (
-    <div className="lvl" title={`${label} : ${held.current.toFixed(1)} dBFS`}>
+    <div className="lvl" ref={root}>
       <div className="lvl-bar">
-        <div
-          className="lvl-fill"
-          style={{ height: `${Math.min(100, pct)}%` }}
-        />
-        {held.current >= -0.1 && <div className="lvl-clip" />}
+        <div className="lvl-fill" ref={fill} />
+        <div className="lvl-clip" ref={clip} hidden />
       </div>
       <span className="knob-label">{label}</span>
     </div>
@@ -486,6 +497,8 @@ function StepSelect({
   );
 }
 
+/** Channel strips shown at once. */
+const BANK = 12;
 const TEMPO_NOTES: [string, number][] = [["1/4", 1], ["1/8 pointée", 0.75], ["1/8", 0.5]];
 
 export function ConsolePage() {
@@ -501,6 +514,8 @@ export function ConsolePage() {
   const tracks = useRef<AudioBuffer[] | null>(null);
   /** The user's own multitrack; null = the built-in demo tracks. */
   const [own, setOwn] = useState<{ mix: MixState; seconds: number; cut: boolean; skipped: string[] } | null>(null);
+  /** Which group of channel strips is on screen (like a desk's layers). */
+  const [bank, setBank] = useState(0);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
 
@@ -515,6 +530,7 @@ export function ConsolePage() {
     setOwn(next);
     setChallenge(null);
     setSel(0);
+    setBank(0);
     setMix(next?.mix ?? INITIAL_MIX);
   }
 
@@ -524,8 +540,8 @@ export function ConsolePage() {
     setLoading(true);
     setLoadError("");
     try {
-      const { names, buffers, ...info } = await decodeTracks(await engine.ensureContext(), files);
-      if (names.length) swapTracks(buffers, { mix: mixFor(names), ...info });
+      const { tracks: found, mainDb, buffers, ...info } = await decodeTracks(await engine.ensureContext(), files);
+      if (found.length) swapTracks(buffers, { mix: mixFor(found, mainDb), ...info });
       else setLoadError("Aucun fichier audio lisible. Choisis des fichiers WAV (décompresse d'abord le ZIP).");
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : "Chargement impossible");
@@ -545,6 +561,7 @@ export function ConsolePage() {
     }
     const ctx = await engine.ensureContext();
     mixer.current ??= new Mixer(ctx, mix);
+    mixer.current.probe(selStrip(mixer.current));
     tracks.current ??= await renderTracks();
     mixer.current.play(tracks.current);
     setPlaying(true);
@@ -603,6 +620,26 @@ export function ConsolePage() {
   const live = (f: (m: Mixer) => number, idle = -60) => () => (mixer.current && playing ? f(mixer.current) : idle);
   const selStrip = (m: Mixer): ChannelStrip | null =>
     typeof sel === "number" ? m.strips[sel] : sel === "main" ? m.main.proc : grpIdx !== null ? m.groups[grpIdx].proc : null;
+  useEffect(() => {
+    if (mixer.current) mixer.current.probe(selStrip(mixer.current));
+  });
+  const listenName =
+    typeof mix.listen === "number" ? mix.channels[mix.listen].name
+    : mix.listen?.startsWith("fx") ? mix.fx[Number(mix.listen.slice(2))].name
+    : mix.listen ? mix.groups[Number(mix.listen.slice(1))].name
+    : null;
+  /** PAFL one strip at a time (a second press cancels). */
+  const pafl = (target: Listen, name: string) => (
+    <button
+      type="button"
+      className={`mx-btn mx-pafl${mix.listen === target ? " active" : ""}`}
+      aria-pressed={mix.listen === target}
+      aria-label={`PAFL ${name}`}
+      onClick={() => setMix((m) => ({ ...m, listen: m.listen === target ? null : target }))}
+    >
+      PAFL
+    </button>
+  );
   const read = (f: (s: ChannelStrip) => number, idle = -60) =>
     live((m) => {
       const s = selStrip(m);
@@ -651,6 +688,10 @@ export function ConsolePage() {
           <strong>FX</strong> : chaque voie envoie une copie (après son fader) vers un moteur d'effet. L'effet revient
           sur son propre fader de retour, le son direct reste sur la voie.
         </li>
+        <li>
+          <strong>PAFL</strong> : tu écoutes une seule voie, un groupe ou un retour d'effet, sans toucher au mix. PFL :
+          avant le fader ; AFL : après le fader et le pan.
+        </li>
       </ul>
 
       <section className="own-tracks" aria-label="Tes multipistes">
@@ -677,6 +718,8 @@ export function ConsolePage() {
             <>
               {own.mix.channels.length} pistes chargées, {own.seconds} s en boucle
               {own.cut ? " (morceau raccourci pour tenir en mémoire)" : ""}.
+              {own.mix.main.faderDb < 0 &&
+                ` Le fader Main est à ${own.mix.main.faderDb} dB pour que l'addition des pistes ne sature pas.`}
               {own.skipped.length > 0 && ` Ignorés : ${own.skipped.join(", ")}.`} Règle d'abord les Trims : les
               niveaux sont ceux de l'enregistrement.
             </>
@@ -772,8 +815,42 @@ export function ConsolePage() {
         </button>
       </div>
 
+      <div className="mx-tools">
+        <span className="knob-label">PAFL</span>
+        {([["PFL (avant fader)", false], ["AFL (après fader)", true]] as const).map(([label, afl]) => (
+          <button
+            key={label}
+            type="button"
+            className={`cs-in${!!mix.afl === afl ? " active" : ""}`}
+            aria-pressed={!!mix.afl === afl}
+            onClick={() => setMix((m) => ({ ...m, afl }))}
+          >
+            {label}
+          </button>
+        ))}
+        {listenName && (
+          <button type="button" className="cs-in active" onClick={() => setMix((m) => ({ ...m, listen: null }))}>
+            Tu écoutes : {listenName} — revenir au Main
+          </button>
+        )}
+        {mix.channels.length > BANK && (
+          <div className="mx-banks" role="group" aria-label="Banques de pistes">
+            {Array.from({ length: Math.ceil(mix.channels.length / BANK) }, (_, b) => (
+              <button
+                key={b}
+                type="button"
+                className={`cs-in${bank === b ? " active" : ""}`}
+                aria-pressed={bank === b}
+                onClick={() => setBank(b)}
+              >
+                Pistes {b * BANK + 1}–{Math.min(mix.channels.length, (b + 1) * BANK)}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="mixer" role="group" aria-label="Table de mixage">
-        {mix.channels.map((c, i) => (
+        {mix.channels.map((c, i) => Math.floor(i / BANK) === bank && (
           <div key={i} className={`mx-strip${sel === i ? " mx-strip--sel" : ""}`}>
             <span className="mx-name" title={c.name}>{c.name}</span>
             <SelButton on={sel === i} label={c.name} onClick={() => setSel(i)} />
@@ -827,6 +904,7 @@ export function ConsolePage() {
                 Solo
               </button>
             </div>
+            {pafl(i, c.name)}
             <MixFader
               label={c.name}
               value={c.strip.faderDb}
@@ -845,6 +923,7 @@ export function ConsolePage() {
             </span>
             <SelButton on={sel === `g${i}`} label={g.name} onClick={() => setSel(`g${i}`)} />
             <MuteButton on={g.mute} label={g.name} onClick={() => setBus("groups", i, { mute: !g.mute })} />
+            {pafl(`g${i}`, g.name)}
             <MixFader
               label={g.name}
               value={g.faderDb}
@@ -863,6 +942,7 @@ export function ConsolePage() {
             </span>
             <SelButton on={sel === `fx${i}`} label={f.name} onClick={() => setSel(`fx${i}`)} />
             <MuteButton on={f.mute} label={f.name} onClick={() => setFx(i, { mute: !f.mute })} />
+            {pafl(`fx${i}`, f.name)}
             <MixFader
               label={`retour ${f.name}`}
               value={f.faderDb}

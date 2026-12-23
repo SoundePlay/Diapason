@@ -1568,3 +1568,29 @@ input[type="range"].geq-fader:focus-visible {
   color: var(--text-dim);
   overflow-wrap: anywhere;
 }
+
+/* --- console: PAFL and channel banks --- */
+
+.mx-pafl.active {
+  background: var(--accent-strong);
+  color: #fff;
+}
+.mx-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--nav-bg);
+}
+.mx-banks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+.lvl-clip[hidden] {
+  display: none;
+}
