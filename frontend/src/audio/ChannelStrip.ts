@@ -4,23 +4,11 @@ import { createGate, type Gate, type GateParams } from "./AudioEngine";
  * (16T, OptTronik, Bus). Each sets the detector and ballistics; the knobs a
  * model doesn't expose are fixed by it. */
 export type CompModel = "standard" | "16t" | "opto" | "bus";
-export const COMP_MODELS: Record<CompModel, { label: string; help: string }> = {
-  standard: {
-    label: "Standard",
-    help: "Le compresseur de base de la console : tous les réglages, détection crête ou RMS, genou réglable.",
-  },
-  "16t": {
-    label: "16T",
-    help: "Inspiré du compresseur VCA américain à trois boutons (seuil, ratio, gain). Détection RMS, genou très doux, attaque et relâchement qui suivent le signal. Simple et efficace sur la basse, la caisse claire, le kick.",
-  },
-  opto: {
-    label: "OptTronik",
-    help: "Inspiré de l'amplificateur de nivellement électro-optique. Attaque douce, relâchement en deux temps (rapide puis lent après un long passage compressé). Très musical sur la voix et la basse.",
-  },
-  bus: {
-    label: "Bus",
-    help: "Inspiré du compresseur VCA de console britannique. Ratios, attaques et relâchements par crans, relâchement Auto. Donne de la cohésion et du punch à un groupe ou au Main LR.",
-  },
+export const COMP_MODELS: Record<CompModel, { label: string }> = {
+  standard: { label: "Standard" },
+  "16t": { label: "16T" },
+  opto: { label: "OptTronik" },
+  bus: { label: "Bus" },
 };
 export const BUS_RATIOS = [2, 4, 10];
 export const BUS_ATTACKS = [0.0001, 0.0003, 0.001, 0.003, 0.01, 0.03];

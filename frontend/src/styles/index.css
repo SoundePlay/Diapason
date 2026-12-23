@@ -774,7 +774,7 @@ input[type="range"].bare::-moz-range-thumb {
   gap: 12px;
   margin-bottom: 12px;
 }
-.cs-head h2 {
+.cs-head > h2 {
   margin: 0;
   font-family: var(--font-display);
   font-size: 13px;
@@ -1144,13 +1144,6 @@ input[type="range"].fader::-moz-range-thumb {
 
 /* --- console: multitrack mixer --- */
 
-.mx-legend {
-  margin: 10px 0 0;
-  padding-left: 18px;
-  max-width: 760px;
-  font-size: 14px;
-  color: var(--text-dim);
-}
 .mixer {
   display: flex;
   gap: 6px;
@@ -1464,9 +1457,6 @@ input[type="range"].geq-fader:focus-visible {
   padding: 6px 8px;
   font-size: 13px;
 }
-.fx-help {
-  max-width: 260px;
-}
 .fx-tempo {
   width: 100%;
   display: flex;
@@ -1482,10 +1472,6 @@ input[type="range"].geq-fader:focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-}
-.comp-help {
-  width: 100%;
-  margin: 0;
 }
 .comp-graphs {
   width: 100%;
@@ -1561,13 +1547,6 @@ input[type="range"].geq-fader:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.own-tracks p {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 14px;
-  color: var(--text-dim);
-  overflow-wrap: anywhere;
-}
 
 /* --- console: PAFL and channel banks --- */
 
@@ -1593,4 +1572,138 @@ input[type="range"].geq-fader:focus-visible {
 }
 .lvl-clip[hidden] {
   display: none;
+}
+
+/* --- console: one processing module at a time, and its explanations --- */
+
+.console-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+.cs-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.cs-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: none;
+  border-radius: 8px;
+  font: 700 12px var(--font-body);
+  color: var(--nav-text-dim);
+  background: var(--nav-bg);
+  cursor: pointer;
+}
+.cs-tab.active {
+  color: #fff;
+  background: var(--accent-strong);
+}
+.cs-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: oklch(78% 0.13 195);
+}
+.cs-head-actions {
+  display: flex;
+  gap: 6px;
+}
+.help-btn {
+  min-width: 24px;
+  padding: 3px 9px;
+  border: 1px solid var(--nav-text-dim);
+  border-radius: 5px;
+  font: 700 11px var(--font-body);
+  color: var(--nav-text-dim);
+  background: transparent;
+  cursor: pointer;
+}
+.help-btn:hover {
+  color: #fff;
+  border-color: #fff;
+}
+.console-intro .help-btn {
+  padding: 6px 12px;
+  color: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+.help {
+  width: min(640px, calc(100vw - 24px));
+  max-height: 85vh;
+  margin: 24px auto auto;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  color: var(--nav-bg);
+  background: #fff;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.help::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+.help-body {
+  padding: 0 20px 20px;
+  font: 400 14px/1.55 var(--font-body);
+}
+.help-body header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0 10px;
+  background: #fff;
+}
+.help-body h2 {
+  margin: 0;
+  font: 700 19px var(--font-display);
+}
+.help-body h3 {
+  margin: 14px 0 4px;
+  font: 700 13px var(--font-body);
+  color: var(--accent-strong);
+}
+.help-body p,
+.help-body ol,
+.help-body ul,
+.help-body dl {
+  margin: 0;
+}
+.help-body ol,
+.help-body ul {
+  padding-left: 20px;
+}
+.help-body dt {
+  display: inline;
+  font-weight: 700;
+}
+.help-body dt::after {
+  content: " : ";
+}
+.help-body dd {
+  display: inline;
+  margin: 0;
+}
+.help-close {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 6px;
+  font: 700 12px var(--font-body);
+  color: #fff;
+  background: var(--accent-strong);
+  cursor: pointer;
+}
+.own-info {
+  align-self: center;
+  font-size: 13px;
 }
