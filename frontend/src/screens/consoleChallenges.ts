@@ -37,6 +37,14 @@ export const INITIAL_MIX: MixState = {
   main: bus("Main LR"),
 };
 
+/** A flat desk for the user's own tracks: everything to Main LR, no DCA, no pan. */
+export const mixFor = (names: string[]): MixState => ({
+  ...INITIAL_MIX,
+  channels: names.map((n) => channel(n, "lr", [false, false, false, false])),
+  groups: [bus("Groupe 1"), bus("Groupe 2")],
+  dcas: INITIAL_MIX.dcas.map((d, i) => ({ ...d, name: `DCA ${i + 1}` })),
+});
+
 const KICK = 0, SNARE = 1, HAT = 2, BASS = 3, KEYS = 4, LEAD = 5;
 const DRUMS = [KICK, SNARE, HAT];
 /** Every stem is normalized to this peak (see tracks.ts). */

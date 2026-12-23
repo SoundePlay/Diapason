@@ -5,7 +5,8 @@ import { useAudioEngine } from "../audio/useAudioEngine";
 import { Mixer, type BusState, type ChannelState, type FxState, type MixState, type Route } from "../audio/Mixer";
 import { renderTracks, TRACK_BPM } from "../audio/tracks";
 import { FX_TYPES, type FxParams, type FxType } from "../audio/Fx";
-import { CHALLENGES, INITIAL_MIX, type Sel } from "./consoleChallenges";
+import { CHALLENGES, INITIAL_MIX, mixFor, type Sel } from "./consoleChallenges";
+import { decodeTracks, MAX_TRACKS } from "../audio/userTracks";
 import { getDoneChallenges, recordChallenge } from "../state/sessionScore";
 import {
   BUS_ATTACKS,
@@ -498,6 +499,40 @@ export function ConsolePage() {
   const [done, setDone] = useState(getDoneChallenges);
   const mixer = useRef<Mixer | null>(null);
   const tracks = useRef<AudioBuffer[] | null>(null);
+  /** The user's own multitrack; null = the built-in demo tracks. */
+  const [own, setOwn] = useState<{ mix: MixState; seconds: number; cut: boolean; skipped: string[] } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
+
+  /** Replaces the tracks on the desk (null = back to the demo). */
+  function swapTracks(buffers: AudioBuffer[] | null, next: typeof own) {
+    // Closing the audio context is what really frees the old desk: its
+    // processors would otherwise keep running. Both are rebuilt on Play.
+    engine.dispose();
+    mixer.current = null;
+    tracks.current = buffers;
+    setPlaying(false);
+    setOwn(next);
+    setChallenge(null);
+    setSel(0);
+    setMix(next?.mix ?? INITIAL_MIX);
+  }
+
+  async function openFiles(list: FileList | null) {
+    if (!list?.length) return;
+    const files = [...list];
+    setLoading(true);
+    setLoadError("");
+    try {
+      const { names, buffers, ...info } = await decodeTracks(await engine.ensureContext(), files);
+      if (names.length) swapTracks(buffers, { mix: mixFor(names), ...info });
+      else setLoadError("Aucun fichier audio lisible. Choisis des fichiers WAV (décompresse d'abord le ZIP).");
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : "Chargement impossible");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => mixer.current?.apply(mix), [mix]);
   useEffect(() => () => mixer.current?.stop(), []);
@@ -598,7 +633,7 @@ export function ConsolePage() {
       <p className="exercise-crumb">Console · Multipiste</p>
       <h1 className="exercise-title">Une petite table de mixage, comme une SQ6</h1>
       <p className="exercise-sub">
-        Six pistes jouent ensemble. <strong>Sel</strong> ouvre le traitement d'une voie, d'un groupe, du Main ou d'un
+        Plusieurs pistes jouent ensemble. <strong>Sel</strong> ouvre le traitement d'une voie, d'un groupe, du Main ou d'un
         effet en dessous (gain, coupe-bas, gate, EQ, compresseur, limiteur, envois d'effets). Chaque voie part vers le{" "}
         <strong>Main LR</strong> ou vers un <strong>groupe</strong>. Double-clic sur un fader ou un bouton pour le
         remettre à zéro.
@@ -618,6 +653,48 @@ export function ConsolePage() {
         </li>
       </ul>
 
+      <section className="own-tracks" aria-label="Tes multipistes">
+        <label className="btn-secondary">
+          {loading ? "Chargement…" : "Ouvrir mes pistes (WAV)"}
+          <input
+            type="file"
+            multiple
+            accept="audio/*,.wav"
+            disabled={loading}
+            onChange={(e) => {
+              void openFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        {own && (
+          <button type="button" className="btn-secondary" onClick={() => swapTracks(null, null)}>
+            Revenir aux pistes de démo
+          </button>
+        )}
+        <p>
+          {own ? (
+            <>
+              {own.mix.channels.length} pistes chargées, {own.seconds} s en boucle
+              {own.cut ? " (morceau raccourci pour tenir en mémoire)" : ""}.
+              {own.skipped.length > 0 && ` Ignorés : ${own.skipped.join(", ")}.`} Règle d'abord les Trims : les
+              niveaux sont ceux de l'enregistrement.
+            </>
+          ) : (
+            <>
+              Télécharge un multipiste sur{" "}
+              <a href="https://cambridge-mt.com/ms3/mtk/" target="_blank" rel="noreferrer">
+                Cambridge-MT
+              </a>{" "}
+              (versions « Edited Excerpt », pour l'entraînement, pas d'usage commercial), décompresse le ZIP, puis
+              sélectionne tous les WAV ({MAX_TRACKS} au plus). Ils restent sur ton appareil.
+            </>
+          )}
+        </p>
+        {loadError && <p className="error">{loadError}</p>}
+      </section>
+
+      {!own && (
       <section className="challenges" aria-label="Défis guidés">
         <div className="ch-tabs">
           <button type="button" className={`ch-tab${challenge === null ? " active" : ""}`} onClick={() => loadChallenge(null)}>
@@ -682,13 +759,14 @@ export function ConsolePage() {
           </div>
         )}
       </section>
+      )}
 
       <div className="panel-row console-sources">
         <button type="button" className={`panel-btn${playing ? " active" : ""}`} onClick={() => void togglePlay()}>
           {playing ? <Square className="icon" size={16} /> : <Play className="icon" size={16} />}
           {playing ? "Stop" : "Lecture multipiste"}
         </button>
-        <button type="button" className="panel-btn console-reset" onClick={() => (ch ? loadChallenge(challenge) : setMix(INITIAL_MIX))}>
+        <button type="button" className="panel-btn console-reset" onClick={() => (ch ? loadChallenge(challenge) : setMix(own?.mix ?? INITIAL_MIX))}>
           <RotateCcw className="icon" size={16} />
           Tout remettre à zéro
         </button>
@@ -697,7 +775,7 @@ export function ConsolePage() {
       <div className="mixer" role="group" aria-label="Table de mixage">
         {mix.channels.map((c, i) => (
           <div key={i} className={`mx-strip${sel === i ? " mx-strip--sel" : ""}`}>
-            <span className="mx-name">{c.name}</span>
+            <span className="mx-name" title={c.name}>{c.name}</span>
             <SelButton on={sel === i} label={c.name} onClick={() => setSel(i)} />
             <select
               className="mx-route"
@@ -872,7 +950,7 @@ export function ConsolePage() {
                     />
                   );
                 })}
-                {(f.type === "delay" || f.type === "pingpong") && (
+                {!own && (f.type === "delay" || f.type === "pingpong") && (
                   <div className="fx-tempo">
                     <span className="knob-label">Tempo {TRACK_BPM} BPM</span>
                     {TEMPO_NOTES.map(([label, beats]) => (

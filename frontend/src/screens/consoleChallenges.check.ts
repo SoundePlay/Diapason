@@ -2,6 +2,7 @@
 // Run: npx esbuild src/screens/consoleChallenges.check.ts --bundle --platform=node | node
 import { CHALLENGES, INITIAL_MIX } from "./consoleChallenges";
 import type { MixState } from "../audio/Mixer";
+import { samplesPerTrack, trackName } from "../audio/userTracks";
 
 const strip = (m: MixState, i: number, patch: object) => ({
   ...m,
@@ -52,3 +53,9 @@ for (const c of CHALLENGES) {
   if (bad.length) throw new Error(`${c.id}: solution fails ${bad.join(" / ")}`);
   console.log(`ok ${c.id} (${failing}/${c.criteria.length} failing at start)`);
 }
+
+// The user's own multitrack: names from file names, memory shared between tracks.
+const names = ["03_SnareTop.wav", "12 - Lead_Vox.wav", "808.wav", "07.wav"].map(trackName).join("|");
+if (names !== "SnareTop|Lead Vox|808|07") throw new Error(`trackName: ${names}`);
+if (samplesPerTrack(16) !== 5e6) throw new Error("samplesPerTrack");
+console.log("ok user tracks");
