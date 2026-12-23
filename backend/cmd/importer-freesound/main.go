@@ -1,20 +1,3 @@
-// Command importer-freesound searches Freesound and downloads preview
-// audio + license metadata for candidate samples. It never writes exercise
-// JSON directly — a human still has to listen to each download and decide
-// what it's an exercise *for* (which tessiture, which instruments, what the
-// correct answer is). This tool only gets license-safe candidates onto
-// disk with their provenance recorded in frontend/public/audio/SOURCES.json.
-//
-// Requires a Freesound API key: https://freesound.org/apiv2/apply/
-//
-// Usage:
-//
-//	export FREESOUND_API_KEY=xxxx
-//	go run ./cmd/importer-freesound \
-//	  -query "choir soprano solo" \
-//	  -filter 'license:"Creative Commons 0"' \
-//	  -out ../frontend/public/audio/choir \
-//	  -limit 10
 package main
 
 import (
@@ -135,7 +118,6 @@ func search(query, filter string, limit int, apiKey string) ([]freesoundSound, e
 	if err != nil {
 		return nil, err
 	}
-	// Header rather than ?token=: keeps the key out of URLs and logs.
 	req.Header.Set("Authorization", "Token "+apiKey)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -183,10 +165,6 @@ func downloadFile(rawURL, apiKey, destPath string) error {
 	return err
 }
 
-// relativeToDataAudio best-effort strips everything up to and including a
-// "public/audio/" path segment, so manifest entries store paths the way
-// docs/METADATA_SCHEMA.md expects (relative to frontend/public/audio/), regardless of
-// what -out was passed as.
 func relativeToDataAudio(path string) string {
 	marker := "public" + string(filepath.Separator) + "audio" + string(filepath.Separator)
 	if idx := strings.Index(path, marker); idx != -1 {

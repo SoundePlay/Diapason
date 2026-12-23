@@ -1,14 +1,10 @@
 import { useRef } from "react";
 
-/** The explanations behind the "?" buttons of the console. */
 export interface HelpText {
   title: string;
-  /** Why it exists. */
   why: string;
-  /** How to set it, in order. */
   how: string[];
   settings?: [name: string, what: string][];
-  /** Consequences and traps. */
   watch: string[];
 }
 
@@ -281,7 +277,6 @@ const HELP = {
 
 export type HelpTopic = keyof typeof HELP;
 
-/** A button that opens the explanation of one element in a modal. */
 export function Help({ topic, label }: { topic: HelpTopic; label?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const h: HelpText = HELP[topic];
@@ -290,7 +285,6 @@ export function Help({ topic, label }: { topic: HelpTopic; label?: string }) {
       <button type="button" className="help-btn" aria-label={`Explications : ${h.title}`} onClick={() => ref.current?.showModal()}>
         {label ?? "?"}
       </button>
-      {/* Native modal: Escape closes it, focus stays inside. A click on the backdrop closes it too. */}
       <dialog ref={ref} className="help" aria-label={h.title} onClick={(e) => e.target === ref.current && ref.current.close()}>
         <div className="help-body">
           <header>

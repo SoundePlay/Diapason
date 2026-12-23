@@ -6,7 +6,6 @@ interface FrequencySliderProps {
   onChange: (freqHz: number) => void;
 }
 
-/** Log-scale (20 Hz – 20 kHz) frequency slider. */
 export function FrequencySlider({ valueHz, disabled, onChange }: FrequencySliderProps) {
   const position = freqToSliderPosition(valueHz);
   const percent = position * 100;

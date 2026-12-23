@@ -2,13 +2,11 @@ import { Check, X } from "lucide-react";
 
 interface FeedbackProps {
   correct: boolean;
-  score: number; // 0..1
+  score: number;
   explanation: string;
   onNext: () => void;
 }
 
-/** Immediate feedback shown after any exercise is answered: correct/wrong,
- * a short pedagogical explanation, and a way to move on. */
 export function Feedback({ correct, score, explanation, onNext }: FeedbackProps) {
   return (
     <div className={`feedback${correct ? " feedback--correct" : " feedback--wrong"}`} role="status">

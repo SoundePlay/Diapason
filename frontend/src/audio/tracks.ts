@@ -1,7 +1,5 @@
 import { renderDrumLoopBuffer } from "./AudioEngine";
 
-// Six synthesized stems of one 4-bar loop (Am–F–C–G), all the same length so
-// they loop in sync on the mixer.
 export const TRACK_BPM = 100;
 const BARS = 4;
 const SR = 44100;
@@ -11,13 +9,12 @@ const LEN = Math.ceil(SR * BEAT * 4 * BARS);
 const midiHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
 const CHORDS = [
-  [57, 60, 64], // Am
-  [53, 57, 60], // F
-  [55, 60, 64], // C
-  [55, 59, 62], // G
+  [57, 60, 64],
+  [53, 57, 60],
+  [55, 60, 64],
+  [55, 59, 62],
 ];
-const BASS_ROOTS = [45, 41, 48, 43]; // A2 F2 C3 G2
-// Lead: [beat, midi, beats], A minor pentatonic, one phrase over the 4 bars.
+const BASS_ROOTS = [45, 41, 48, 43];
 const MELODY: [number, number, number][] = [
   [0, 69, 1], [1, 72, 0.5], [1.5, 74, 0.5], [2, 76, 1.5], [3.5, 74, 0.5],
   [4, 72, 1], [5, 69, 1], [6, 67, 2],
@@ -57,8 +54,6 @@ async function renderSynth(
   return ctx.startRendering();
 }
 
-/** Scales the buffer in place to the given peak, so every stem starts at the
- * same level and the student sets the balance with the faders. */
 function normalize(buf: AudioBuffer, peakDb = -12) {
   const d = buf.getChannelData(0);
   let peak = 0;
@@ -85,6 +80,5 @@ export async function renderTracks(): Promise<AudioBuffer[]> {
     renderSynth(keys, "triangle", 3000, 0.05, 0.4),
     renderSynth(lead, "square", 2500, 0.01, 0.05),
   ]);
-  // Drum buffers use the same length formula (bpm · 4 beats · BARS), so all six line up.
   return bufs.map((b) => normalize(b));
 }

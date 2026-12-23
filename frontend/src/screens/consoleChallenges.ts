@@ -37,7 +37,6 @@ export const INITIAL_MIX: MixState = {
   main: bus("Main LR"),
 };
 
-/** A flat desk for the user's own tracks: everything to Main LR, no DCA, no pan. */
 export const mixFor = (tracks: { name: string; stereo: boolean; pan: number }[], mainDb: number): MixState => ({
   ...INITIAL_MIX,
   channels: tracks.map((t) => ({ ...channel(t.name, "lr", [false, false, false, false], t.pan), stereo: t.stereo })),
@@ -48,14 +47,11 @@ export const mixFor = (tracks: { name: string; stereo: boolean; pan: number }[],
 
 const KICK = 0, SNARE = 1, HAT = 2, BASS = 3, KEYS = 4, LEAD = 5;
 const DRUMS = [KICK, SNARE, HAT];
-/** Every stem is normalized to this peak (see tracks.ts). */
 const TRACK_PEAK_DB = -12;
 
 const between = (v: number, lo: number, hi: number) => v >= lo && v <= hi;
 const inPeak = (s: StripState) => TRACK_PEAK_DB + s.trimDb;
-/** Theoretical compressor gain reduction on the track's peak, dB. */
 const compGr = (s: StripState) => Math.max(0, inPeak(s) - s.comp.thresholdDb) * (1 - 1 / s.comp.ratio);
-/** The channel reaches Main LR: fader, mutes, solo, DCAs, its group and Main all open. */
 const audible = (m: MixState, i: number) => {
   const c = m.channels[i];
   const open = (b: { mute: boolean; faderDb: number }) => !b.mute && b.faderDb > FADER_MIN_DB;
@@ -77,13 +73,11 @@ export interface Criterion {
   ok: (m: MixState) => boolean;
 }
 
-/** What Sel opens below the mixer: a channel index, a group, an FX or Main LR. */
 export type Sel = number | "main" | `g${number}` | `fx${number}`;
 
 export interface Challenge {
   id: string;
   title: string;
-  /** Opened with Sel when the challenge loads. */
   sel: Sel;
   brief: string;
   hint: string;

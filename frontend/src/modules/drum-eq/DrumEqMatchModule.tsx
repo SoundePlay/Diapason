@@ -11,7 +11,6 @@ import { recordAttempt } from "../../state/sessionScore";
 import { formatFreq } from "../../audio/AudioEngine";
 
 const describe = (gainsDb: number[]) => gainsDb.map((g) => `${g > 0 ? "+" : ""}${g}`).join(" / ") + " dB";
-/** Headroom for big EQ boosts: at 0.8 the boosted loop clipped. */
 const OUTPUT_GAIN = 0.45;
 
 export function DrumEqMatchModule() {

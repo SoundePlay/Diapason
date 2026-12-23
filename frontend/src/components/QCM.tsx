@@ -8,8 +8,6 @@ interface QCMProps {
   onSubmit: (selectedIds: string[]) => void;
 }
 
-/** Reusable single- or multi-select QCM. Used by modules 1-4 and the QCM
- * variant of module 5. */
 export function QCM({ options, multiple = false, disabled = false, onSubmit }: QCMProps) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
 

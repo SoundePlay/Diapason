@@ -44,13 +44,11 @@ let raf = 0;
 let lastTick = 0;
 function tick(now: number) {
   raf = requestAnimationFrame(tick);
-  if (now - lastTick < 30) return; // ~30 fps is plenty for meters
+  if (now - lastTick < 30) return;
   lastTick = now;
-  tickers.forEach((f) => f()); // same callback: React batches them into one render
+  tickers.forEach((f) => f());
 }
 
-/** Re-renders the component ~30 times a second while mounted — keeps meter
- * updates out of the rest of the page. */
 function useTick(fn: () => void) {
   const latest = useRef(fn);
   latest.current = fn;
@@ -70,14 +68,13 @@ function useFrame() {
   useTick(() => setTick((t) => t + 1));
 }
 
-/** Updates the DOM itself: a desk has dozens of meters, too many for React renders. */
 function LevelMeter({ label, read }: { label: string; read: () => number }) {
   const root = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null);
   const clip = useRef<HTMLDivElement>(null);
   const held = useRef(-60);
   useTick(() => {
-    held.current = Math.max(read(), held.current - 0.8, -60); // ~24 dB/s fall
+    held.current = Math.max(read(), held.current - 0.8, -60);
     if (!root.current || !fill.current || !clip.current) return;
     root.current.title = `${label} : ${held.current.toFixed(1)} dBFS`;
     fill.current.style.height = `${Math.min(100, ((held.current + 60) / 60) * 100)}%`;
@@ -112,12 +109,9 @@ function GrMeter({ read }: { read: () => number }) {
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const fracX = (f: number) => Math.log(f / 20) / Math.log(1000); // 20 Hz..20 kHz -> 0..1
-const fracY = (d: number) => 0.5 - clamp(d, -18, 18) / 18 * (56 / 120); // ±18 dB, 4 px margin
+const fracX = (f: number) => Math.log(f / 20) / Math.log(1000);
+const fracY = (d: number) => 0.5 - clamp(d, -18, 18) / 18 * (56 / 120);
 
-/** The EQ as a touchscreen would show it: drag a point left/right for
- * frequency, up/down for gain (HPF: frequency only). Edits the same state
- * as the knobs, so both stay in sync. Double-click resets a point. */
 function EqGraph({
   state,
   onBand,
@@ -199,7 +193,6 @@ function EqGraph({
   );
 }
 
-/** Post-EQ spectrum behind the EQ curve, like the SQ's RTA. */
 function Rta({ analyser }: { analyser: AnalyserNode }) {
   useFrame();
   const bins = useRef(new Float32Array(analyser.frequencyBinCount));
@@ -208,7 +201,7 @@ function Rta({ analyser }: { analyser: AnalyserNode }) {
   const pts = Array.from({ length: 120 }, (_, i) => {
     const f = 20 * Math.pow(1000, i / 119);
     const d = bins.current[Math.min(bins.current.length - 1, Math.round(f / hzPerBin))];
-    const y = 120 - clamp((d + 100) / 80, 0, 1) * 120; // −100..−20 dBFS
+    const y = 120 - clamp((d + 100) / 80, 0, 1) * 120;
     return `L${(fracX(f) * 400).toFixed(1)} ${y.toFixed(1)}`;
   });
   return (
@@ -218,13 +211,9 @@ function Rta({ analyser }: { analyser: AnalyserNode }) {
   );
 }
 
-const DYN_MIN = -60; // dBFS range of the transfer graph, both axes
+const DYN_MIN = -60;
 const dynFrac = (d: number) => clamp((d - DYN_MIN) / -DYN_MIN, 0, 1);
 
-/** Compressor / limiter transfer curve, as on a desk's touchscreen: input
- * level across, output level up. Drag the threshold point sideways; on a
- * compressor, drag the right-hand point up/down for the ratio. The dot shows
- * the live level going in and what comes out. */
 function DynGraph({
   thresholdDb,
   ratio,
@@ -236,7 +225,6 @@ function DynGraph({
   thresholdRange,
 }: {
   thresholdDb: number;
-  /** Infinity = limiter. */
   ratio: number;
   makeupDb?: number;
   kneeDb?: number;
@@ -260,7 +248,6 @@ function DynGraph({
     const x = DYN_MIN * (1 - clamp((e.clientX - r.left) / r.width, 0, 1));
     const y = DYN_MIN * clamp((e.clientY - r.top) / r.height, 0, 1);
     if (drag.current === "thr") onThreshold(clamp(Math.round(x * 2) / 2, ...thresholdRange));
-    // y at 0 dBFS in = T·(1 − 1/R)  =>  R = 1 / (1 − y/T)
     else if (onRatio && T < 0) onRatio(clamp(Math.round((1 / (1 - clamp((y - makeupDb) / T, 0, 0.95))) * 10) / 10, 1, 20));
   }
   const node = (key: "thr" | "ratio", x: number, y: number, label: string) => (
@@ -307,10 +294,8 @@ function DynGraph({
   );
 }
 
-const HIST = 120; // ~4 s at 30 fps
+const HIST = 120;
 
-/** Scrolling level history: input (fill), output (line), gain reduction
- * hanging from the top, threshold dashed. Shows *when* the compressor works. */
 function GrHistory({ read, thresholdDb }: { read: () => { inDb: number; grDb: number; outDb: number } | null; thresholdDb: number }) {
   useFrame();
   const buf = useRef<{ inDb: number; grDb: number; outDb: number }[]>([]);
@@ -387,7 +372,6 @@ const fmtFader = (v: number) => (v <= FADER_MIN_DB ? "−∞" : db(v));
 const fmtPan = (v: number) => (Math.abs(v) < 0.005 ? "C" : `${v < 0 ? "L" : "R"}${Math.round(Math.abs(v) * 100)}`);
 const ROUTE_LABEL: Record<Route, string> = { lr: "LR", g1: "Grp 1", g2: "Grp 2" };
 
-/** Vertical fader + optional meters, shared by every mixer strip. */
 function MixFader({
   label,
   value,
@@ -451,7 +435,6 @@ const FX_KNOBS: Record<keyof FxParams, { label: string; min: number; max: number
   depth: { label: "Depth", min: 0, max: 1, step: 0.01, format: pct },
 };
 const nearest = (v: number, steps: number[]) => steps.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
-/** Values a model forces when it's picked (its fixed controls / stepped knobs). */
 const MODEL_SNAP: Record<CompModel, (c: CompState) => Partial<CompState>> = {
   standard: () => ({}),
   "16t": () => ({}),
@@ -463,7 +446,6 @@ const MODEL_SNAP: Record<CompModel, (c: CompState) => Partial<CompState>> = {
   }),
 };
 
-/** A stepped control (the Bus model's switches), as a labelled select. */
 function StepSelect({
   label,
   value,
@@ -493,12 +475,9 @@ function StepSelect({
   );
 }
 
-/** Help shown for each effect type. */
 const fxHelp = (t: FxType): HelpTopic =>
   t === "delay" || t === "pingpong" ? "delay" : t === "chorus" || t === "flanger" ? "mod" : "reverb";
-/** The processing screen shows one module at a time, like a desk. */
 type Tab = "in" | "gate" | "eq" | "deq" | "comp" | "geq" | "limiter" | "sends";
-/** Channel strips shown at once. */
 const BANK = 12;
 const TEMPO_NOTES: [string, number][] = [["1/4", 1], ["1/8 pointée", 0.75], ["1/8", 0.5]];
 
@@ -513,18 +492,13 @@ export function ConsolePage() {
   const [done, setDone] = useState(getDoneChallenges);
   const mixer = useRef<Mixer | null>(null);
   const tracks = useRef<AudioBuffer[] | null>(null);
-  /** The user's own multitrack; null = the built-in demo tracks. */
   const [own, setOwn] = useState<{ mix: MixState; seconds: number; cut: boolean; skipped: string[] } | null>(null);
   const [tab, setTab] = useState<Tab>("in");
-  /** Which group of channel strips is on screen (like a desk's layers). */
   const [bank, setBank] = useState(0);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
 
-  /** Replaces the tracks on the desk (null = back to the demo). */
   function swapTracks(buffers: AudioBuffer[] | null, next: typeof own) {
-    // Closing the audio context is what really frees the old desk: its
-    // processors would otherwise keep running. Both are rebuilt on Play.
     engine.dispose();
     mixer.current = null;
     tracks.current = buffers;
@@ -596,7 +570,6 @@ export function ConsolePage() {
 
   const setChannel = (i: number, patch: Partial<ChannelState>) =>
     setMix((m) => ({ ...m, channels: m.channels.map((c, j) => (j === i ? { ...c, ...patch } : c)) }));
-  /** Updates the processing of whatever Sel points at (channel, group, Main). */
   const setState = (u: StripState | ((s: StripState) => StripState)) =>
     setMix((m) => {
       const f = (s: StripState) => (typeof u === "function" ? u(s) : u);
@@ -630,7 +603,6 @@ export function ConsolePage() {
     : mix.listen?.startsWith("fx") ? mix.fx[Number(mix.listen.slice(2))].name
     : mix.listen ? mix.groups[Number(mix.listen.slice(1))].name
     : null;
-  /** PAFL one strip at a time (a second press cancels). */
   const pafl = (target: Listen, name: string) => (
     <button
       type="button"
@@ -655,7 +627,6 @@ export function ConsolePage() {
   const stereo = (b: (m: Mixer) => Mixer["main"]) =>
     ["L", "R"].map((label, ch) => ({ label, read: live((m) => b(m).peaksDb[ch]) }));
   const { hpf, gate, eq, deq, comp, geq, limiter } = state;
-  // [key, label, lit = the module is doing something]
   const tabs: [Tab, string, boolean][] = [
     ["in", isCh ? "Gain · HPF" : "HPF", hpf.on],
     ...(isCh ? [["gate", "Gate", gate.on] as [Tab, string, boolean]] : []),

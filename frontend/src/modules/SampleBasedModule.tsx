@@ -13,19 +13,12 @@ import type { ExtractParams } from "../audio/extracts";
 interface SampleBasedModuleProps {
   moduleId: ModuleId;
   crumb: string;
-  /** Multi-select (module 2) vs single-select (modules 1, 3, 4). */
   multiple: boolean;
-  /** Maps the raw QCM selection into the JSON shape the API expects for
-   * this module's answer (e.g. {optionId} vs {optionIds} vs {present}). */
   buildAnswer: (selectedIds: string[]) => unknown;
 }
 
 const WAVE_HEIGHTS = [40, 65, 30, 72, 50, 85, 45, 60, 35, 78, 55, 42, 68, 32, 58, 48];
 
-/** Shared runner for the four sample-based recognition modules (1-4): they
- * all share the same shape — play an audio extract (file or synthesized), answer a QCM,
- * get graded server-side. Only the answer JSON shape and single/multi
- * selection differ, which the caller supplies. */
 export function SampleBasedModule({ moduleId, crumb, multiple, buildAnswer }: SampleBasedModuleProps) {
   const [exercise, setExercise] = useState<PublicExercise | null>(null);
   const [loading, setLoading] = useState(true);

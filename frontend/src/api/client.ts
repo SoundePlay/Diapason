@@ -2,17 +2,12 @@ import type { AnswerResult, ModuleId, ModuleInfo, PublicExercise } from "./types
 import { grade, type Exercise } from "./grading";
 import modulesJson from "../data/modules.json";
 
-// The site is fully static: modules and exercises are bundled from
-// src/data, audio is served from public/audio, grading runs in grading.ts.
-// The functions stay async so modules don't care where the data lives.
-
 const EXERCISES: Exercise[] = Object.values(
   import.meta.glob<Exercise[]>("../data/exercises/*.json", { eager: true, import: "default" }),
 ).flat();
 
 const byModule = (moduleId: ModuleId) => EXERCISES.filter((e) => e.module === moduleId);
 
-/** The exercise without its answer, explanation and tolerance. */
 function toPublic<TParams>({ answer: _a, explanation: _e, tolerance: _t, ...pub }: Exercise) {
   return pub as PublicExercise<TParams>;
 }

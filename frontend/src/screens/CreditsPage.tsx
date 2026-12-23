@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 
-/** One entry of public/audio/SOURCES.json, written by the backend importers. */
 interface Source {
   file: string;
   sourceUrl: string;
@@ -11,7 +10,6 @@ interface Source {
 const licenseName = (url: string) =>
   url.includes("publicdomain/zero") ? "CC0" : url.includes("/by/") ? "CC BY" : url;
 
-/** Credits for every sample in the bank — CC BY requires naming the author. */
 export function CreditsPage() {
   const [sources, setSources] = useState<Source[] | null>(null);
   useEffect(() => {

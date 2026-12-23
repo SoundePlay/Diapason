@@ -1,9 +1,3 @@
-// Thin, dependency-free wrapper around the Web Audio API. Deliberately not
-// a React hook — hooks in useAudioEngine.ts adapt this to component
-// lifecycles. Kept framework-agnostic so it's reusable by modules 5, 6 and 7
-// (anything that needs pink noise, a synthesized drum loop, live
-// BiquadFilterNode control, or a DynamicsCompressorNode).
-
 const PINK_NOISE_DURATION_SEC = 4;
 
 export class AudioEngine {
@@ -11,12 +5,8 @@ export class AudioEngine {
   private pinkNoiseBuffer: AudioBuffer | null = null;
   private musicBufferCache = new Map<string, AudioBuffer>();
 
-  /** Must be called from a user gesture handler (click/tap) — browsers
-   * suspend AudioContext until one occurs. Safe to call repeatedly. */
   async ensureContext(): Promise<AudioContext> {
     if (!this.ctx) {
-      // "playback": bigger buffers, so a loaded desk doesn't crackle.
-      // 48 kHz even on a 96 kHz sound card, which would double the work.
       this.ctx = new AudioContext({ latencyHint: "playback", sampleRate: 48000 });
     }
     await loadGateWorklet(this.ctx);
@@ -38,8 +28,6 @@ export class AudioEngine {
     this.musicBufferCache.clear();
   }
 
-  /** Paul Kellet's refined pink noise algorithm, rendered once into a
-   * looping buffer so playback is cheap (no per-sample JS callback). */
   getPinkNoiseBuffer(): AudioBuffer {
     if (this.pinkNoiseBuffer) return this.pinkNoiseBuffer;
     const ctx = this.context;
@@ -58,7 +46,7 @@ export class AudioEngine {
       b5 = -0.7616 * b5 - white * 0.016898;
       const pink = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362;
       b6 = white * 0.115926;
-      data[i] = pink * 0.11; // scale down, raw sum can clip
+      data[i] = pink * 0.11;
     }
 
     this.pinkNoiseBuffer = buffer;
@@ -85,10 +73,6 @@ export interface FilterParams {
   q: number;
 }
 
-/** A single filtered, looping voice: source -> BiquadFilterNode -> gain ->
- * destination. `setFilter` can be called continuously (e.g. while dragging
- * a slider) — BiquadFilterNode params are audio-rate automatable so
- * updates are click-free. */
 export class FilteredVoice {
   private source: AudioBufferSourceNode;
   private filter: BiquadFilterNode;
@@ -123,7 +107,6 @@ export class FilteredVoice {
     this.started = true;
   }
 
-  /** Update filter params live, ramped over ~15ms to avoid zipper noise. */
   setFilter(params: Partial<FilterParams>) {
     const now = this.ctx.currentTime;
     const rampTime = now + 0.015;
@@ -149,7 +132,6 @@ export class FilteredVoice {
     try {
       this.source.stop();
     } catch {
-      // already stopped
     }
     this.source.disconnect();
     this.filter.disconnect();
@@ -166,7 +148,6 @@ export interface CompressorParams {
   knee?: number;
 }
 
-/** A looping voice run through a DynamicsCompressorNode, for module 7. */
 export class CompressedVoice {
   private source: AudioBufferSourceNode;
   private compressor: DynamicsCompressorNode;
@@ -219,7 +200,6 @@ export class CompressedVoice {
     }
   }
 
-  /** Instantaneous gain reduction in dB, useful for a live meter. */
   get reductionDb(): number {
     return this.compressor.reduction;
   }
@@ -229,7 +209,6 @@ export class CompressedVoice {
     try {
       this.source.stop();
     } catch {
-      // already stopped
     }
     this.source.disconnect();
     this.compressor.disconnect();
@@ -243,20 +222,15 @@ export interface GateParams {
   attackSec: number;
   holdSec: number;
   releaseSec: number;
-  /** How far a closed gate attenuates (dB); 80 = fully shut. */
   rangeDb?: number;
 }
 
 export interface Gate {
   node: AudioNode;
   set(params: Partial<GateParams>): void;
-  /** Current gate gain, from the range floor (closed) to 1 (open), for a meter. */
   readonly openness: number;
 }
 
-// Noise gate (threshold/attack/hold/release) as an AudioWorklet: no native
-// GateNode exists, and a worklet adds no latency (a ScriptProcessor's ~20 ms
-// would flam a gated kick against the other tracks of the mixer).
 const GATE_WORKLET = `
 registerProcessor("diapason-gate", class extends AudioWorkletProcessor {
   constructor(opts) {
@@ -268,7 +242,6 @@ registerProcessor("diapason-gate", class extends AudioWorkletProcessor {
   process(inputs, outputs) {
     const ins = inputs[0], outs = outputs[0];
     if (!ins.length) return true;
-    // Input 1 is the sidechain key (filtered copy); without it, key = input.
     const key = inputs[1] && inputs[1].length ? inputs[1] : ins;
     const p = this.p;
     const thr = Math.pow(10, p.thresholdDb / 20);
@@ -290,9 +263,6 @@ registerProcessor("diapason-gate", class extends AudioWorkletProcessor {
   }
 });
 
-// Compressor with switchable detector and ballistics, so one processor can
-// play the console's compressor models (see compModel in ChannelStrip.ts).
-// Gain computer: soft knee in dB (Giannoulis et al. 2012). Stereo-linked.
 registerProcessor("diapason-comp", class extends AudioWorkletProcessor {
   constructor(opts) {
     super();
@@ -300,7 +270,6 @@ registerProcessor("diapason-comp", class extends AudioWorkletProcessor {
     this.ms = 0; this.g = 0; this.gSlow = 0; this.blocks = 0;
     this.port.onmessage = (e) => Object.assign(this.p, e.data);
   }
-  // slope = gain change per dB over the threshold.
   static gc(x, T, slope, W) {
     const d = x - T;
     if (2 * d < -W) return 0;
@@ -314,8 +283,6 @@ registerProcessor("diapason-comp", class extends AudioWorkletProcessor {
     const c = (t) => Math.exp(-1 / (sampleRate * Math.max(t, 0.0001)));
     const att = c(p.attackSec), rel = c(p.releaseSec), rms = c(0.015);
     const sAtt = c(0.4), sRel = c(1.5);
-    // Feed-forward: slope 1/R − 1. Feedback (the detector hears the output,
-    // x + g): g = s·(d + g) gives the static ratio R for s = −(R − 1).
     const slope = p.feedback ? -(p.ratio - 1) : 1 / p.ratio - 1;
     const makeup = Math.pow(10, p.makeupDb / 20), mix = p.mix;
     const linRel = p.linearReleaseDbPerSec / sampleRate;
@@ -332,8 +299,6 @@ registerProcessor("diapason-comp", class extends AudioWorkletProcessor {
       else this.g = target + (this.g - target) * rel;
       let g = this.g;
       if (p.dual) {
-        // Slow second envelope: long compression charges it, so recovery
-        // after a sustained passage is slow (opto cell / auto release).
         this.gSlow = target + (this.gSlow - target) * (target < this.gSlow ? sAtt : sRel);
         g = Math.min(g, this.gSlow);
       }
@@ -346,8 +311,6 @@ registerProcessor("diapason-comp", class extends AudioWorkletProcessor {
   }
 });
 
-// Dynamic EQ band detector: input = the band (band-passed signal), output =
-// the gain in dB to add to that band's peaking filter (0 down to −range).
 registerProcessor("diapason-dyneq", class extends AudioWorkletProcessor {
   constructor(opts) {
     super();
@@ -364,7 +327,7 @@ registerProcessor("diapason-dyneq", class extends AudioWorkletProcessor {
       let peak = 0;
       for (let ch = 0; ch < ins.length; ch++) peak = Math.max(peak, Math.abs(ins[ch][i]));
       const over = 20 * Math.log10(peak + 1e-9) - p.thresholdDb;
-      const target = -Math.min(p.rangeDb, Math.max(0, over * 0.75)); // 4:1 above threshold
+      const target = -Math.min(p.rangeDb, Math.max(0, over * 0.75));
       this.g = target + (this.g - target) * (target < this.g ? att : rel);
       out[i] = this.g;
     }
@@ -375,8 +338,6 @@ registerProcessor("diapason-dyneq", class extends AudioWorkletProcessor {
 
 const gateModuleLoaded = new WeakMap<BaseAudioContext, Promise<void>>();
 
-/** Registers the gate processor on `ctx`. Called by AudioEngine.ensureContext,
- * so every caller that awaited it can use createGate synchronously. */
 export function loadGateWorklet(ctx: BaseAudioContext): Promise<void> {
   let p = gateModuleLoaded.get(ctx);
   if (!p) {
@@ -407,7 +368,6 @@ export function createGate(ctx: BaseAudioContext, initial: GateParams, channels 
   };
 }
 
-/** A looping voice run through a noise gate, for the gate-match module. */
 export class GatedVoice {
   private source: AudioBufferSourceNode;
   private gate: Gate;
@@ -439,7 +399,6 @@ export class GatedVoice {
     try {
       this.source.stop();
     } catch {
-      // already stopped
     }
     this.source.disconnect();
     this.gate.node.disconnect();
@@ -448,9 +407,6 @@ export class GatedVoice {
   }
 }
 
-/** Multi-band voice: source -> N chained BiquadFilterNode (peaking) ->
- * gain -> destination. Used by module 6 (drum EQ matching), where the
- * student adjusts several fixed-frequency bands independently. */
 export class MultiBandVoice {
   private source: AudioBufferSourceNode;
   private bands: BiquadFilterNode[];
@@ -504,7 +460,6 @@ export class MultiBandVoice {
     try {
       this.source.stop();
     } catch {
-      // already stopped
     }
     this.source.disconnect();
     this.bands.forEach((b) => b.disconnect());
@@ -513,12 +468,6 @@ export class MultiBandVoice {
   }
 }
 
-/**
- * Synthesizes a short (2-bar) drum loop — kick, snare, closed hihat —
- * entirely in Web Audio API (oscillators + filtered noise bursts), so
- * modules 6 and 7 need no sample bank. Rendered once via OfflineAudioContext
- * into a reusable AudioBuffer.
- */
 export type DrumPart = "kick" | "snare" | "hihat";
 
 export async function renderDrumLoopBuffer(
@@ -581,8 +530,6 @@ export async function renderDrumLoopBuffer(
   return offline.startRendering();
 }
 
-/** A looping voice through one arbitrary insert node (a plain GainNode for a
- * dry signal, a WaveShaper, a Convolver…), for module 9's before/after. */
 export class InsertVoice {
   private source: AudioBufferSourceNode;
   private gain: GainNode;
@@ -608,7 +555,6 @@ export class InsertVoice {
     try {
       this.source.stop();
     } catch {
-      // already stopped
     }
     this.source.disconnect();
     this.insert.disconnect();
@@ -617,7 +563,6 @@ export class InsertVoice {
   }
 }
 
-/** Soft-clip saturation; `amount` ~1 (subtle) .. 50+ (fuzz). */
 export function createDistortion(ctx: AudioContext, amount: number): WaveShaperNode {
   const shaper = ctx.createWaveShaper();
   const n = 2048;
@@ -631,9 +576,6 @@ export function createDistortion(ctx: AudioContext, amount: number): WaveShaperN
   return shaper;
 }
 
-/** Reverb from a synthesized impulse response: a unit impulse at t=0 (the dry
- * signal) plus an exponentially decaying noise tail (−60 dB at decaySec), so
- * one ConvolverNode carries both dry and wet. No IR file needed. */
 export function createReverb(ctx: AudioContext, decaySec: number, wet: number): ConvolverNode {
   const length = Math.floor(ctx.sampleRate * decaySec);
   const ir = ctx.createBuffer(1, length, ctx.sampleRate);
@@ -648,7 +590,6 @@ export function createReverb(ctx: AudioContext, decaySec: number, wet: number): 
   return convolver;
 }
 
-/** log-scale <-> linear slider position helpers, 20 Hz .. 20 kHz. */
 export const FREQ_MIN_HZ = 20;
 export const FREQ_MAX_HZ = 20000;
 

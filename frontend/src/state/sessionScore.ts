@@ -6,14 +6,14 @@ const STREAK_KEY = "diapason.streak.v1";
 interface ModuleStats {
   attempts: number;
   correct: number;
-  totalScore: number; // sum of 0..1 scores, for an average
+  totalScore: number;
 }
 
 type ScoreState = Record<ModuleId, ModuleStats>;
 
 interface StreakState {
   days: number;
-  lastActiveDate: string; // YYYY-MM-DD, local
+  lastActiveDate: string;
 }
 
 function emptyStats(): ModuleStats {
@@ -34,7 +34,6 @@ function save(state: ScoreState) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // localStorage unavailable (private mode, quota) — score just won't persist.
   }
 }
 
@@ -61,13 +60,12 @@ function loadStreak(): StreakState {
 function touchStreak() {
   const streak = loadStreak();
   const today = todayKey();
-  if (streak.lastActiveDate === today) return; // already counted today
+  if (streak.lastActiveDate === today) return;
   streak.days = streak.lastActiveDate === yesterdayKey() ? streak.days + 1 : 1;
   streak.lastActiveDate = today;
   try {
     localStorage.setItem(STREAK_KEY, JSON.stringify(streak));
   } catch {
-    // localStorage unavailable — streak just won't persist.
   }
 }
 
@@ -95,7 +93,6 @@ export function resetAll() {
   try {
     localStorage.removeItem(STREAK_KEY);
   } catch {
-    // ignore
   }
 }
 
@@ -106,8 +103,6 @@ export function accuracyPercent(stats: ModuleStats): number {
 
 export function getStreakDays(): number {
   const streak = loadStreak();
-  // A streak "expires" once a full day is skipped — still show it as-is for
-  // "yesterday or today active", zero otherwise.
   const today = todayKey();
   if (streak.lastActiveDate !== today && streak.lastActiveDate !== yesterdayKey()) {
     return 0;
@@ -150,7 +145,6 @@ export function getLevelInfo(): LevelInfo {
 
 const CHALLENGES_KEY = "diapason.challenges.v1";
 
-/** Ids of the console challenges already passed. */
 export function getDoneChallenges(): string[] {
   try {
     return JSON.parse(localStorage.getItem(CHALLENGES_KEY) ?? "[]") as string[];
@@ -165,7 +159,6 @@ export function recordChallenge(id: string) {
   try {
     localStorage.setItem(CHALLENGES_KEY, JSON.stringify(done));
   } catch {
-    // localStorage unavailable — progress just won't persist.
   }
   touchStreak();
 }

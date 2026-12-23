@@ -1,19 +1,16 @@
-// Self-check for grading.ts. Run: npm run check
 import { grade, type Exercise } from "./grading";
 import { readdirSync, readFileSync } from "node:fs";
 import { STEM_ROLE, VOICE } from "../audio/extracts";
 import { COMPRESSION_START, GATE_START } from "./startSettings";
 
-const dir = "src/data/exercises"; // npm runs scripts from frontend/
+const dir = "src/data/exercises";
 const all: Exercise[] = readdirSync(dir).flatMap((f) => JSON.parse(readFileSync(`${dir}/${f}`, "utf8")));
 
-// Every exercise is solvable: its own answer scores 1.
 for (const ex of all) {
   const r = grade(ex, ex.answer);
   if (!r.correct || Math.abs(r.score - 1) > 1e-9) throw new Error(`${ex.id}: own answer graded ${JSON.stringify(r)}`);
 }
 
-// Synthesized extracts: the JSON answer must match what the params render.
 for (const ex of all) {
   const p = ex.params as any;
   const ok =
@@ -24,7 +21,6 @@ for (const ex of all) {
   if (!ok) throw new Error(`${ex.id}: answer does not match its synth params`);
 }
 
-// No matching exercise is passed by validating without touching anything.
 for (const ex of all) {
   const start =
     ex.module === "compression-match" ? COMPRESSION_START

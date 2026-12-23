@@ -1,8 +1,5 @@
 import { createGate, type Gate, type GateParams } from "./AudioEngine";
 
-/** Compressor models: the desk's own, plus the DEEP-style models
- * (16T, OptTronik, Bus). Each sets the detector and ballistics; the knobs a
- * model doesn't expose are fixed by it. */
 export type CompModel = "standard" | "16t" | "opto" | "bus";
 export const COMP_MODELS: Record<CompModel, { label: string }> = {
   standard: { label: "Standard" },
@@ -24,13 +21,10 @@ export interface CompState {
   makeupDb: number;
   kneeDb: number;
   rms: boolean;
-  /** Bus model: program-dependent release instead of releaseSec. */
   autoRelease: boolean;
-  /** Parallel compression: 0 = dry only, 1 = compressed only. */
   mix: number;
 }
 
-/** What the compressor processor really runs for a given model. */
 export function compModel(c: CompState) {
   const base = {
     thresholdDb: c.thresholdDb,
@@ -46,18 +40,17 @@ export function compModel(c: CompState) {
     mix: c.mix,
   };
   switch (c.model) {
-    case "16t": // RMS, very soft knee, release at a constant 120 dB/s
+    case "16t":
       return { ...base, rms: true, kneeDb: 10, attackSec: 0.015, linearReleaseDbPerSec: 120 };
-    case "opto": // feedback detector, soft attack, two-stage release
+    case "opto":
       return { ...base, rms: false, kneeDb: 6, feedback: true, dual: true, attackSec: 0.01, releaseSec: 0.06 };
-    case "bus": // feed-forward VCA, small knee, auto = fast + slow release
+    case "bus":
       return { ...base, rms: false, kneeDb: 2, dual: c.autoRelease, releaseSec: c.autoRelease ? 0.1 : c.releaseSec };
     default:
       return base;
   }
 }
 
-/** Static output gain change (dB, ≤ 0) of the gain computer at input `x` dBFS. */
 export function compCurveDb(x: number, thresholdDb: number, ratio: number, kneeDb: number) {
   const d = x - thresholdDb;
   if (2 * d < -kneeDb) return 0;
@@ -70,21 +63,14 @@ export interface DynBandState {
   freqHz: number;
   q: number;
   thresholdDb: number;
-  /** Maximum cut, dB. */
   rangeDb: number;
 }
 
-// One console input channel, in the processing order of a real desk
-// (SQ6-style): Trim -> Polarity -> HPF -> Gate (with filtered sidechain) -> 4-band PEQ -> Dynamic EQ -> Compressor -> 31-band
-// GEQ -> Limiter -> Fader -> Pan. Each section has an IN switch. (On a desk the
-// GEQ lives on the outputs; here it sits before the limiter, which stays last.)
-
-/** ISO 1/3-octave centres, as printed on a 31-band graphic EQ. */
 export const GEQ_FREQS = [
   20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500,
   3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000,
 ];
-const GEQ_Q = 4.32; // constant-Q, 1/3-octave bandwidth
+const GEQ_Q = 4.32;
 
 export interface EqBandState {
   type: BiquadFilterType;
@@ -95,18 +81,14 @@ export interface EqBandState {
 
 export interface StripState {
   trimDb: number;
-  /** Polarity (phase) invert, the Ø button. */
   polarity: boolean;
   hpf: { on: boolean; freqHz: number };
-  /** keyHpfHz / keyLpfHz filter only what the gate listens to, not the audio. */
   gate: { on: boolean; keyHpfHz: number; keyLpfHz: number } & Required<GateParams>;
   eq: { on: boolean; bands: EqBandState[] };
-  /** Dynamic EQ: bands that cut only while their frequency range is too loud. */
   deq: { on: boolean; bands: DynBandState[] };
   comp: CompState;
   geq: { on: boolean; gainsDb: number[] };
   limiter: { on: boolean; ceilingDb: number; releaseSec: number };
-  /** At or below FADER_MIN_DB the fader is fully closed (−∞). */
   faderDb: number;
   pan: number;
 }
@@ -155,7 +137,6 @@ export const DEFAULT_STRIP: StripState = {
 
 export const dbToGain = (db: number) => Math.pow(10, db / 20);
 
-/** Peak of an analyser's current block, dBFS (scratch must be fftSize long). */
 export function peakDb(analyser: AnalyserNode, scratch: Float32Array<ArrayBuffer>) {
   analyser.getFloatTimeDomainData(scratch);
   let peak = 0;
@@ -163,23 +144,14 @@ export function peakDb(analyser: AnalyserNode, scratch: Float32Array<ArrayBuffer
   return 20 * Math.log10(peak || 1e-6);
 }
 
-/** DynamicsCompressorNode silently adds makeup gain of −0.6·T·(1−1/R) dB
- * (spec's fullRangeGain^−0.6; measured identical in Chrome, knee 0). Real
- * desks are unity below threshold, so this cancels it. */
 const autoMakeupCancelDb = (thresholdDb: number, ratio: number) => 0.6 * thresholdDb * (1 - 1 / ratio);
 
-/** A wire that only exists while a section is on. "input" = the section input. */
 type SideWire = [from: AudioNode | "input", to: AudioNode, inputIndex: number];
 type Chain = { first: AudioNode; last: AudioNode; side?: SideWire[] };
 
 const ORDER = ["hpf", "gate", "eq", "deq", "comp", "geq", "limiter"] as const;
 type SectionKey = (typeof ORDER)[number];
 
-/** Wraps a processing chain with an IN switch: a short crossfade between the
- * processed path and a dry path, so toggling is click-free.
- * A section only exists once it has been switched on, and is only in the
- * strip's chain while it is on: 35 flat channels cost almost nothing, instead
- * of saturating the audio thread and dropping out. */
 class Section {
   readonly input: GainNode;
   readonly output: GainNode;
@@ -187,7 +159,6 @@ class Section {
   private dry: GainNode;
   private unplugTimer: ReturnType<typeof setTimeout> | undefined;
   on = false;
-  /** In the strip's chain (stays true during the fade-out). */
   active = false;
 
   constructor(
@@ -225,7 +196,7 @@ class Section {
     this.on = on;
     clearTimeout(this.unplugTimer);
     if (on) this.plug(true);
-    else this.unplugTimer = setTimeout(() => this.plug(false), 100); // after the crossfade
+    else this.unplugTimer = setTimeout(() => this.plug(false), 100);
     this.wet.gain.setTargetAtTime(on ? 1 : 0, t, 0.01);
     this.dry.gain.setTargetAtTime(on ? 0 : 1, t, 0.01);
   }
@@ -235,19 +206,16 @@ export class ChannelStrip {
   private source: AudioBufferSourceNode | null = null;
   private trim: GainNode;
   private polarity: GainNode;
-  /** Level entering the compressor / limiter, and the post-EQ spectrum (RTA). */
   private compIn: AnalyserNode;
   private limIn: AnalyserNode;
   readonly rta: AnalyserNode;
   private inMeter: AnalyserNode;
-  /** End of the processing chain, before the fader. */
   private pre: GainNode;
   private fader: GainNode;
   private outMeter: AnalyserNode;
   private panner: StereoPannerNode;
   private sections: Partial<Record<SectionKey, Section>> = {};
   private wires: [AudioNode, AudioNode][] = [];
-  // Processing nodes, built the first time their section is switched on.
   private hpf?: BiquadFilterNode;
   private gate?: { gate: Gate; keyHpf: BiquadFilterNode; keyLpf: BiquadFilterNode };
   private eqBands?: BiquadFilterNode[];
@@ -296,7 +264,6 @@ export class ChannelStrip {
     return (this.sections[key] ??= new Section(this.ctx, build(), () => this.rewire()));
   }
 
-  /** Chains the sections that are on (and the graph taps), changing only the wires that differ. */
   private rewire() {
     const next: [AudioNode, AudioNode][] = [];
     let at: AudioNode = this.inMeter;
@@ -317,38 +284,31 @@ export class ChannelStrip {
     this.wires = next;
   }
 
-  /** Where a bus feeds its summed signal in (no source on a bus strip). */
   get input(): AudioNode {
     return this.trim;
   }
 
-  /** Processed, before the fader: the PFL tap. */
   get preFader(): AudioNode {
     return this.pre;
   }
-  /** After fader and pan: the AFL tap. */
   get postPan(): AudioNode {
     return this.panner;
   }
-  /** The graphs' analysers (RTA, dynamics input) only run on the selected strip. */
   probe(on: boolean) {
     if (on === this.probed) return;
     this.probed = on;
     this.rewire();
   }
-  /** Post-fader, pre-pan tap for FX sends. */
   get postFader(): AudioNode {
     return this.outMeter;
   }
 
-  /** Sends the post-pan signal to another bus (Main LR or a group). */
   route(dest: AudioNode) {
-    this.panner.disconnect(this.output); // only the routing, not a PAFL tap
+    this.panner.disconnect(this.output);
     this.output = dest;
     this.panner.connect(dest);
   }
 
-  /** `when` (context time) lets several strips start sample-aligned. */
   play(buffer: AudioBuffer, when = 0) {
     this.stop();
     this.source = this.ctx.createBufferSource();
@@ -363,7 +323,6 @@ export class ChannelStrip {
     try {
       this.source.stop();
     } catch {
-      // already stopped
     }
     this.source.disconnect();
     this.source = null;
@@ -371,7 +330,6 @@ export class ChannelStrip {
 
   private prev: StripState | null = null;
 
-  /** State objects are immutable, so only what actually changed is re-sent. */
   apply(state: StripState) {
     const t = this.ctx.currentTime;
     const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, 0.01);
@@ -393,8 +351,6 @@ export class ChannelStrip {
     if (changed("faderDb")) set(this.fader.gain, state.faderDb <= FADER_MIN_DB ? 0 : dbToGain(state.faderDb));
     if (changed("pan")) set(this.panner.pan, state.pan);
   }
-
-  // Each apply* does nothing until its section has been switched on once.
 
   private applyHpf(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
     if (!state.hpf.on && !this.sections.hpf) return;
@@ -418,7 +374,6 @@ export class ChannelStrip {
       keyLpf.type = "lowpass";
       keyHpf.connect(keyLpf);
       this.gate = { gate, keyHpf, keyLpf };
-      // The key (sidechain) is a filtered copy of what enters the section.
       return { first: gate.node, last: gate.node, side: [["input", keyHpf, 0], [keyLpf, gate.node, 1]] };
     });
     section.setOn(state.gate.on, t);
@@ -447,8 +402,6 @@ export class ChannelStrip {
     });
   }
 
-  /** Dynamic EQ: peaking filters in series whose gain is driven by a detector
-   * on the band-passed input (worklet output -> filter.gain). */
   private applyDeq(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
     if (!state.deq.on && !this.sections.deq) return;
     const section = this.section("deq", () => {
@@ -520,8 +473,6 @@ export class ChannelStrip {
   private applyLimiter(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
     if (!state.limiter.on && !this.sections.limiter) return;
     const section = this.section("limiter", () => {
-      // Ratio-20 compressor does the musical limiting; a hard clip at the
-      // ceiling catches what its envelope lets through (true brickwall).
       const comp = this.ctx.createDynamicsCompressor();
       comp.knee.value = 0;
       comp.ratio.value = 20;
@@ -538,20 +489,16 @@ export class ChannelStrip {
     set(comp.release, state.limiter.releaseSec);
     set(gain.gain, dbToGain(autoMakeupCancelDb(state.limiter.ceilingDb, 20)));
     if (state.limiter.ceilingDb !== this.clipCeilingDb) {
-      // Identity over the shaper's −1..1 input, flat beyond the ceiling
-      // (inputs past ±1 read the end points, i.e. ±ceiling too).
       this.clipCeilingDb = state.limiter.ceilingDb;
       const c = dbToGain(this.clipCeilingDb);
       clip.curve = Float32Array.from({ length: 4097 }, (_, i) => Math.max(-c, Math.min(c, i / 2048 - 1)));
     }
   }
 
-  /** Post-trim (pre-processing) peak, dBFS. */
   get inputPeakDb() {
     return peakDb(this.inMeter, this.scratch);
   }
 
-  /** Peak entering the compressor / limiter, dBFS. */
   get compInDb() {
     return peakDb(this.compIn, this.scratch);
   }
@@ -559,19 +506,16 @@ export class ChannelStrip {
     return peakDb(this.limIn, this.scratch);
   }
 
-  /** Post-fader peak, dBFS. */
   get outputPeakDb() {
     return peakDb(this.outMeter, this.scratch);
   }
 
-  /** Gain reduction (≤ 0 dB) of each dynamics section; 0 when bypassed. */
   get gateGrDb() {
     return this.sections.gate?.on ? 20 * Math.log10(Math.max(this.gate!.gate.openness, 0.001)) : 0;
   }
   get compGrDb() {
     return this.sections.comp?.on ? this.compGr : 0;
   }
-  /** Current cut of each dynamic EQ band, dB (≤ 0). */
   deqGrDb(i: number) {
     return this.sections.deq?.on ? this.deqGr[i] : 0;
   }
@@ -580,13 +524,8 @@ export class ChannelStrip {
   }
 }
 
-// Shadow filters on a tiny offline context: the EQ display reads exact,
-// instantly-set values while the live filters glide (and works before any
-// AudioContext exists, i.e. before the first click).
 let shadow: { hpf: BiquadFilterNode; bands: BiquadFilterNode[] } | null = null;
 
-/** Combined HPF + EQ magnitude response in dB at `freqs`, as the strip would
- * apply it (bypassed sections contribute 0 dB). */
 export function stripResponseDb(state: StripState, freqs: Float32Array<ArrayBuffer>): Float32Array {
   if (!shadow) {
     const ctx = new OfflineAudioContext(1, 128, 48000);

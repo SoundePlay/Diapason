@@ -6,7 +6,7 @@ export function InstrumentRecognitionModule() {
       moduleId="instrument-recognition"
       crumb="Module 2 · Reconnaissance d'instruments"
       multiple={false}
-      buildAnswer={(optionIds) => ({ optionIds })} // F1 grading, one right answer
+      buildAnswer={(optionIds) => ({ optionIds })}
     />
   );
 }
