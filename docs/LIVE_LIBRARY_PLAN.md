@@ -50,6 +50,11 @@ Pas besoin de Cubase. Depuis un projet Cubase, le dossier `Audio` contient déj�
 
 ## Dans l'app
 
+Règle : des pistes ajoutées par l'élève dans un exercice (« Ouvrir mes pistes ») ne servent
+qu'à cet exercice. Elles ne sont ni enregistrées ni partagées avec les autres. Les autres
+exercices liront des dossiers sur OVH, et c'est le propriétaire du projet qui décide quel
+dossier sert à quel exercice.
+
 - La console charge un chant à la fois, avec un nombre de voies variable (aujourd'hui il est fixé à 6). Un chant de 5 minutes sur 24 voies décodé dépasse 1 Go de mémoire : prévoir des sections de 1 à 2 minutes, ou un chargement par morceaux.
 - Les défis actuels sont écrits pour les 6 pistes synthétiques. Sur les lives, on commence par le mode libre.
 - Assistant IA : une bulle dans la console. Le Worker appelle un modèle avec la question et l'état de la console (voies, faders, EQ, dynamique, mesures de niveau et de spectre). La clé de l'IA reste côté Worker, avec une limite de questions par jour.

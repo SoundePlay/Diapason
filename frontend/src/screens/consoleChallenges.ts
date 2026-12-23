@@ -38,9 +38,10 @@ export const INITIAL_MIX: MixState = {
 };
 
 /** A flat desk for the user's own tracks: everything to Main LR, no DCA, no pan. */
-export const mixFor = (names: string[]): MixState => ({
+export const mixFor = (tracks: { name: string; stereo: boolean; pan: number }[], mainDb: number): MixState => ({
   ...INITIAL_MIX,
-  channels: names.map((n) => channel(n, "lr", [false, false, false, false])),
+  channels: tracks.map((t) => ({ ...channel(t.name, "lr", [false, false, false, false], t.pan), stereo: t.stereo })),
+  main: { ...INITIAL_MIX.main, faderDb: mainDb },
   groups: [bus("Groupe 1"), bus("Groupe 2")],
   dcas: INITIAL_MIX.dcas.map((d, i) => ({ ...d, name: `DCA ${i + 1}` })),
 });

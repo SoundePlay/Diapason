@@ -7,6 +7,8 @@ import { FxEngine, type FxParams, type FxType } from "./Fx";
 // like on an SQ6. Groups and Main LR have their own processing (EQ, comp…).
 
 export type Route = "lr" | "g1" | "g2";
+/** What PAFL can listen to: a channel, a group or an FX return. */
+export type Listen = number | `g${number}` | `fx${number}`;
 
 export interface ChannelState {
   name: string;
@@ -18,6 +20,8 @@ export interface ChannelState {
   dcas: boolean[];
   /** Post-fader send level to each FX engine, dB (FADER_MIN_DB = off). */
   sends: number[];
+  /** The channel plays a stereo file. */
+  stereo?: boolean;
 }
 
 export interface BusState {
@@ -42,6 +46,10 @@ export interface MixState {
   dcas: BusState[];
   fx: FxState[];
   main: MixBusState;
+  /** PAFL: hear only this strip instead of Main LR. */
+  listen?: Listen | null;
+  /** PAFL point: after the fader and pan (AFL) instead of before (PFL). */
+  afl?: boolean;
 }
 
 /** The gain a channel's fader really applies once mute, solo and its DCAs are
@@ -98,23 +106,25 @@ export class Mixer {
   readonly main: Bus;
   readonly fxReturns: Bus[];
   private fx: FxEngine[];
-  private sends: GainNode[][];
+  /** Created on first use: an unused send costs nothing. */
+  private sends: (GainNode | undefined)[][];
   private routes: Route[];
+  private mainOut: GainNode;
+  private monitor: GainNode;
+  private tap: AudioNode | null = null;
+  private probed: ChannelStrip | null = null;
 
   constructor(private ctx: AudioContext, state: MixState) {
-    this.main = new Bus(ctx, ctx.destination);
+    this.mainOut = ctx.createGain();
+    this.monitor = ctx.createGain();
+    this.mainOut.connect(ctx.destination);
+    this.monitor.connect(ctx.destination);
+    this.main = new Bus(ctx, this.mainOut);
     this.groups = state.groups.map(() => new Bus(ctx, this.main.input));
     this.fxReturns = state.fx.map(() => new Bus(ctx, this.main.input));
     this.fx = this.fxReturns.map((r) => new FxEngine(ctx, r.input));
-    this.strips = state.channels.map((c) => new ChannelStrip(ctx, c.strip, this.main.input));
-    this.sends = this.strips.map((s) =>
-      this.fx.map((fx) => {
-        const g = ctx.createGain();
-        g.gain.value = 0;
-        s.postFader.connect(g).connect(fx.input);
-        return g;
-      }),
-    );
+    this.strips = state.channels.map((c) => new ChannelStrip(ctx, c.strip, this.main.input, c.stereo ? 2 : 1));
+    this.sends = this.strips.map(() => []);
     this.routes = state.channels.map(() => "lr");
     this.apply(state);
   }
@@ -136,7 +146,16 @@ export class Mixer {
         this.strips[i].route(c.route === "lr" ? this.main.input : this.groups[c.route === "g1" ? 0 : 1].input);
       }
       this.strips[i].apply({ ...c.strip, faderDb: effectiveFaderDb(state, i) });
-      c.sends.forEach((db, k) => this.sends[i][k].gain.setTargetAtTime(db <= FADER_MIN_DB ? 0 : dbToGain(db), t, 0.01));
+      c.sends.forEach((db, k) => {
+        let send = this.sends[i][k];
+        if (!send) {
+          if (db <= FADER_MIN_DB) return;
+          send = this.sends[i][k] = this.ctx.createGain();
+          send.gain.value = 0;
+          this.strips[i].postFader.connect(send).connect(this.fx[k].input);
+        }
+        send.gain.setTargetAtTime(db <= FADER_MIN_DB ? 0 : dbToGain(db), t, 0.01);
+      });
     });
     state.groups.forEach((g, i) => this.groups[i].apply(g, t));
     state.fx.forEach((f, i) => {
@@ -144,5 +163,29 @@ export class Mixer {
       this.fxReturns[i].apply(f, t);
     });
     this.main.apply(state.main, t);
+    this.listen(state.listen ?? null, !!state.afl, t);
+  }
+
+  /** PAFL: the monitors get the tapped signal; Main LR (and its meters) keeps running. */
+  private listen(target: Listen | null, afl: boolean, t: number) {
+    let tap: AudioNode | null = null;
+    if (typeof target === "number") tap = afl ? this.strips[target].postPan : this.strips[target].preFader;
+    else if (target !== null) {
+      const bus = target.startsWith("fx") ? this.fxReturns[Number(target.slice(2))] : this.groups[Number(target.slice(1))];
+      tap = afl ? bus.fader : bus.proc.postPan;
+    }
+    if (tap === this.tap) return;
+    this.tap?.disconnect(this.monitor);
+    this.tap = tap;
+    tap?.connect(this.monitor);
+    this.mainOut.gain.setTargetAtTime(tap ? 0 : 1, t, 0.01);
+  }
+
+  /** Runs the graph analysers on the selected strip only. */
+  probe(strip: ChannelStrip | null) {
+    if (strip === this.probed) return;
+    this.probed?.probe(false);
+    this.probed = strip;
+    strip?.probe(true);
   }
 }

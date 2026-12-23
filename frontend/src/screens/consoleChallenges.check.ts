@@ -2,7 +2,7 @@
 // Run: npx esbuild src/screens/consoleChallenges.check.ts --bundle --platform=node | node
 import { CHALLENGES, INITIAL_MIX } from "./consoleChallenges";
 import type { MixState } from "../audio/Mixer";
-import { samplesPerTrack, trackName } from "../audio/userTracks";
+import { headroomDb, pairPans, samplesPerTrack, trackName } from "../audio/userTracks";
 
 const strip = (m: MixState, i: number, patch: object) => ({
   ...m,
@@ -57,5 +57,10 @@ for (const c of CHALLENGES) {
 // The user's own multitrack: names from file names, memory shared between tracks.
 const names = ["03_SnareTop.wav", "12 - Lead_Vox.wav", "808.wav", "07.wav"].map(trackName).join("|");
 if (names !== "SnareTop|Lead Vox|808|07") throw new Error(`trackName: ${names}`);
-if (samplesPerTrack(16) !== 5e6) throw new Error("samplesPerTrack");
+if (samplesPerTrack(10) !== 13e6) throw new Error("samplesPerTrack");
+if (pairPans(["OH L", "OH R", "GtrLeft", "GtrRight", "Vocal", "SnareL"]).join() !== "-1,1,-1,1,0,0") throw new Error("pairPans");
+// Two full-scale centred mono tracks sum to +3 dB per side: Main must come down by at least that.
+const loud = { data: [new Float32Array([1, -1])], pan: 0 };
+if (headroomDb([loud, loud], 2) !== -5) throw new Error(`headroom ${headroomDb([loud, loud], 2)}`);
+if (headroomDb([{ data: [new Float32Array([0.5])], pan: 0 }], 1) !== 0) throw new Error("headroom: quiet mix untouched");
 console.log("ok user tracks");

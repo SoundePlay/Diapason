@@ -266,8 +266,14 @@ export class ChannelStrip {
   private geqBands: BiquadFilterNode[];
   private sections: Record<"hpf" | "gate" | "eq" | "deq" | "comp" | "geq" | "limiter", Section>;
   private scratch = new Float32Array(2048);
+  private probed = false;
 
-  constructor(private ctx: AudioContext, state: StripState, output: AudioNode = ctx.destination) {
+  constructor(
+    private ctx: AudioContext,
+    state: StripState,
+    private output: AudioNode = ctx.destination,
+    channels = 1,
+  ) {
     this.trim = ctx.createGain();
     this.polarity = ctx.createGain();
     const analyser = () => {
@@ -291,7 +297,7 @@ export class ChannelStrip {
     this.hpf.type = "highpass";
     this.hpf.Q.value = 0.707;
 
-    this.gate = createGate(ctx, state.gate);
+    this.gate = createGate(ctx, state.gate, channels);
 
     this.eqBands = state.eq.bands.map(() => ctx.createBiquadFilter());
     this.eqBands.reduce((a, b) => (a.connect(b), b));
@@ -362,14 +368,11 @@ export class ChannelStrip {
     s.hpf.output.connect(s.gate.input);
     s.hpf.output.connect(this.keyHpf).connect(this.keyLpf); // into the gate only while it's on
     s.gate.output.connect(s.eq.input);
-    s.eq.output.connect(this.rta);
     s.eq.output.connect(s.deq.input);
     s.deq.output.connect(s.comp.input);
-    s.comp.input.connect(this.compIn);
     s.comp.output.connect(s.geq.input);
     s.geq.output.connect(s.limiter.input);
-    s.limiter.input.connect(this.limIn);
-    s.limiter.output.connect(this.fader).connect(this.outMeter).connect(this.panner).connect(output);
+    s.limiter.output.connect(this.fader).connect(this.outMeter).connect(this.panner).connect(this.output);
 
     this.apply(state);
   }
@@ -379,6 +382,28 @@ export class ChannelStrip {
     return this.trim;
   }
 
+  /** Processed, before the fader: the PFL tap. */
+  get preFader(): AudioNode {
+    return this.sections.limiter.output;
+  }
+  /** After fader and pan: the AFL tap. */
+  get postPan(): AudioNode {
+    return this.panner;
+  }
+  /** The graphs' analysers (RTA, dynamics input) only run on the selected strip. */
+  probe(on: boolean) {
+    if (on === this.probed) return;
+    this.probed = on;
+    const taps: [AudioNode, AnalyserNode][] = [
+      [this.sections.eq.output, this.rta],
+      [this.sections.comp.input, this.compIn],
+      [this.sections.limiter.input, this.limIn],
+    ];
+    for (const [from, to] of taps) {
+      if (on) from.connect(to);
+      else from.disconnect(to);
+    }
+  }
   /** Post-fader, pre-pan tap for FX sends. */
   get postFader(): AudioNode {
     return this.outMeter;
@@ -386,7 +411,8 @@ export class ChannelStrip {
 
   /** Sends the post-pan signal to another bus (Main LR or a group). */
   route(dest: AudioNode) {
-    this.panner.disconnect();
+    this.panner.disconnect(this.output); // only the routing, not a PAFL tap
+    this.output = dest;
     this.panner.connect(dest);
   }
 
