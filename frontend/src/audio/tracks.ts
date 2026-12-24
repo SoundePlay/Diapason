@@ -5,6 +5,7 @@ const BARS = 4;
 const SR = 44100;
 const BEAT = 60 / TRACK_BPM;
 const LEN = Math.ceil(SR * BEAT * 4 * BARS);
+export const TRACK_SECONDS = LEN / SR;
 
 const midiHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 

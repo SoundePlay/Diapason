@@ -382,13 +382,13 @@ export class ChannelStrip {
     this.panner.connect(dest);
   }
 
-  play(buffer: AudioBuffer, when = 0) {
+  play(buffer: AudioBuffer, when = 0, offset = 0) {
     this.stop();
     this.source = this.ctx.createBufferSource();
     this.source.buffer = buffer;
     this.source.loop = true;
     this.source.connect(this.trim);
-    this.source.start(when);
+    this.source.start(when, offset);
   }
 
   stop() {

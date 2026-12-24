@@ -1685,3 +1685,22 @@ input[type="range"].geq-fader:focus-visible {
 .multi-gr {
   flex-basis: 100%;
 }
+.transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.transport input {
+  flex: 1;
+  min-width: 200px;
+  accent-color: var(--accent-strong);
+  cursor: pointer;
+}
+.transport-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  min-width: 36px;
+  text-align: center;
+}

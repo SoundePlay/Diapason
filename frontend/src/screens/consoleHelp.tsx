@@ -13,13 +13,14 @@ const HELP = {
     title: "Comment marche la table",
     why: "Une console additionne plusieurs sources en un seul son. Chaque voie prépare sa source, puis l'envoie vers le Main LR (ce que le public entend).",
     how: [
-      "Le signal traverse la voie dans cet ordre : Trim → HPF → Gate → EQ → EQ dynamique → Compresseur → GEQ → Limiteur → fader → pan → groupe ou Main LR.",
+      "Le signal traverse la voie dans cet ordre : Trim → Délai → HPF → LPF → Gate → Transients → EQ → EQ dynamique → Compresseur → Multibande → Saturation → Trémolo → Ducker → GEQ → Limiteur → fader → pan → groupe ou Main LR.",
       "Règle d'abord le Trim, puis nettoie (HPF, gate), corrige (EQ), contrôle la dynamique (compresseur), et équilibre enfin avec les faders.",
       "Sel ouvre le traitement d'une voie, d'un groupe, du Main ou d'un effet sous la table. Un onglet marqué d'un point est allumé (IN).",
       "Double-clic sur un bouton ou un fader pour le remettre à sa valeur de départ.",
     ],
     settings: [
-      ["Mes pistes (WAV)", "64 au plus, gardées sur ton appareil. Cambridge-MT : versions « Edited Excerpt », pour l'entraînement, pas d'usage commercial."],
+      ["Mes pistes (WAV)", "64 au plus, gardées dans ce navigateur avec leurs réglages jusqu'à ce que tu les supprimes. Cambridge-MT : versions « Edited Excerpt », pour l'entraînement, pas d'usage commercial."],
+      ["Barre de lecture", "clique ou glisse pour aller à un instant précis."],
       ["Mute", "coupe la voie dans le mix."],
       ["Solo", "coupe toutes les autres voies dans le Main : le public l'entend aussi."],
       ["PAFL", "te fait écouter une voie sans rien changer au Main. PFL : avant le fader. AFL : après le fader et le pan."],
@@ -28,6 +29,7 @@ const HELP = {
     watch: [
       "L'ordre compte : le gate et le compresseur réagissent à ce que les modules avant eux leur donnent. Booster le grave à l'EQ fait travailler davantage le compresseur.",
       "Juge un réglage à volume égal (bouton IN) : ce qui est plus fort paraît toujours meilleur.",
+      "Vider les données du navigateur efface aussi tes pistes. Garde toujours tes fichiers d'origine.",
     ],
   },
   gain: {
