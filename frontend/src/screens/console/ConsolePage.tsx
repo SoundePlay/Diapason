@@ -62,7 +62,7 @@ export function ConsolePage() {
         <Sheet {...sheetFor} open={sheet === "voice"} title={nameOf(mix, sel)}>
           <VoicePanel {...desk.voice} />
         </Sheet>
-        <LanesSheet {...sheetFor} open={sheet === "lanes"} buffers={transport.buffers} duration={duration} shifts={transport.shifts} />
+        <LanesSheet {...sheetFor} open={sheet === "lanes"} buffers={transport.buffers} duration={duration} shifts={transport.shifts} loading={ownTracks.loading} />
       </div>
     </ConsoleContext.Provider>
   );

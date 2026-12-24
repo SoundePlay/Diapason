@@ -1,4 +1,5 @@
 import { useMemo, type MouseEvent } from "react";
+import { Pause, Play } from "lucide-react";
 import { TimeField } from "./TimeField";
 import { Wave } from "./Wave";
 
@@ -7,6 +8,9 @@ interface LaneProps {
   buffer: AudioBuffer | undefined;
   duration: number;
   shifted: boolean;
+  playing: boolean;
+  disabled: boolean;
+  onPlay: () => void;
   now: () => number;
   onSeek: (sec: number) => void;
   onSync: () => void;
@@ -21,7 +25,15 @@ function SyncButton({ name, shifted, onSync }: Pick<LaneProps, "name" | "shifted
   );
 }
 
-function Lane({ name, buffer, duration, shifted, now, onSeek, onSync }: LaneProps) {
+function PlayButton({ name, playing, disabled, onPlay }: Pick<LaneProps, "name" | "playing" | "disabled" | "onPlay">) {
+  return (
+    <button type="button" className={`cs-in lane-play${playing ? " active" : ""}`} disabled={disabled} aria-label={`${playing ? "Pause" : "Jouer seule"} ${name}`} onClick={onPlay}>
+      {playing ? <Pause className="icon" size={12} /> : <Play className="icon" size={12} />}
+    </button>
+  );
+}
+
+function Lane({ name, buffer, duration, shifted, playing, disabled, onPlay, now, onSeek, onSync }: LaneProps) {
   const buffers = useMemo(() => (buffer ? [buffer] : []), [buffer]);
 
   function seekAtClick(e: MouseEvent<HTMLDivElement>) {
@@ -31,6 +43,7 @@ function Lane({ name, buffer, duration, shifted, now, onSeek, onSync }: LaneProp
 
   return (
     <div className={`lane${shifted ? " lane--shifted" : ""}`}>
+      <PlayButton name={name} playing={playing} disabled={disabled} onPlay={onPlay} />
       <span className="lane-name">
         {name}
         {shifted ? " (décalée)" : ""}
@@ -49,12 +62,15 @@ interface TrackLanesProps {
   buffers: AudioBuffer[] | null;
   duration: number;
   shifts: number[];
+  heard: number | null;
+  disabled: boolean;
+  onPlay: (i: number) => void;
   now: (i: number) => number;
   onSeek: (i: number, sec: number) => void;
   onSync: (i: number) => void;
 }
 
-export function TrackLanes({ names, buffers, duration, shifts, now, onSeek, onSync }: TrackLanesProps) {
+export function TrackLanes({ names, buffers, duration, shifts, heard, disabled, onPlay, now, onSeek, onSync }: TrackLanesProps) {
   return (
     <section className="cs-section lanes" aria-label="Lecture piste par piste">
       <header className="cs-head">
@@ -67,12 +83,15 @@ export function TrackLanes({ names, buffers, duration, shifts, now, onSeek, onSy
           buffer={buffers?.[i]}
           duration={duration}
           shifted={!!shifts[i]}
+          playing={heard === i}
+          disabled={disabled}
+          onPlay={() => onPlay(i)}
           now={() => now(i)}
           onSeek={(sec) => onSeek(i, sec)}
           onSync={() => onSync(i)}
         />
       ))}
-      <p className="lanes-help">Un clic sur une onde, ou une durée tapée à droite, déplace cette piste seule. La barre du haut remet toutes les pistes au même instant.</p>
+      <p className="lanes-help">▶ joue une piste seule. Un clic sur une onde, ou une durée tapée à droite, déplace cette piste seule. La barre du haut remet toutes les pistes au même instant.</p>
     </section>
   );
 }

@@ -1741,6 +1741,14 @@ body:has(.console-page) .help {
 .lane .wave-box {
   height: 28px;
 }
+.lane-play {
+  flex: 0 0 30px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
 .lane-sync {
   width: 70px;
 }
@@ -1755,7 +1763,7 @@ body:has(.console-page) .help {
     gap: 6px;
   }
   .lane-name {
-    width: 100%;
+    width: calc(100% - 56px);
   }
   .lane .wave-box {
     min-width: 100px;
@@ -2213,6 +2221,10 @@ body:has(.console-page) .help {
     display: none;
   }
   .sheet .lane .wave-box {
+    height: 34px;
+  }
+  .sheet .lane-play {
+    flex-basis: 40px;
     height: 34px;
   }
   .sheet .wave-shade {
