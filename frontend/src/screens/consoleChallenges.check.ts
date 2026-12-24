@@ -1,6 +1,8 @@
 import { CHALLENGES, INITIAL_MIX } from "./consoleChallenges";
 import type { MixState } from "../audio/Mixer";
 import { headroomDb, pairPans, samplesPerTrack, trackName } from "../audio/userTracks";
+import { effectiveFaderDb, isMuted } from "../audio/Mixer";
+import { sameTracks, tapTempoMs } from "./consoleModules";
 
 const strip = (m: MixState, i: number, patch: object) => ({
   ...m,
@@ -60,3 +62,13 @@ const loud = { data: [new Float32Array([1, -1])], pan: 0 };
 if (headroomDb([loud, loud], 2) !== -5) throw new Error(`headroom ${headroomDb([loud, loud], 2)}`);
 if (headroomDb([{ data: [new Float32Array([0.5])], pan: 0 }], 1) !== 0) throw new Error("headroom: quiet mix untouched");
 console.log("ok user tracks");
+
+const grouped = {
+  ...INITIAL_MIX,
+  muteGroups: [false, true, false, false],
+  channels: INITIAL_MIX.channels.map((c, i) => (i === 0 ? { ...c, mutes: [false, true, false, false] } : c)),
+};
+if (!isMuted(grouped, 0) || isMuted(grouped, 1)) throw new Error("mute group");
+if (effectiveFaderDb(grouped, 0) !== -60 || effectiveFaderDb(grouped, 1) !== 0) throw new Error("mute group fader");
+if (tapTempoMs([0]) !== null || tapTempoMs([0, 500, 1000]) !== 500 || tapTempoMs([0, 9000, 9400]) !== 400) throw new Error("tap tempo");
+if (!sameTracks(INITIAL_MIX, grouped) || sameTracks(INITIAL_MIX, { ...grouped, channels: grouped.channels.slice(1) })) throw new Error("scene tracks");

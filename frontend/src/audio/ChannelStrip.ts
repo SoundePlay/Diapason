@@ -23,6 +23,7 @@ export interface CompState {
   rms: boolean;
   autoRelease: boolean;
   mix: number;
+  key: number;
 }
 
 export function compModel(c: CompState) {
@@ -38,6 +39,7 @@ export function compModel(c: CompState) {
     linearReleaseDbPerSec: 0,
     makeupDb: c.makeupDb,
     mix: c.mix,
+    keyed: c.key >= 0,
   };
   switch (c.model) {
     case "16t":
@@ -89,9 +91,49 @@ export interface StripState {
   comp: CompState;
   geq: { on: boolean; gainsDb: number[] };
   limiter: { on: boolean; ceilingDb: number; releaseSec: number };
+  lpf: { on: boolean; freqHz: number };
+  delay: { on: boolean; ms: number };
+  trans: { on: boolean; attack: number; sustain: number };
+  multi: MultiState;
+  sat: { on: boolean; driveDb: number; outDb: number };
+  trem: { on: boolean; rateHz: number; depth: number };
+  duck: { on: boolean; key: number; thresholdDb: number; depthDb: number; attackSec: number; releaseSec: number };
   faderDb: number;
   pan: number;
 }
+
+export interface MultiState {
+  on: boolean;
+  lowHz: number;
+  highHz: number;
+  ratio: number;
+  lowThrDb: number;
+  midThrDb: number;
+  highThrDb: number;
+  lowGainDb: number;
+  midGainDb: number;
+  highGainDb: number;
+}
+
+const multiBands = (m: MultiState) =>
+  ([
+    [m.lowThrDb, m.lowGainDb, 0.02, 0.2],
+    [m.midThrDb, m.midGainDb, 0.01, 0.15],
+    [m.highThrDb, m.highGainDb, 0.003, 0.1],
+  ] as const).map(([thresholdDb, makeupDb, attackSec, releaseSec]) => ({
+    thresholdDb,
+    makeupDb,
+    attackSec,
+    releaseSec,
+    ratio: m.ratio,
+    kneeDb: 4,
+    rms: false,
+    feedback: false,
+    dual: false,
+    linearReleaseDbPerSec: 0,
+    mix: 1,
+    keyed: false,
+  }));
 
 export const FADER_MIN_DB = -60;
 
@@ -128,9 +170,17 @@ export const DEFAULT_STRIP: StripState = {
     rms: false,
     autoRelease: true,
     mix: 1,
+    key: -1,
   },
   geq: { on: false, gainsDb: GEQ_FREQS.map(() => 0) },
   limiter: { on: false, ceilingDb: -1, releaseSec: 0.05 },
+  lpf: { on: false, freqHz: 12000 },
+  delay: { on: false, ms: 0 },
+  trans: { on: false, attack: 0, sustain: 0 },
+  multi: { on: false, lowHz: 200, highHz: 3000, ratio: 3, lowThrDb: -24, midThrDb: -24, highThrDb: -30, lowGainDb: 0, midGainDb: 0, highGainDb: 0 },
+  sat: { on: false, driveDb: 9, outDb: 0 },
+  trem: { on: false, rateHz: 5, depth: 0.5 },
+  duck: { on: false, key: -1, thresholdDb: -35, depthDb: 12, attackSec: 0.01, releaseSec: 0.4 },
   faderDb: 0,
   pan: 0,
 };
@@ -149,7 +199,7 @@ const autoMakeupCancelDb = (thresholdDb: number, ratio: number) => 0.6 * thresho
 type SideWire = [from: AudioNode | "input", to: AudioNode, inputIndex: number];
 type Chain = { first: AudioNode; last: AudioNode; side?: SideWire[] };
 
-const ORDER = ["hpf", "gate", "eq", "deq", "comp", "geq", "limiter"] as const;
+const ORDER = ["delay", "hpf", "lpf", "gate", "trans", "eq", "deq", "comp", "multi", "sat", "trem", "duck", "geq", "limiter"] as const;
 type SectionKey = (typeof ORDER)[number];
 
 class Section {
@@ -226,6 +276,17 @@ export class ChannelStrip {
   private geqBands?: BiquadFilterNode[];
   private limiter?: { comp: DynamicsCompressorNode; gain: GainNode; clip: WaveShaperNode };
   private clipCeilingDb = NaN;
+  private lpf?: BiquadFilterNode;
+  private delayNode?: DelayNode;
+  private trans?: AudioWorkletNode;
+  private multi?: { low: BiquadFilterNode[]; mid: BiquadFilterNode[]; high: BiquadFilterNode[]; comps: AudioWorkletNode[] };
+  private multiGr = [0, 0, 0];
+  private sat?: { shaper: WaveShaperNode; out: GainNode };
+  private satDrive = NaN;
+  private trem?: { amp: GainNode; lfo: OscillatorNode; depth: GainNode };
+  private duck?: AudioWorkletNode;
+  private duckGr = 0;
+  private keys: Partial<Record<"comp" | "duck", { input: GainNode; source: AudioNode | null }>> = {};
   private scratch = new Float32Array(2048);
   private probed = false;
 
@@ -288,6 +349,18 @@ export class ChannelStrip {
     return this.trim;
   }
 
+  get keyOut(): AudioNode {
+    return this.inMeter;
+  }
+
+  setKey(kind: "comp" | "duck", source: AudioNode | null) {
+    const key = this.keys[kind];
+    if (!key || key.source === source) return;
+    key.source?.disconnect(key.input);
+    source?.connect(key.input);
+    key.source = source;
+  }
+
   get preFader(): AudioNode {
     return this.pre;
   }
@@ -347,6 +420,13 @@ export class ChannelStrip {
     if (changed("comp")) this.applyComp(state, t);
     if (changed("geq")) this.applyGeq(state, t, set);
     if (changed("limiter")) this.applyLimiter(state, t, set);
+    if (changed("lpf")) this.applyLpf(state, t, set);
+    if (changed("delay")) this.applyDelay(state, t, set);
+    if (changed("trans")) this.applyTrans(state, t);
+    if (changed("multi")) this.applyMulti(state, t, set);
+    if (changed("sat")) this.applySat(state, t, set);
+    if (changed("trem")) this.applyTrem(state, t, set);
+    if (changed("duck")) this.applyDuck(state, t);
 
     if (changed("faderDb")) set(this.fader.gain, state.faderDb <= FADER_MIN_DB ? 0 : dbToGain(state.faderDb));
     if (changed("pan")) set(this.panner.pan, state.pan);
@@ -443,13 +523,146 @@ export class ChannelStrip {
   private applyComp(state: StripState, t: number) {
     if (!state.comp.on && !this.sections.comp) return;
     const section = this.section("comp", () => {
-      const comp = new AudioWorkletNode(this.ctx, "diapason-comp", { processorOptions: compModel(state.comp) });
+      const comp = this.keyed("comp", "diapason-comp", compModel(state.comp));
       comp.port.onmessage = (e) => (this.compGr = e.data);
       this.comp = comp;
       return { first: comp, last: comp };
     });
     section.setOn(state.comp.on, t);
     this.comp!.port.postMessage(compModel(state.comp));
+  }
+
+  private worklet(name: string, processorOptions: object, numberOfInputs = 1) {
+    return new AudioWorkletNode(this.ctx, name, {
+      numberOfInputs,
+      outputChannelCount: [this.channels],
+      channelCount: this.channels,
+      channelCountMode: "explicit",
+      processorOptions,
+    });
+  }
+
+  private keyed(kind: "comp" | "duck", name: string, options: object) {
+    const node = this.worklet(name, options, 2);
+    const input = this.ctx.createGain();
+    input.connect(node, 0, 1);
+    this.keys[kind] = { input, source: null };
+    return node;
+  }
+
+  private filter(type: BiquadFilterType, q: number) {
+    const f = this.ctx.createBiquadFilter();
+    f.type = type;
+    f.Q.value = q;
+    return f;
+  }
+
+  private applyLpf(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
+    if (!state.lpf.on && !this.sections.lpf) return;
+    const section = this.section("lpf", () => {
+      this.lpf = this.filter("lowpass", -3.01);
+      return { first: this.lpf, last: this.lpf };
+    });
+    section.setOn(state.lpf.on, t);
+    set(this.lpf!.frequency, state.lpf.freqHz);
+  }
+
+  private applyDelay(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
+    if (!state.delay.on && !this.sections.delay) return;
+    const section = this.section("delay", () => {
+      this.delayNode = this.ctx.createDelay(0.2);
+      return { first: this.delayNode, last: this.delayNode };
+    });
+    section.setOn(state.delay.on, t);
+    set(this.delayNode!.delayTime, state.delay.ms / 1000);
+  }
+
+  private applyTrans(state: StripState, t: number) {
+    if (!state.trans.on && !this.sections.trans) return;
+    const section = this.section("trans", () => {
+      this.trans = this.worklet("diapason-trans", state.trans);
+      return { first: this.trans, last: this.trans };
+    });
+    section.setOn(state.trans.on, t);
+    this.trans!.port.postMessage(state.trans);
+  }
+
+  private applyMulti(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
+    if (!state.multi.on && !this.sections.multi) return;
+    const section = this.section("multi", () => {
+      const input = this.ctx.createGain();
+      const sum = this.ctx.createGain();
+      const low = [this.filter("lowpass", -3.01), this.filter("lowpass", -3.01), this.filter("allpass", 0.7071)];
+      const mid = [this.filter("highpass", -3.01), this.filter("highpass", -3.01), this.filter("lowpass", -3.01), this.filter("lowpass", -3.01)];
+      const high = [this.filter("highpass", -3.01), this.filter("highpass", -3.01)];
+      const comps = multiBands(state.multi).map((options, i) => {
+        const comp = this.worklet("diapason-comp", options);
+        comp.port.onmessage = (e) => (this.multiGr[i] = e.data);
+        return comp;
+      });
+      [low, mid, high].forEach((filters, i) => {
+        filters.reduce<AudioNode>((at, f) => at.connect(f), input).connect(comps[i]).connect(sum);
+      });
+      this.multi = { low, mid, high, comps };
+      return { first: input, last: sum };
+    });
+    section.setOn(state.multi.on, t);
+    const { low, mid, high, comps } = this.multi!;
+    const { lowHz, highHz } = state.multi;
+    [low[0], low[1], mid[0], mid[1]].forEach((f) => set(f.frequency, lowHz));
+    [low[2], mid[2], mid[3], high[0], high[1]].forEach((f) => set(f.frequency, highHz));
+    multiBands(state.multi).forEach((options, i) => comps[i].port.postMessage(options));
+  }
+
+  private applySat(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
+    if (!state.sat.on && !this.sections.sat) return;
+    const section = this.section("sat", () => {
+      const shaper = this.ctx.createWaveShaper();
+      shaper.oversample = "2x";
+      const out = this.ctx.createGain();
+      shaper.connect(out);
+      this.sat = { shaper, out };
+      return { first: shaper, last: out };
+    });
+    section.setOn(state.sat.on, t);
+    const { shaper, out } = this.sat!;
+    set(out.gain, dbToGain(state.sat.outDb));
+    if (state.sat.driveDb !== this.satDrive) {
+      this.satDrive = state.sat.driveDb;
+      const g = dbToGain(state.sat.driveDb);
+      shaper.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh(g * (i / 1024 - 1)) / Math.sqrt(g));
+    }
+  }
+
+  private applyTrem(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
+    if (!state.trem.on && !this.sections.trem) return;
+    const section = this.section("trem", () => {
+      const amp = this.ctx.createGain();
+      const lfo = this.ctx.createOscillator();
+      const depth = this.ctx.createGain();
+      depth.gain.value = 0;
+      lfo.connect(depth).connect(amp.gain);
+      lfo.start();
+      this.trem = { amp, lfo, depth };
+      return { first: amp, last: amp };
+    });
+    section.setOn(state.trem.on, t);
+    const { amp, lfo, depth } = this.trem!;
+    set(lfo.frequency, state.trem.rateHz);
+    set(depth.gain, state.trem.depth / 2);
+    set(amp.gain, 1 - state.trem.depth / 2);
+  }
+
+  private applyDuck(state: StripState, t: number) {
+    if (!state.duck.on && !this.sections.duck) return;
+    const options = { ...state.duck, keyed: state.duck.key >= 0 };
+    const section = this.section("duck", () => {
+      this.duck = this.keyed("duck", "diapason-duck", options);
+      this.duck.port.onmessage = (e) => (this.duckGr = e.data);
+      return { first: this.duck, last: this.duck };
+    });
+    section.setOn(state.duck.on, t);
+    this.duck!.port.postMessage(options);
   }
 
   private applyGeq(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
@@ -519,17 +732,25 @@ export class ChannelStrip {
   deqGrDb(i: number) {
     return this.sections.deq?.on ? this.deqGr[i] : 0;
   }
+  multiGrDb(band: number) {
+    return this.sections.multi?.on ? this.multiGr[band] : 0;
+  }
+  get duckGrDb() {
+    return this.sections.duck?.on ? this.duckGr : 0;
+  }
   get limiterGrDb() {
     return this.sections.limiter?.on ? this.limiter!.comp.reduction : 0;
   }
 }
 
-let shadow: { hpf: BiquadFilterNode; bands: BiquadFilterNode[] } | null = null;
+let shadow: { hpf: BiquadFilterNode; lpf: BiquadFilterNode; bands: BiquadFilterNode[] } | null = null;
 
 export function stripResponseDb(state: StripState, freqs: Float32Array<ArrayBuffer>): Float32Array {
   if (!shadow) {
     const ctx = new OfflineAudioContext(1, 128, 48000);
-    shadow = { hpf: ctx.createBiquadFilter(), bands: state.eq.bands.map(() => ctx.createBiquadFilter()) };
+    shadow = { hpf: ctx.createBiquadFilter(), lpf: ctx.createBiquadFilter(), bands: state.eq.bands.map(() => ctx.createBiquadFilter()) };
+    shadow.lpf.type = "lowpass";
+    shadow.lpf.Q.value = -3.01;
     shadow.hpf.type = "highpass";
     shadow.hpf.Q.value = 0.707;
   }
@@ -543,6 +764,10 @@ export function stripResponseDb(state: StripState, freqs: Float32Array<ArrayBuff
   if (state.hpf.on) {
     shadow.hpf.frequency.value = state.hpf.freqHz;
     add(shadow.hpf);
+  }
+  if (state.lpf.on) {
+    shadow.lpf.frequency.value = state.lpf.freqHz;
+    add(shadow.lpf);
   }
   if (state.eq.on) {
     state.eq.bands.forEach((b, i) => {
