@@ -37,7 +37,6 @@ export function FrequencyIdModule() {
       const ex = await randomExercise<FrequencyIdParams>("frequency-id");
       setExercise(ex);
       if (ex.params?.sliderRangeHz) {
-        // start the probe roughly in the middle of the range, on a log scale
         const [min, max] = ex.params.sliderRangeHz;
         setProbeFreq(Math.sqrt(min * max));
       }

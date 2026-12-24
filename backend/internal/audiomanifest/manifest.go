@@ -1,8 +1,3 @@
-// Package audiomanifest reads/writes frontend/public/audio/SOURCES.json — the
-// license/provenance ledger for every audio file in the sample bank,
-// separate from the exercise JSON the site actually uses. Both import
-// tools (importer-freesound, importer-zenodo) append to the same file so
-// there is one place to check licensing before an exercise ships.
 package audiomanifest
 
 import (
@@ -12,16 +7,16 @@ import (
 )
 
 type Entry struct {
-	File         string   `json:"file"`      // path relative to frontend/public/audio/, e.g. "choir/12345.mp3"
-	Source       string   `json:"source"`    // "freesound" | "zenodo:musdb18" | "zenodo:medleydb" | ...
-	SourceID     string   `json:"sourceId"`  // Freesound sound id, Zenodo record id, etc.
-	SourceURL    string   `json:"sourceUrl"` // permalink to the original page, for attribution
-	License      string   `json:"license"`   // as reported by the source, verbatim
-	Author       string   `json:"author"`    // username / artist credit, required for CC-BY attribution
+	File         string   `json:"file"`
+	Source       string   `json:"source"`
+	SourceID     string   `json:"sourceId"`
+	SourceURL    string   `json:"sourceUrl"`
+	License      string   `json:"license"`
+	Author       string   `json:"author"`
 	Tags         []string `json:"tags,omitempty"`
 	DurationSec  float64  `json:"durationSec,omitempty"`
-	DownloadedAt string   `json:"downloadedAt"` // RFC3339
-	Reviewed     bool     `json:"reviewed"`     // set true by a human once listened to and tagged for an exercise
+	DownloadedAt string   `json:"downloadedAt"`
+	Reviewed     bool     `json:"reviewed"`
 }
 
 func Load(path string) ([]Entry, error) {

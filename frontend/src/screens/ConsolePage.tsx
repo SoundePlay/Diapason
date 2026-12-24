@@ -6,7 +6,8 @@ import { type Listen, Mixer, type BusState, type ChannelState, type FxState, typ
 import { renderTracks, TRACK_BPM } from "../audio/tracks";
 import { FX_TYPES, type FxParams, type FxType } from "../audio/Fx";
 import { CHALLENGES, INITIAL_MIX, mixFor, type Sel } from "./consoleChallenges";
-import { decodeTracks, MAX_TRACKS } from "../audio/userTracks";
+import { decodeTracks } from "../audio/userTracks";
+import { Help, type HelpTopic } from "./consoleHelp";
 import { getDoneChallenges, recordChallenge } from "../state/sessionScore";
 import {
   BUS_ATTACKS,
@@ -43,13 +44,11 @@ let raf = 0;
 let lastTick = 0;
 function tick(now: number) {
   raf = requestAnimationFrame(tick);
-  if (now - lastTick < 30) return; // ~30 fps is plenty for meters
+  if (now - lastTick < 30) return;
   lastTick = now;
-  tickers.forEach((f) => f()); // same callback: React batches them into one render
+  tickers.forEach((f) => f());
 }
 
-/** Re-renders the component ~30 times a second while mounted — keeps meter
- * updates out of the rest of the page. */
 function useTick(fn: () => void) {
   const latest = useRef(fn);
   latest.current = fn;
@@ -69,14 +68,13 @@ function useFrame() {
   useTick(() => setTick((t) => t + 1));
 }
 
-/** Updates the DOM itself: a desk has dozens of meters, too many for React renders. */
 function LevelMeter({ label, read }: { label: string; read: () => number }) {
   const root = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null);
   const clip = useRef<HTMLDivElement>(null);
   const held = useRef(-60);
   useTick(() => {
-    held.current = Math.max(read(), held.current - 0.8, -60); // ~24 dB/s fall
+    held.current = Math.max(read(), held.current - 0.8, -60);
     if (!root.current || !fill.current || !clip.current) return;
     root.current.title = `${label} : ${held.current.toFixed(1)} dBFS`;
     fill.current.style.height = `${Math.min(100, ((held.current + 60) / 60) * 100)}%`;
@@ -111,12 +109,9 @@ function GrMeter({ read }: { read: () => number }) {
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const fracX = (f: number) => Math.log(f / 20) / Math.log(1000); // 20 Hz..20 kHz -> 0..1
-const fracY = (d: number) => 0.5 - clamp(d, -18, 18) / 18 * (56 / 120); // ±18 dB, 4 px margin
+const fracX = (f: number) => Math.log(f / 20) / Math.log(1000);
+const fracY = (d: number) => 0.5 - clamp(d, -18, 18) / 18 * (56 / 120);
 
-/** The EQ as a touchscreen would show it: drag a point left/right for
- * frequency, up/down for gain (HPF: frequency only). Edits the same state
- * as the knobs, so both stay in sync. Double-click resets a point. */
 function EqGraph({
   state,
   onBand,
@@ -198,7 +193,6 @@ function EqGraph({
   );
 }
 
-/** Post-EQ spectrum behind the EQ curve, like the SQ's RTA. */
 function Rta({ analyser }: { analyser: AnalyserNode }) {
   useFrame();
   const bins = useRef(new Float32Array(analyser.frequencyBinCount));
@@ -207,7 +201,7 @@ function Rta({ analyser }: { analyser: AnalyserNode }) {
   const pts = Array.from({ length: 120 }, (_, i) => {
     const f = 20 * Math.pow(1000, i / 119);
     const d = bins.current[Math.min(bins.current.length - 1, Math.round(f / hzPerBin))];
-    const y = 120 - clamp((d + 100) / 80, 0, 1) * 120; // −100..−20 dBFS
+    const y = 120 - clamp((d + 100) / 80, 0, 1) * 120;
     return `L${(fracX(f) * 400).toFixed(1)} ${y.toFixed(1)}`;
   });
   return (
@@ -217,13 +211,9 @@ function Rta({ analyser }: { analyser: AnalyserNode }) {
   );
 }
 
-const DYN_MIN = -60; // dBFS range of the transfer graph, both axes
+const DYN_MIN = -60;
 const dynFrac = (d: number) => clamp((d - DYN_MIN) / -DYN_MIN, 0, 1);
 
-/** Compressor / limiter transfer curve, as on a desk's touchscreen: input
- * level across, output level up. Drag the threshold point sideways; on a
- * compressor, drag the right-hand point up/down for the ratio. The dot shows
- * the live level going in and what comes out. */
 function DynGraph({
   thresholdDb,
   ratio,
@@ -235,7 +225,6 @@ function DynGraph({
   thresholdRange,
 }: {
   thresholdDb: number;
-  /** Infinity = limiter. */
   ratio: number;
   makeupDb?: number;
   kneeDb?: number;
@@ -259,7 +248,6 @@ function DynGraph({
     const x = DYN_MIN * (1 - clamp((e.clientX - r.left) / r.width, 0, 1));
     const y = DYN_MIN * clamp((e.clientY - r.top) / r.height, 0, 1);
     if (drag.current === "thr") onThreshold(clamp(Math.round(x * 2) / 2, ...thresholdRange));
-    // y at 0 dBFS in = T·(1 − 1/R)  =>  R = 1 / (1 − y/T)
     else if (onRatio && T < 0) onRatio(clamp(Math.round((1 / (1 - clamp((y - makeupDb) / T, 0, 0.95))) * 10) / 10, 1, 20));
   }
   const node = (key: "thr" | "ratio", x: number, y: number, label: string) => (
@@ -306,10 +294,8 @@ function DynGraph({
   );
 }
 
-const HIST = 120; // ~4 s at 30 fps
+const HIST = 120;
 
-/** Scrolling level history: input (fill), output (line), gain reduction
- * hanging from the top, threshold dashed. Shows *when* the compressor works. */
 function GrHistory({ read, thresholdDb }: { read: () => { inDb: number; grDb: number; outDb: number } | null; thresholdDb: number }) {
   useFrame();
   const buf = useRef<{ inDb: number; grDb: number; outDb: number }[]>([]);
@@ -346,9 +332,11 @@ function Section({
   onToggle,
   wide,
   grow,
+  help,
   children,
 }: {
   title: string;
+  help?: HelpTopic;
   on?: boolean;
   onToggle?: () => void;
   wide?: boolean;
@@ -361,16 +349,19 @@ function Section({
     >
       <header className="cs-head">
         <h2>{title}</h2>
-        {onToggle && (
-          <button
-            type="button"
-            className={`cs-in${on ? " active" : ""}`}
-            aria-pressed={on}
-            onClick={onToggle}
-          >
-            IN
-          </button>
-        )}
+        <div className="cs-head-actions">
+          {help && <Help topic={help} />}
+          {onToggle && (
+            <button
+              type="button"
+              className={`cs-in${on ? " active" : ""}`}
+              aria-pressed={on}
+              onClick={onToggle}
+            >
+              IN
+            </button>
+          )}
+        </div>
       </header>
       <div className="cs-body">{children}</div>
     </section>
@@ -381,7 +372,6 @@ const fmtFader = (v: number) => (v <= FADER_MIN_DB ? "−∞" : db(v));
 const fmtPan = (v: number) => (Math.abs(v) < 0.005 ? "C" : `${v < 0 ? "L" : "R"}${Math.round(Math.abs(v) * 100)}`);
 const ROUTE_LABEL: Record<Route, string> = { lr: "LR", g1: "Grp 1", g2: "Grp 2" };
 
-/** Vertical fader + optional meters, shared by every mixer strip. */
 function MixFader({
   label,
   value,
@@ -444,18 +434,7 @@ const FX_KNOBS: Record<keyof FxParams, { label: string; min: number; max: number
   rateHz: { label: "Vitesse", min: 0.05, max: 5, log: true, format: (v) => `${v.toFixed(2)} Hz` },
   depth: { label: "Depth", min: 0, max: 1, step: 0.01, format: pct },
 };
-const FX_HELP: Record<FxType, string> = {
-  hall: "Grande salle : montée progressive, queue longue. Pour donner de la profondeur aux voix et aux nappes.",
-  plate: "Plaque : dense et brillante dès le départ. Le classique sur la caisse claire et les voix.",
-  room: "Petite pièce : premières réflexions marquées, queue courte. Rapproche sans noyer.",
-  gated: "Reverb coupée net après le temps de Gate. Le son de caisse claire des années 80.",
-  delay: "Écho qui se répète, chaque répétition plus sombre. Cale le temps sur le tempo.",
-  pingpong: "Écho qui rebondit de gauche à droite. Élargit sans rendre le mix flou.",
-  chorus: "Deux copies légèrement désaccordées, une par côté. Épaissit et élargit.",
-  flanger: "Copie très courte balayée, avec réinjection : effet de « réacteur ».",
-};
 const nearest = (v: number, steps: number[]) => steps.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
-/** Values a model forces when it's picked (its fixed controls / stepped knobs). */
 const MODEL_SNAP: Record<CompModel, (c: CompState) => Partial<CompState>> = {
   standard: () => ({}),
   "16t": () => ({}),
@@ -467,7 +446,6 @@ const MODEL_SNAP: Record<CompModel, (c: CompState) => Partial<CompState>> = {
   }),
 };
 
-/** A stepped control (the Bus model's switches), as a labelled select. */
 function StepSelect({
   label,
   value,
@@ -497,7 +475,9 @@ function StepSelect({
   );
 }
 
-/** Channel strips shown at once. */
+const fxHelp = (t: FxType): HelpTopic =>
+  t === "delay" || t === "pingpong" ? "delay" : t === "chorus" || t === "flanger" ? "mod" : "reverb";
+type Tab = "in" | "gate" | "eq" | "deq" | "comp" | "geq" | "limiter" | "sends";
 const BANK = 12;
 const TEMPO_NOTES: [string, number][] = [["1/4", 1], ["1/8 pointée", 0.75], ["1/8", 0.5]];
 
@@ -512,17 +492,13 @@ export function ConsolePage() {
   const [done, setDone] = useState(getDoneChallenges);
   const mixer = useRef<Mixer | null>(null);
   const tracks = useRef<AudioBuffer[] | null>(null);
-  /** The user's own multitrack; null = the built-in demo tracks. */
   const [own, setOwn] = useState<{ mix: MixState; seconds: number; cut: boolean; skipped: string[] } | null>(null);
-  /** Which group of channel strips is on screen (like a desk's layers). */
+  const [tab, setTab] = useState<Tab>("in");
   const [bank, setBank] = useState(0);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
 
-  /** Replaces the tracks on the desk (null = back to the demo). */
   function swapTracks(buffers: AudioBuffer[] | null, next: typeof own) {
-    // Closing the audio context is what really frees the old desk: its
-    // processors would otherwise keep running. Both are rebuilt on Play.
     engine.dispose();
     mixer.current = null;
     tracks.current = buffers;
@@ -594,7 +570,6 @@ export function ConsolePage() {
 
   const setChannel = (i: number, patch: Partial<ChannelState>) =>
     setMix((m) => ({ ...m, channels: m.channels.map((c, j) => (j === i ? { ...c, ...patch } : c)) }));
-  /** Updates the processing of whatever Sel points at (channel, group, Main). */
   const setState = (u: StripState | ((s: StripState) => StripState)) =>
     setMix((m) => {
       const f = (s: StripState) => (typeof u === "function" ? u(s) : u);
@@ -628,7 +603,6 @@ export function ConsolePage() {
     : mix.listen?.startsWith("fx") ? mix.fx[Number(mix.listen.slice(2))].name
     : mix.listen ? mix.groups[Number(mix.listen.slice(1))].name
     : null;
-  /** PAFL one strip at a time (a second press cancels). */
   const pafl = (target: Listen, name: string) => (
     <button
       type="button"
@@ -653,6 +627,19 @@ export function ConsolePage() {
   const stereo = (b: (m: Mixer) => Mixer["main"]) =>
     ["L", "R"].map((label, ch) => ({ label, read: live((m) => b(m).peaksDb[ch]) }));
   const { hpf, gate, eq, deq, comp, geq, limiter } = state;
+  const tabs: [Tab, string, boolean][] = [
+    ["in", isCh ? "Gain · HPF" : "HPF", hpf.on],
+    ...(isCh ? [["gate", "Gate", gate.on] as [Tab, string, boolean]] : []),
+    ["eq", "EQ", eq.on],
+    ["deq", "EQ dynamique", deq.on],
+    ["comp", "Compresseur", comp.on],
+    ["geq", "GEQ", geq.on],
+    ["limiter", "Limiteur", limiter.on],
+    ...(typeof sel === "number"
+      ? [["sends", "Envois FX", mix.channels[sel].sends.some((x) => x > FADER_MIN_DB)] as [Tab, string, boolean]]
+      : []),
+  ];
+  const view = tabs.some(([key]) => key === tab) ? tab : "eq";
   const setDeqBand = (i: number, patch: Partial<DynBandState>) =>
     setState((s) => ({ ...s, deq: { ...s.deq, bands: s.deq.bands.map((b, j) => (j === i ? { ...b, ...patch } : b)) } }));
 
@@ -669,30 +656,9 @@ export function ConsolePage() {
       </Link>
       <p className="exercise-crumb">Console · Multipiste</p>
       <h1 className="exercise-title">Une petite table de mixage, comme une SQ6</h1>
-      <p className="exercise-sub">
-        Plusieurs pistes jouent ensemble. <strong>Sel</strong> ouvre le traitement d'une voie, d'un groupe, du Main ou d'un
-        effet en dessous (gain, coupe-bas, gate, EQ, compresseur, limiteur, envois d'effets). Chaque voie part vers le{" "}
-        <strong>Main LR</strong> ou vers un <strong>groupe</strong>. Double-clic sur un fader ou un bouton pour le
-        remettre à zéro.
-      </p>
-      <ul className="mx-legend">
-        <li>
-          <strong>Groupe</strong> : les voies y sont additionnées, puis passent par son traitement (EQ, compresseur…)
-          et son fader. C'est un vrai bus audio.
-        </li>
-        <li>
-          <strong>DCA</strong> : aucun son ne le traverse. Il décale à distance les faders des voies qui lui sont
-          assignées (boutons 1–4 sur chaque voie), et son Mute les coupe toutes.
-        </li>
-        <li>
-          <strong>FX</strong> : chaque voie envoie une copie (après son fader) vers un moteur d'effet. L'effet revient
-          sur son propre fader de retour, le son direct reste sur la voie.
-        </li>
-        <li>
-          <strong>PAFL</strong> : tu écoutes une seule voie, un groupe ou un retour d'effet, sans toucher au mix. PFL :
-          avant le fader ; AFL : après le fader et le pan.
-        </li>
-      </ul>
+      <div className="console-intro">
+        <Help topic="table" label="Comment marche la table" />
+      </div>
 
       <section className="own-tracks" aria-label="Tes multipistes">
         <label className="btn-secondary">
@@ -713,27 +679,17 @@ export function ConsolePage() {
             Revenir aux pistes de démo
           </button>
         )}
-        <p>
-          {own ? (
-            <>
-              {own.mix.channels.length} pistes chargées, {own.seconds} s en boucle
-              {own.cut ? " (morceau raccourci pour tenir en mémoire)" : ""}.
-              {own.mix.main.faderDb < 0 &&
-                ` Le fader Main est à ${own.mix.main.faderDb} dB pour que l'addition des pistes ne sature pas.`}
-              {own.skipped.length > 0 && ` Ignorés : ${own.skipped.join(", ")}.`} Règle d'abord les Trims : les
-              niveaux sont ceux de l'enregistrement.
-            </>
-          ) : (
-            <>
-              Télécharge un multipiste sur{" "}
-              <a href="https://cambridge-mt.com/ms3/mtk/" target="_blank" rel="noreferrer">
-                Cambridge-MT
-              </a>{" "}
-              (versions « Edited Excerpt », pour l'entraînement, pas d'usage commercial), décompresse le ZIP, puis
-              sélectionne tous les WAV ({MAX_TRACKS} au plus). Ils restent sur ton appareil.
-            </>
-          )}
-        </p>
+        {own ? (
+          <span className="own-info">
+            {own.mix.channels.length} pistes · {own.seconds} s{own.cut ? " (coupé)" : ""}
+            {own.mix.main.faderDb < 0 && ` · Main ${own.mix.main.faderDb} dB`}
+            {own.skipped.length > 0 && ` · ignorés : ${own.skipped.join(", ")}`}
+          </span>
+        ) : (
+          <a className="own-info" href="https://cambridge-mt.com/ms3/mtk/" target="_blank" rel="noreferrer">
+            Télécharger un multipiste
+          </a>
+        )}
         {loadError && <p className="error">{loadError}</p>}
       </section>
 
@@ -917,6 +873,7 @@ export function ConsolePage() {
         {mix.groups.map((g, i) => (
           <div key={`g${i}`} className={`mx-strip mx-strip--bus${sel === `g${i}` ? " mx-strip--sel" : ""}`}>
             <span className="mx-kind">Grp {i + 1}</span>
+            <Help topic="group" />
             <span className="mx-name">{g.name}</span>
             <span className="mx-members">
               {mix.channels.filter((c) => c.route === `g${i + 1}`).map((c) => c.name).join(", ") || "—"}
@@ -955,6 +912,7 @@ export function ConsolePage() {
         {mix.dcas.map((d, i) => (
           <div key={`d${i}`} className="mx-strip mx-strip--bus">
             <span className="mx-kind">DCA {i + 1}</span>
+            <Help topic="dca" />
             <span className="mx-name">{d.name}</span>
             <span className="mx-members">
               {mix.channels.filter((c) => c.dcas[i]).map((c) => c.name).join(", ") || "—"}
@@ -994,7 +952,7 @@ export function ConsolePage() {
           const def = FX_TYPES[f.type].defaults;
           return (
             <div className="strip">
-              <Section title="Type d'effet">
+              <Section title="Type d'effet" help={fxHelp(f.type)}>
                 <select
                   className="mx-route fx-type"
                   aria-label={`Type de l'effet FX ${fxIdx + 1}`}
@@ -1010,7 +968,6 @@ export function ConsolePage() {
                     </option>
                   ))}
                 </select>
-                <p className="eq-hint fx-help">{FX_HELP[f.type]}</p>
               </Section>
               <Section title="Réglages" grow>
                 {FX_TYPES[f.type].params.map((k) => {
@@ -1050,9 +1007,24 @@ export function ConsolePage() {
           );
         })()
       ) : (
+        <>
+        <div className="cs-tabs" role="group" aria-label="Module à régler">
+          {tabs.map(([key, label, lit]) => (
+            <button
+              key={key}
+              type="button"
+              className={`cs-tab${view === key ? " active" : ""}${lit ? " lit" : ""}`}
+              aria-pressed={view === key}
+              onClick={() => setTab(key)}
+            >
+              {label}
+              {lit && <span className="cs-dot" aria-label="allumé" />}
+            </button>
+          ))}
+        </div>
         <div className="strip">
-          {isCh && (
-            <Section title="Gain">
+          {view === "in" && isCh && (
+            <Section title="Gain" help="gain">
               <Knob
                 label="Trim"
                 value={state.trimDb}
@@ -1078,7 +1050,8 @@ export function ConsolePage() {
             </Section>
           )}
 
-          <Section title="HPF" on={hpf.on} onToggle={() => set("hpf", { ...hpf, on: !hpf.on })}>
+          {view === "in" && (
+          <Section title="HPF" help="hpf" on={hpf.on} onToggle={() => set("hpf", { ...hpf, on: !hpf.on })}>
             <Knob
               label="Freq"
               value={hpf.freqHz}
@@ -1092,9 +1065,10 @@ export function ConsolePage() {
               onChange={(v) => set("hpf", { ...hpf, freqHz: v })}
             />
           </Section>
+          )}
 
-          {isCh && (
-            <Section title="Gate" on={gate.on} onToggle={() => set("gate", { ...gate, on: !gate.on })}>
+          {view === "gate" && (
+            <Section title="Gate" help="gate" on={gate.on} onToggle={() => set("gate", { ...gate, on: !gate.on })}>
               <Knob
                 label="Thresh"
                 value={gate.thresholdDb}
@@ -1175,24 +1149,17 @@ export function ConsolePage() {
                 onChange={(v) => set("gate", { ...gate, keyLpfHz: v })}
               />
               <GrMeter read={read((s) => s.gateGrDb, 0)} />
-              <p className="eq-hint">
-                Key HPF / LPF filtrent ce que le gate écoute (sidechain), pas le son : sur un tom, coupe le grave pour
-                que le kick ne l'ouvre plus. Range : de combien il baisse le son une fois fermé.
-              </p>
             </Section>
           )}
 
-          <Section title="EQ" grow on={eq.on} onToggle={() => set("eq", { ...eq, on: !eq.on })}>
+          {view === "eq" && (
+          <Section title="EQ" help="eq" grow on={eq.on} onToggle={() => set("eq", { ...eq, on: !eq.on })}>
             <EqGraph
               state={state}
               onBand={setBand}
               onHpf={(freqHz) => setState((s) => ({ ...s, hpf: { ...s.hpf, freqHz } }))}
               rta={rta}
             />
-            <p className="eq-hint">
-              Glisse les points sur la courbe (gauche/droite : fréquence, haut/bas : gain) ou tourne les boutons — c'est
-              le même réglage. En fond, l'analyseur (RTA) montre le spectre après l'EQ pendant la lecture.
-            </p>
             <div className="eq-grid-knobs">
               {eq.bands.map((b, i) => (
                 <div key={i} className="eq-col">
@@ -1240,7 +1207,10 @@ export function ConsolePage() {
             </div>
           </Section>
 
-          <Section title="EQ dynamique" on={deq.on} onToggle={() => set("deq", { ...deq, on: !deq.on })}>
+          )}
+
+          {view === "deq" && (
+          <Section title="EQ dynamique" help="deq" on={deq.on} onToggle={() => set("deq", { ...deq, on: !deq.on })}>
             {deq.bands.map((b, i) => (
               <div key={i} className="eq-col deq-col">
                 <span className="eq-col-name">
@@ -1305,13 +1275,11 @@ export function ConsolePage() {
                 <GrMeter read={read((s) => s.deqGrDb(i), 0)} />
               </div>
             ))}
-            <p className="eq-hint">
-              Un EQ qui ne coupe que lorsque sa bande dépasse le seuil, de « Range » au plus. Bande 1 : une voix qui
-              devient cartonnée (250–500 Hz) quand elle pousse. Bande 2 : les sifflantes (5–9 kHz), comme un de-esser.
-            </p>
           </Section>
+          )}
 
-          <Section title="Compresseur" grow on={comp.on} onToggle={() => set("comp", { ...comp, on: !comp.on })}>
+          {view === "comp" && (
+          <Section title="Compresseur" help="comp" grow on={comp.on} onToggle={() => set("comp", { ...comp, on: !comp.on })}>
             <div className="comp-models" role="group" aria-label="Modèle de compresseur">
               {(Object.keys(COMP_MODELS) as CompModel[]).map((k) => (
                 <button
@@ -1325,7 +1293,6 @@ export function ConsolePage() {
                 </button>
               ))}
             </div>
-            <p className="eq-hint comp-help">{COMP_MODELS[comp.model].help}</p>
             <div className="comp-graphs">
               <DynGraph
                 thresholdDb={comp.thresholdDb}
@@ -1478,13 +1445,11 @@ export function ConsolePage() {
               />
               <GrMeter read={read((s) => s.compGrDb, 0)} />
             </div>
-            <p className="eq-hint">
-              Mix : en dessous de 100 %, le son compressé est mélangé au son d'origine (compression parallèle) — on garde
-              les attaques tout en remontant les détails.
-            </p>
           </Section>
+          )}
 
-          <Section title="GEQ 31 bandes" wide on={geq.on} onToggle={() => set("geq", { ...geq, on: !geq.on })}>
+          {view === "geq" && (
+          <Section title="GEQ 31 bandes" help="geq" wide on={geq.on} onToggle={() => set("geq", { ...geq, on: !geq.on })}>
             <div className="geq">
               {GEQ_FREQS.map((f, i) => (
                 <label key={f} className="geq-band" title={`${geqLabel(f)} Hz : ${db(geq.gainsDb[i])}`}>
@@ -1506,7 +1471,6 @@ export function ConsolePage() {
               ))}
             </div>
             <div className="geq-foot">
-              <span className="eq-hint">±12 dB par bande, tiers d'octave. Double-clic sur un fader pour le remettre à 0.</span>
               <button
                 type="button"
                 className="cs-in"
@@ -1518,7 +1482,10 @@ export function ConsolePage() {
             </div>
           </Section>
 
-          <Section title="Limiteur" on={limiter.on} onToggle={() => set("limiter", { ...limiter, on: !limiter.on })}>
+          )}
+
+          {view === "limiter" && (
+          <Section title="Limiteur" help="limiter" on={limiter.on} onToggle={() => set("limiter", { ...limiter, on: !limiter.on })}>
             <DynGraph
               thresholdDb={limiter.ceilingDb}
               ratio={Infinity}
@@ -1553,12 +1520,14 @@ export function ConsolePage() {
             </div>
           </Section>
 
-          {isCh && (
-            <Section title="Envois FX">
+          )}
+
+          {view === "sends" && typeof sel === "number" && (
+            <Section title="Envois FX" help="sends">
               {mix.fx.map((_, k) => (
                 <Knob
                   key={k}
-                  label={`FX ${k + 1}`}
+                  label={mix.fx[k].name}
                   value={mix.channels[sel].sends[k]}
                   min={FADER_MIN_DB}
                   max={10}
@@ -1568,13 +1537,10 @@ export function ConsolePage() {
                   onChange={(v) => setChannel(sel, { sends: mix.channels[sel].sends.map((x, j) => (j === k ? v : x)) })}
                 />
               ))}
-              <p className="eq-hint">
-                Post-fader : {mix.fx.map((f, k) => `FX ${k + 1} ${f.name}`).join(", ")}. Sel sur un retour FX pour régler
-                l'effet.
-              </p>
             </Section>
           )}
         </div>
+        </>
       )}
     </div>
   );

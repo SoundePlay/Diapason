@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# Prépare l'environnement après création du devcontainer.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-# Le volume nommé monté sur ~/.claude est créé vide et appartient à root ;
-# sans ça Claude Code ne peut pas écrire ses credentials.
 CLAUDE_DIR="$HOME/.claude"
 if [ -d "$CLAUDE_DIR" ] && [ ! -w "$CLAUDE_DIR" ]; then
   echo "==> Correction des droits sur $CLAUDE_DIR"

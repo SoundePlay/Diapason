@@ -33,12 +33,10 @@ export interface PublicExercise<TParams = unknown> {
 
 export interface AnswerResult<TAnswer = unknown> {
   correct: boolean;
-  score: number; // 0..1
+  score: number;
   explanation: string;
   answer: TAnswer;
 }
-
-// --- module 5: frequency-id ---
 
 export interface FrequencyIdParams {
   noiseType: "pink" | "music";
@@ -55,17 +53,12 @@ export type FrequencyIdAnswer =
   | { optionId: string }
   | { frequencyHz: number };
 
-// --- module 6: drum-eq-match ---
-
 export interface DrumEqMatchParams {
   sourceType: "synth-drum-loop";
   bpm: number;
   userBands: number[];
   gainRangeDbMin: number;
   gainRangeDbMax: number;
-  /** Target curve, needed client-side to render the "reference" A/B voice
-   * since all audio is synthesized in-browser (see docs/API.md — this is
-   * the accepted trade-off for synthesis-based modules). */
   targetCurve: EqBand[];
 }
 
@@ -78,8 +71,6 @@ export interface EqMatchAnswer {
   bands: EqBand[];
 }
 
-// --- module 7: compression-match ---
-
 export interface CompressionMatchParams {
   sourceType: "synth-drum-loop";
   bpm: number;
@@ -91,8 +82,6 @@ export interface CompressionMatchParams {
   attackSecMax: number;
   releaseSecMin: number;
   releaseSecMax: number;
-  /** Target compressor settings, needed client-side to render the
-   * "reference" A/B voice — same trade-off as DrumEqMatchParams.targetCurve. */
   targetParams: CompressorAnswer;
 }
 
@@ -102,8 +91,6 @@ export interface CompressorAnswer {
   attackSec: number;
   releaseSec: number;
 }
-
-// --- module 8: gate-match ---
 
 export interface GateMatchParams {
   sourceType: "synth-drum-loop";
@@ -116,8 +103,6 @@ export interface GateMatchParams {
   holdSecMax: number;
   releaseSecMin: number;
   releaseSecMax: number;
-  /** Target gate settings, needed client-side to render the "reference"
-   * A/B voice — same trade-off as CompressionMatchParams.targetParams. */
   targetParams: GateAnswer;
 }
 
@@ -128,10 +113,6 @@ export interface GateAnswer {
   releaseSec: number;
 }
 
-// --- module 9: effect-id ---
-
-/** The "after" processing. It names the answer, but the browser needs it to
- * synthesize the clip — same trade-off as frequency-id's centerFreqHz. */
 export type EffectSpec =
   | { kind: "none" }
   | ({ kind: "eq" } & { type: BiquadFilterType; frequencyHz: number; gainDb: number; q: number })

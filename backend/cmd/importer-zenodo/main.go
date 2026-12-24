@@ -1,20 +1,3 @@
-// Command importer-zenodo downloads files from a Zenodo record — used for
-// MUSDB18 and MedleyDB, both hosted there. Access to those two specific
-// datasets is gated: request it on the dataset's Zenodo page first (manual
-// approval by the maintainers), then pass the access token this tool needs
-// via ZENODO_ACCESS_TOKEN. Public Zenodo records need no token.
-//
-// MUSDB18 ships tracks as Native Instruments ".stem.mp4" containers with 5
-// audio streams muxed together (0=mixture, 1=drums, 2=bass, 3=other,
-// 4=vocals — see https://sigsep.github.io/datasets/musdb.html). This tool
-// demuxes those with ffmpeg if present; if ffmpeg isn't installed it still
-// downloads the .stem.mp4 untouched and tells you what to do.
-//
-// Usage:
-//
-//	# MUSDB18 record: https://zenodo.org/records/1117372 (request access there first)
-//	export ZENODO_ACCESS_TOKEN=xxxx   # only needed for gated records
-//	go run ./cmd/importer-zenodo -record 1117372 -out ./imports/musdb18 -files "track01.stem.mp4"
 package main
 
 import (
@@ -34,7 +17,6 @@ import (
 	"github.com/soundeplay/diapason/backend/internal/audiomanifest"
 )
 
-// MUSDB18's fixed stream order within a .stem.mp4 container.
 var musdb18StemNames = []string{"mixture", "drums", "bass", "other", "vocals"}
 
 type recordResponse struct {
@@ -113,7 +95,7 @@ func main() {
 					entries = append(entries, manifestEntry(*sourceLabel, *record, s, rec.Metadata.License.ID))
 					fmt.Printf("    demuxed -> %s\n", s)
 				}
-				continue // don't also record the raw .stem.mp4 below
+				continue
 			}
 		}
 		entries = append(entries, manifestEntry(*sourceLabel, *record, destPath, rec.Metadata.License.ID))
@@ -148,11 +130,6 @@ func fetchRecord(record, token string) (*recordResponse, error) {
 	return &rec, nil
 }
 
-// directDownloadURL uses Zenodo's stable public download URL pattern
-// rather than trusting the record API's `links.self`, since that field's
-// shape has changed across Zenodo API versions.
-// get sends the token as a Bearer header rather than ?access_token=, which
-// keeps it out of URLs and logs. Public records need no token.
 func get(u, token string) (*http.Response, error) {
 	req, err := http.NewRequest(http.MethodGet, u, nil)
 	if err != nil {
@@ -192,8 +169,6 @@ func ffmpegExists() bool {
 	return err == nil
 }
 
-// demuxStems splits a MUSDB18 .stem.mp4 into 5 WAV files, one per stream,
-// named "<basename>.<stemname>.wav" next to the source file.
 func demuxStems(stemMP4Path string) ([]string, error) {
 	base := strings.TrimSuffix(stemMP4Path, ".stem.mp4")
 	var outputs []string

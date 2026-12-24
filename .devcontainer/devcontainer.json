@@ -2,8 +2,6 @@
   "$schema": "https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json",
   "name": "Diapason",
 
-  // Node 20 pour le site ; Go (backend/go.mod) pour les outils d'import
-  // de samples.
   "build": {
     "dockerfile": "Dockerfile",
     "args": { "VARIANT": "1-1.24-bookworm" }
@@ -16,20 +14,13 @@
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     "ghcr.io/devcontainers/features/github-cli:1": {},
 
-    // CLI `claude` disponible dans le terminal du conteneur.
-    // La feature déclare installsAfter: node, l'ordre est donc garanti.
     "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
   },
 
-  // L'auth et l'historique de Claude Code vivent dans ~/.claude : sans volume
-  // nommé, un rebuild du conteneur obligerait à refaire `claude login`.
-  // ${devcontainerId} scope le volume à ce projet.
   "mounts": [
     "source=diapason-claude-config-${devcontainerId},target=/home/vscode/.claude,type=volume"
   ],
 
-  // Optionnel : si une clé API est exportée sur la machine hôte, elle est
-  // reprise dans le conteneur. Sinon Claude Code utilise `claude login`.
   "remoteEnv": {
     "ANTHROPIC_API_KEY": "${localEnv:ANTHROPIC_API_KEY}"
   },

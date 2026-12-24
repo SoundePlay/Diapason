@@ -1,21 +1,12 @@
-// Send effects, like the SQ6's stereo FX engines: each channel sends a
-// post-fader copy to an engine, and the engine's 100 % wet output comes back
-// on its own return fader. Reverbs are convolutions with synthesized impulse
-// responses (stereo decorrelated noise shaped by an envelope).
-
 export type FxType = "hall" | "plate" | "room" | "gated" | "delay" | "pingpong" | "chorus" | "flanger";
 
 export interface FxParams {
-  /** Reverb decay (RT60) or, for the gated reverb, the gate time. */
   decaySec: number;
   preDelayMs: number;
-  /** Low-pass on the effect output (reverbs, delays): darker tail when lower. */
   dampHz: number;
   timeMs: number;
-  /** Delay / flanger feedback, 0..0.95. */
   feedback: number;
   rateHz: number;
-  /** Modulation depth, 0..1. */
   depth: number;
 }
 
@@ -36,7 +27,6 @@ function p(v: Partial<FxParams>): FxParams {
 
 const IR_CACHE = new Map<string, AudioBuffer>();
 
-/** Stereo impulse response for a reverb type. */
 function impulse(ctx: BaseAudioContext, type: FxType, decaySec: number): AudioBuffer {
   const key = `${ctx.sampleRate}:${type}:${decaySec.toFixed(2)}`;
   const hit = IR_CACHE.get(key);
@@ -50,22 +40,20 @@ function impulse(ctx: BaseAudioContext, type: FxType, decaySec: number): AudioBu
     for (let i = 0; i < len; i++) {
       const t = i / sr;
       let env: number;
-      if (gated) env = t < decaySec ? 1 : Math.max(0, 1 - (t - decaySec) / 0.01); // flat, then shut
+      if (gated) env = t < decaySec ? 1 : Math.max(0, 1 - (t - decaySec) / 0.01);
       else {
-        env = Math.exp((-6.9 * t) / decaySec); // −60 dB at decaySec
-        if (type === "hall") env *= 1 - Math.exp(-t / 0.02); // slow build-up
+        env = Math.exp((-6.9 * t) / decaySec);
+        if (type === "hall") env *= 1 - Math.exp(-t / 0.02);
       }
       d[i] = (Math.random() * 2 - 1) * env;
     }
     if (type === "room") {
-      // A few strong early reflections (walls) in the first 40 ms.
       for (const [ms, g] of [[7, 0.9], [13, 0.7], [19, 0.6], [29, 0.45], [37, 0.35]]) {
         const i = Math.round(((ms + ch * 1.7) / 1000) * sr);
         if (i < len) d[i] += (ch ? -g : g);
       }
     }
   }
-  // Same loudness whatever the decay: normalize the IR's energy.
   let e = 0;
   for (let ch = 0; ch < 2; ch++) for (const v of buf.getChannelData(ch)) e += v * v;
   const k = 1 / Math.sqrt(e / 2 || 1);
@@ -74,14 +62,13 @@ function impulse(ctx: BaseAudioContext, type: FxType, decaySec: number): AudioBu
     for (let i = 0; i < len; i++) d[i] *= k * 0.5;
   }
   IR_CACHE.set(key, buf);
-  if (IR_CACHE.size > 12) IR_CACHE.delete(IR_CACHE.keys().next().value!); // turning Decay would otherwise hoard MBs
+  if (IR_CACHE.size > 12) IR_CACHE.delete(IR_CACHE.keys().next().value!);
   return buf;
 }
 
 type Live = Partial<Record<"preDelay" | "damp" | "rate" | "depth", AudioParam>> & { time?: AudioParam[]; fb?: AudioParam[] };
 const isReverb = (t: FxType) => t === "hall" || t === "plate" || t === "room" || t === "gated";
 
-/** One FX engine: `input` takes the sends, the wet signal leaves on `output`. */
 export class FxEngine {
   readonly input: GainNode;
   private nodes: AudioNode[] = [];
@@ -99,7 +86,6 @@ export class FxEngine {
   apply(type: FxType, prm: FxParams) {
     if (type !== this.type) this.build(type, prm);
     else if (isReverb(type) && prm.decaySec !== this.decay) {
-      // Computing a tail is heavy: do it once the knob rests, not on every step.
       this.decay = prm.decaySec;
       clearTimeout(this.irTimer);
       this.irTimer = setTimeout(() => this.conv && (this.conv.buffer = impulse(this.ctx, type, prm.decaySec)), 150);
@@ -148,10 +134,9 @@ export class FxEngine {
       const fb = gain();
       const damp = lowpass();
       this.input.connect(d).connect(damp).connect(this.output);
-      damp.connect(fb).connect(d); // each repeat gets darker
+      damp.connect(fb).connect(d);
       this.live = { time: [d.delayTime], fb: [fb.gain], damp: damp.frequency };
     } else if (type === "pingpong") {
-      // L repeat, then R repeat, then back to L…
       const mono = gain();
       mono.channelCount = 1;
       mono.channelCountMode = "explicit";
@@ -167,7 +152,6 @@ export class FxEngine {
       merge.connect(this.output);
       this.live = { time: [dl.delayTime, dr.delayTime], fb: [fb.gain], damp: damp.frequency };
     } else {
-      // Chorus / flanger: two short delays swept by one LFO in opposite phase.
       const lfo = keep(ctx.createOscillator());
       const depth = gain(0);
       const inv = gain(-1);

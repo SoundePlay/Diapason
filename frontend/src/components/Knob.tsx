@@ -7,16 +7,14 @@ interface KnobProps {
   max: number;
   onChange: (value: number) => void;
   format: (value: number) => string;
-  /** Log taper (frequencies, times). */
   log?: boolean;
-  /** Arc grows from the centre (gain ±, pan). */
   bipolar?: boolean;
   step?: number;
   defaultValue?: number;
   disabled?: boolean;
 }
 
-const SWEEP = 270; // degrees of travel, like a real pot
+const SWEEP = 270;
 const R = 17;
 
 function polar(deg: number): [number, number] {
@@ -31,7 +29,6 @@ function arc(from: number, to: number) {
   return `M${x1} ${y1} A${R} ${R} 0 ${to - from > 180 ? 1 : 0} 1 ${x2} ${y2}`;
 }
 
-/** Rotary pot: drag up/down (Shift = fine), arrow keys, double-click resets. */
 export function Knob({ label, value, min, max, onChange, format, log, bipolar, step, defaultValue, disabled }: KnobProps) {
   const drag = useRef<{ y: number; pos: number } | null>(null);
   const toPos = (v: number) => (log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min));

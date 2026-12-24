@@ -112,7 +112,6 @@ export function HomePage({ modules }: { modules: ModuleInfo[] }) {
   );
 }
 
-/** A small bank of channel faders — the console is what the app trains for. */
 function FaderArt() {
   const caps = [62, 38, 80, 50, 70];
   return (

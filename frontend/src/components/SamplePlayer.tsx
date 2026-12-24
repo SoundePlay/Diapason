@@ -3,8 +3,6 @@ import { Pause, Play } from "lucide-react";
 import { useAudioEngine } from "../audio/useAudioEngine";
 import { renderExtract, type ExtractParams } from "../audio/extracts";
 
-/** Plays an extract for modules 1-4: a static file (`url`) or one synthesized
- * in the browser from exercise params. Goes through the shared AudioContext. */
 export function SamplePlayer({ url, params }: { url?: string; params?: ExtractParams }) {
   const engine = useAudioEngine();
   const [playing, setPlaying] = useState(false);
