@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 const tickers = new Set<() => void>();
 let raf = 0;
@@ -28,4 +28,19 @@ export function useTick(fn: () => void) {
 export function useFrame() {
   const [, setTick] = useState(0);
   useTick(() => setTick((t) => t + 1));
+}
+
+const onScreen = new WeakSet<Element>();
+let watcher: IntersectionObserver | undefined;
+
+export function useVisibleTick(root: RefObject<Element>, fn: () => void) {
+  useEffect(() => {
+    watcher ??= new IntersectionObserver((entries) => entries.forEach((e) => (e.isIntersecting ? onScreen.add(e.target) : onScreen.delete(e.target))));
+    const el = root.current!;
+    watcher.observe(el);
+    return () => watcher!.unobserve(el);
+  }, []);
+  useTick(() => {
+    if (root.current && onScreen.has(root.current)) fn();
+  });
 }

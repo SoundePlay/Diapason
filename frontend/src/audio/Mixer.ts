@@ -130,12 +130,21 @@ export class Mixer {
     this.apply(state);
   }
 
-  play(buffers: AudioBuffer[], from = 0) {
+  play(buffers: AudioBuffer[], from = 0, shifts: number[] = []) {
     const when = this.ctx.currentTime + 0.05;
     this.duration = buffers[0].duration;
     const offset = from % this.duration;
     this.startedAt = when - offset;
-    this.strips.forEach((s, i) => s.play(buffers[i], when, offset));
+    this.strips.forEach((s, i) => s.play(buffers[i], when, this.wrap(offset + (shifts[i] ?? 0))));
+  }
+
+  moveTrack(i: number, buffer: AudioBuffer, shift: number) {
+    const when = this.ctx.currentTime + 0.05;
+    this.strips[i].play(buffer, when, this.wrap(when - this.startedAt + shift));
+  }
+
+  private wrap(sec: number) {
+    return ((sec % this.duration) + this.duration) % this.duration;
   }
 
   get position() {
