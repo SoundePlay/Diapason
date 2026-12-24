@@ -1,4 +1,4 @@
-export type FxType = "hall" | "plate" | "room" | "gated" | "delay" | "pingpong" | "chorus" | "flanger";
+export type FxType = "hall" | "plate" | "room" | "gated" | "delay" | "pingpong" | "chorus" | "flanger" | "phaser";
 
 export interface FxParams {
   decaySec: number;
@@ -19,6 +19,7 @@ export const FX_TYPES: Record<FxType, { label: string; params: (keyof FxParams)[
   pingpong: { label: "Ping-pong", params: ["timeMs", "feedback", "dampHz"], defaults: p({ timeMs: 300, feedback: 0.4, dampHz: 5000 }) },
   chorus: { label: "Chorus", params: ["rateHz", "depth"], defaults: p({ rateHz: 0.8, depth: 0.5 }) },
   flanger: { label: "Flanger", params: ["rateHz", "depth", "feedback"], defaults: p({ rateHz: 0.25, depth: 0.7, feedback: 0.5 }) },
+  phaser: { label: "Phaser", params: ["rateHz", "depth"], defaults: p({ rateHz: 0.4, depth: 0.8 }) },
 };
 
 function p(v: Partial<FxParams>): FxParams {
@@ -96,7 +97,7 @@ export class FxEngine {
     to(l.preDelay, prm.preDelayMs / 1000);
     to(l.damp, prm.dampHz);
     to(l.rate, prm.rateHz);
-    to(l.depth, prm.depth * (type === "chorus" ? 0.006 : 0.003));
+    to(l.depth, prm.depth * (type === "phaser" ? 700 : type === "chorus" ? 0.006 : 0.003));
     const time = type === "chorus" ? 0.015 : type === "flanger" ? 0.005 : prm.timeMs / 1000;
     l.time?.forEach((p) => to(p, time));
     l.fb?.forEach((p) => to(p, Math.min(prm.feedback, 0.95)));
@@ -151,6 +152,25 @@ export class FxEngine {
       dr.connect(fb).connect(dl);
       merge.connect(this.output);
       this.live = { time: [dl.delayTime, dr.delayTime], fb: [fb.gain], damp: damp.frequency };
+    } else if (type === "phaser") {
+      const lfo = keep(ctx.createOscillator());
+      const depth = gain(0);
+      const half = gain(0.5);
+      let at: AudioNode = this.input;
+      lfo.connect(depth);
+      for (let i = 0; i < 4; i++) {
+        const f = keep(ctx.createBiquadFilter());
+        f.type = "allpass";
+        f.frequency.value = 900;
+        f.Q.value = 0.6;
+        depth.connect(f.frequency);
+        at = at.connect(f);
+      }
+      this.input.connect(half);
+      at.connect(half).connect(this.output);
+      this.live = { rate: lfo.frequency, depth: depth.gain };
+      lfo.start();
+      this.oscs.push(lfo);
     } else {
       const lfo = keep(ctx.createOscillator());
       const depth = gain(0);

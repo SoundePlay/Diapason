@@ -2,7 +2,18 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode
 import { Link } from "react-router-dom";
 import { ArrowLeft, Check, Lightbulb, Play, RotateCcw, Square, X } from "lucide-react";
 import { useAudioEngine } from "../audio/useAudioEngine";
-import { type Listen, Mixer, type BusState, type ChannelState, type FxState, type MixState, type Route } from "../audio/Mixer";
+import {
+  isMuted,
+  type Listen,
+  Mixer,
+  type AuxState,
+  type BusState,
+  type ChannelState,
+  type FxState,
+  type MixState,
+  type Route,
+} from "../audio/Mixer";
+import { getScenes, MODULES, sameTracks, saveScene, tapTempoMs, type ModuleKey } from "./consoleModules";
 import { renderTracks, TRACK_BPM } from "../audio/tracks";
 import { FX_TYPES, type FxParams, type FxType } from "../audio/Fx";
 import { CHALLENGES, INITIAL_MIX, mixFor, type Sel } from "./consoleChallenges";
@@ -476,9 +487,25 @@ function StepSelect({
 }
 
 const fxHelp = (t: FxType): HelpTopic =>
-  t === "delay" || t === "pingpong" ? "delay" : t === "chorus" || t === "flanger" ? "mod" : "reverb";
-type Tab = "in" | "gate" | "eq" | "deq" | "comp" | "geq" | "limiter" | "sends";
+  t === "delay" || t === "pingpong" ? "delay" : t === "chorus" || t === "flanger" || t === "phaser" ? "mod" : "reverb";
+type Tab = "in" | "gate" | "trans" | "eq" | "deq" | "comp" | "multi" | "sat" | "trem" | "duck" | "geq" | "limiter" | "sends" | "mutes";
 const BANK = 12;
+
+function KeySelect({ value, none, channels, onChange }: { value: number; none: string; channels: ChannelState[]; onChange: (k: number) => void }) {
+  return (
+    <label className="knob-sel">
+      <span className="knob-label">Piloté par</span>
+      <select className="mx-route" value={value} onChange={(e) => onChange(Number(e.target.value))}>
+        <option value={-1}>{none}</option>
+        {channels.map((c, i) => (
+          <option key={i} value={i}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 const TEMPO_NOTES: [string, number][] = [["1/4", 1], ["1/8 pointée", 0.75], ["1/8", 0.5]];
 
 export function ConsolePage() {
@@ -495,6 +522,9 @@ export function ConsolePage() {
   const [own, setOwn] = useState<{ mix: MixState; seconds: number; cut: boolean; skipped: string[] } | null>(null);
   const [tab, setTab] = useState<Tab>("in");
   const [bank, setBank] = useState(0);
+  const [scenes, setScenes] = useState(getScenes);
+  const [storing, setStoring] = useState(false);
+  const taps = useRef<number[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
 
@@ -564,9 +594,15 @@ export function ConsolePage() {
   const fxIdx = typeof sel === "string" && sel.startsWith("fx") ? Number(sel.slice(2)) : null;
   const grpIdx = typeof sel === "string" && sel.startsWith("g") ? Number(sel.slice(1)) : null;
   const isCh = typeof sel === "number";
-  const bus = sel === "main" ? mix.main : grpIdx !== null ? mix.groups[grpIdx] : null;
+  const auxIdx = typeof sel === "string" && sel.startsWith("a") ? Number(sel.slice(1)) : null;
+  const bus =
+    sel === "main" ? mix.main
+    : grpIdx !== null ? mix.groups[grpIdx]
+    : auxIdx !== null ? mix.aux[auxIdx]
+    : fxIdx !== null ? mix.fx[fxIdx]
+    : null;
   const state: StripState = isCh ? mix.channels[sel].strip : (bus?.strip ?? DEFAULT_STRIP);
-  const selName = isCh ? mix.channels[sel].name : fxIdx !== null ? mix.fx[fxIdx].name : bus!.name;
+  const selName = isCh ? mix.channels[sel].name : bus!.name;
 
   const setChannel = (i: number, patch: Partial<ChannelState>) =>
     setMix((m) => ({ ...m, channels: m.channels.map((c, j) => (j === i ? { ...c, ...patch } : c)) }));
@@ -575,11 +611,13 @@ export function ConsolePage() {
       const f = (s: StripState) => (typeof u === "function" ? u(s) : u);
       if (typeof sel === "number") return { ...m, channels: m.channels.map((c, j) => (j === sel ? { ...c, strip: f(c.strip) } : c)) };
       if (sel === "main") return { ...m, main: { ...m.main, strip: f(m.main.strip) } };
-      if (grpIdx !== null) return { ...m, groups: m.groups.map((g, j) => (j === grpIdx ? { ...g, strip: f(g.strip) } : g)) };
-      return m;
+      const at = <T extends { strip: StripState }>(list: T[], i: number | null) => list.map((b, j) => (j === i ? { ...b, strip: f(b.strip) } : b));
+      return { ...m, groups: at(m.groups, grpIdx), aux: at(m.aux, auxIdx), fx: at(m.fx, fxIdx) };
     });
   const setBus = (kind: "groups" | "dcas", i: number, patch: Partial<BusState>) =>
     setMix((m) => ({ ...m, [kind]: m[kind].map((b, j) => (j === i ? { ...b, ...patch } : b)) }));
+  const setAux = (i: number, patch: Partial<AuxState>) =>
+    setMix((m) => ({ ...m, aux: m.aux.map((a, j) => (j === i ? { ...a, ...patch } : a)) }));
   const setFx = (i: number, patch: Partial<FxState>) =>
     setMix((m) => ({ ...m, fx: m.fx.map((f, j) => (j === i ? { ...f, ...patch } : f)) }));
 
@@ -594,14 +632,19 @@ export function ConsolePage() {
     setState((s) => ({ ...s, geq: { ...s.geq, gainsDb: s.geq.gainsDb.map((g, j) => (j === i ? gainDb : g)) } }));
   const live = (f: (m: Mixer) => number, idle = -60) => () => (mixer.current && playing ? f(mixer.current) : idle);
   const selStrip = (m: Mixer): ChannelStrip | null =>
-    typeof sel === "number" ? m.strips[sel] : sel === "main" ? m.main.proc : grpIdx !== null ? m.groups[grpIdx].proc : null;
+    typeof sel === "number" ? m.strips[sel]
+    : sel === "main" ? m.main.proc
+    : grpIdx !== null ? m.groups[grpIdx].proc
+    : auxIdx !== null ? m.auxes[auxIdx].proc
+    : fxIdx !== null ? m.fxReturns[fxIdx].proc
+    : null;
   useEffect(() => {
     if (mixer.current) mixer.current.probe(selStrip(mixer.current));
   });
   const listenName =
     typeof mix.listen === "number" ? mix.channels[mix.listen].name
     : mix.listen?.startsWith("fx") ? mix.fx[Number(mix.listen.slice(2))].name
-    : mix.listen ? mix.groups[Number(mix.listen.slice(1))].name
+    : mix.listen ? (mix.listen.startsWith("a") ? mix.aux : mix.groups)[Number(mix.listen.slice(1))].name
     : null;
   const pafl = (target: Listen, name: string) => (
     <button
@@ -627,24 +670,61 @@ export function ConsolePage() {
   const stereo = (b: (m: Mixer) => Mixer["main"]) =>
     ["L", "R"].map((label, ch) => ({ label, read: live((m) => b(m).peaksDb[ch]) }));
   const { hpf, gate, eq, deq, comp, geq, limiter } = state;
+  const { lpf, delay, trans, multi, sat, trem, duck } = state;
   const tabs: [Tab, string, boolean][] = [
-    ["in", isCh ? "Gain · HPF" : "HPF", hpf.on],
+    ["in", isCh ? "Gain · Filtres" : "Filtres", hpf.on || lpf.on || delay.on],
     ...(isCh ? [["gate", "Gate", gate.on] as [Tab, string, boolean]] : []),
+    ["trans", "Transients", trans.on],
     ["eq", "EQ", eq.on],
     ["deq", "EQ dynamique", deq.on],
     ["comp", "Compresseur", comp.on],
+    ["multi", "Multibande", multi.on],
+    ["sat", "Saturation", sat.on],
+    ["trem", "Trémolo", trem.on],
+    ["duck", "Ducker", duck.on],
     ["geq", "GEQ", geq.on],
     ["limiter", "Limiteur", limiter.on],
     ...(typeof sel === "number"
-      ? [["sends", "Envois FX", mix.channels[sel].sends.some((x) => x > FADER_MIN_DB)] as [Tab, string, boolean]]
+      ? [
+          ["sends", "Envois", [...mix.channels[sel].sends, ...mix.channels[sel].aux].some((x) => x > FADER_MIN_DB)] as [Tab, string, boolean],
+          ["mutes", "Groupes de mute", mix.channels[sel].mutes.some(Boolean)] as [Tab, string, boolean],
+        ]
       : []),
   ];
   const view = tabs.some(([key]) => key === tab) ? tab : "eq";
   const setDeqBand = (i: number, patch: Partial<DynBandState>) =>
     setState((s) => ({ ...s, deq: { ...s.deq, bands: s.deq.bands.map((b, j) => (j === i ? { ...b, ...patch } : b)) } }));
 
+  const module = (key: ModuleKey, extra?: ReactNode) => {
+    const spec = MODULES[key];
+    const value = state[key] as unknown as Record<string, number> & { on: boolean };
+    const initial = DEFAULT_STRIP[key] as unknown as Record<string, number>;
+    const update = (patch: Record<string, number | boolean>) => set(key, { ...value, ...patch } as never);
+    return (
+      <Section title={spec.title} help={spec.help} on={value.on} onToggle={() => update({ on: !value.on })}>
+        {spec.knobs.map((k) => (
+          <Knob
+            key={k.key}
+            label={k.label}
+            value={value[k.key]}
+            min={k.min}
+            max={k.max}
+            step={k.step}
+            log={k.log}
+            bipolar={k.bipolar}
+            defaultValue={initial[k.key]}
+            format={k.format}
+            disabled={!value.on}
+            onChange={(v) => update({ [k.key]: v })}
+          />
+        ))}
+        {extra}
+      </Section>
+    );
+  };
+
   function resetSel() {
-    if (fxIdx !== null) return setFx(fxIdx, { params: FX_TYPES[mix.fx[fxIdx].type].defaults });
+    if (fxIdx !== null) return setFx(fxIdx, { params: FX_TYPES[mix.fx[fxIdx].type].defaults, strip: DEFAULT_STRIP });
     setState((s) => (isCh ? { ...DEFAULT_STRIP, faderDb: s.faderDb, pan: s.pan } : DEFAULT_STRIP));
   }
 
@@ -789,6 +869,49 @@ export function ConsolePage() {
             Tu écoutes : {listenName} — revenir au Main
           </button>
         )}
+        <div className="mx-set" role="group" aria-label="Groupes de mute">
+          <span className="knob-label">Mute</span>
+          {mix.muteGroups.map((on, g) => (
+            <button
+              key={g}
+              type="button"
+              className={`cs-in mx-mutegroup${on ? " active" : ""}`}
+              aria-pressed={on}
+              aria-label={`Couper le groupe de mute ${g + 1}`}
+              onClick={() => setMix((m) => ({ ...m, muteGroups: m.muteGroups.map((x, j) => (j === g ? !x : x)) }))}
+            >
+              M{g + 1}
+            </button>
+          ))}
+          <Help topic="muteGroups" />
+        </div>
+        <div className="mx-set" role="group" aria-label="Scènes">
+          <span className="knob-label">Scènes</span>
+          {[1, 2, 3, 4].map((slot) => {
+            const scene = scenes[slot];
+            const usable = !!scene && sameTracks(scene, mix);
+            return (
+              <button
+                key={slot}
+                type="button"
+                className={`cs-in${usable ? " mx-scene--full" : ""}`}
+                aria-label={`${storing ? "Enregistrer la" : "Rappeler la"} scène ${slot}`}
+                disabled={!storing && !usable}
+                onClick={() => {
+                  if (storing) setScenes(saveScene(slot, mix));
+                  else if (scene) setMix({ ...scene, listen: null });
+                  setStoring(false);
+                }}
+              >
+                {slot}
+              </button>
+            );
+          })}
+          <button type="button" className={`cs-in${storing ? " active" : ""}`} aria-pressed={storing} onClick={() => setStoring(!storing)}>
+            Enregistrer
+          </button>
+          <Help topic="scenes" />
+        </div>
         {mix.channels.length > BANK && (
           <div className="mx-banks" role="group" aria-label="Banques de pistes">
             {Array.from({ length: Math.ceil(mix.channels.length / BANK) }, (_, b) => (
@@ -849,7 +972,7 @@ export function ConsolePage() {
               onChange={(pan) => setChannel(i, { strip: { ...c.strip, pan } })}
             />
             <div className="mx-pair">
-              <MuteButton on={c.mute} label={c.name} onClick={() => setChannel(i, { mute: !c.mute })} />
+              <MuteButton on={isMuted(mix, i)} label={c.name} onClick={() => setChannel(i, { mute: !c.mute })} />
               <button
                 type="button"
                 className={`mx-btn mx-solo${c.solo ? " active" : ""}`}
@@ -909,6 +1032,24 @@ export function ConsolePage() {
           </div>
         ))}
 
+        {mix.aux.map((a, i) => (
+          <div key={`a${i}`} className={`mx-strip mx-strip--bus${sel === `a${i}` ? " mx-strip--sel" : ""}`}>
+            <span className="mx-kind">Aux {i + 1}</span>
+            <Help topic="aux" />
+            <span className="mx-name">{a.name}</span>
+            <span className="mx-members">
+              {mix.channels.filter((c) => c.aux[i] > FADER_MIN_DB).map((c) => c.name).join(", ") || "—"}
+            </span>
+            <SelButton on={sel === `a${i}`} label={a.name} onClick={() => setSel(`a${i}`)} />
+            <button type="button" className="mx-btn" aria-label={`${a.name} : avant ou après fader`} onClick={() => setAux(i, { post: !a.post })}>
+              {a.post ? "Post" : "Pre"}
+            </button>
+            <MuteButton on={a.mute} label={a.name} onClick={() => setAux(i, { mute: !a.mute })} />
+            {pafl(`a${i}`, a.name)}
+            <MixFader label={a.name} value={a.faderDb} onChange={(faderDb) => setAux(i, { faderDb })} meters={stereo((m) => m.auxes[i])} />
+          </div>
+        ))}
+
         {mix.dcas.map((d, i) => (
           <div key={`d${i}`} className="mx-strip mx-strip--bus">
             <span className="mx-kind">DCA {i + 1}</span>
@@ -946,7 +1087,7 @@ export function ConsolePage() {
         </button>
       </div>
 
-      {fxIdx !== null ? (
+      {fxIdx !== null &&
         (() => {
           const f = mix.fx[fxIdx];
           const def = FX_TYPES[f.type].defaults;
@@ -987,10 +1128,21 @@ export function ConsolePage() {
                     />
                   );
                 })}
-                {!own && (f.type === "delay" || f.type === "pingpong") && (
+                {(f.type === "delay" || f.type === "pingpong") && (
                   <div className="fx-tempo">
-                    <span className="knob-label">Tempo {TRACK_BPM} BPM</span>
-                    {TEMPO_NOTES.map(([label, beats]) => (
+                    <button
+                      type="button"
+                      className="cs-in"
+                      onClick={() => {
+                        taps.current = [...taps.current, performance.now()].slice(-6);
+                        const timeMs = tapTempoMs(taps.current);
+                        if (timeMs) setFx(fxIdx, { params: { ...f.params, timeMs } });
+                      }}
+                    >
+                      Tap tempo
+                    </button>
+                    {!own && <span className="knob-label">Tempo {TRACK_BPM} BPM</span>}
+                    {!own && TEMPO_NOTES.map(([label, beats]) => (
                       <button
                         key={label}
                         type="button"
@@ -1005,9 +1157,7 @@ export function ConsolePage() {
               </Section>
             </div>
           );
-        })()
-      ) : (
-        <>
+        })()}
         <div className="cs-tabs" role="group" aria-label="Module à régler">
           {tabs.map(([key, label, lit]) => (
             <button
@@ -1067,6 +1217,29 @@ export function ConsolePage() {
           </Section>
           )}
 
+          {view === "in" && module("lpf")}
+          {view === "in" && module("delay")}
+          {view === "trans" && module("trans")}
+          {view === "multi" &&
+            module(
+              "multi",
+              ["Grave", "Médium", "Aigu"].map((label, b) => (
+                <div key={label} className="multi-gr">
+                  <span className="knob-label">{label}</span>
+                  <GrMeter read={read((s) => s.multiGrDb(b), 0)} />
+                </div>
+              )),
+            )}
+          {view === "sat" && module("sat")}
+          {view === "trem" && module("trem")}
+          {view === "duck" &&
+            module(
+              "duck",
+              <>
+                <KeySelect value={duck.key} none="Choisir une voie" channels={mix.channels} onChange={(key) => set("duck", { ...duck, key })} />
+                <GrMeter read={read((s) => s.duckGrDb, 0)} />
+              </>,
+            )}
           {view === "gate" && (
             <Section title="Gate" help="gate" on={gate.on} onToggle={() => set("gate", { ...gate, on: !gate.on })}>
               <Knob
@@ -1443,6 +1616,7 @@ export function ConsolePage() {
                 disabled={!comp.on}
                 onChange={(v) => set("comp", { ...comp, mix: v })}
               />
+              <KeySelect value={comp.key} none="Sa propre voie" channels={mix.channels} onChange={(key) => set("comp", { ...comp, key })} />
               <GrMeter read={read((s) => s.compGrDb, 0)} />
             </div>
           </Section>
@@ -1523,6 +1697,39 @@ export function ConsolePage() {
           )}
 
           {view === "sends" && typeof sel === "number" && (
+            <Section title="Retours" help="aux">
+              {mix.aux.map((a, k) => (
+                <Knob
+                  key={k}
+                  label={a.name}
+                  value={mix.channels[sel].aux[k]}
+                  min={FADER_MIN_DB}
+                  max={10}
+                  step={0.5}
+                  defaultValue={FADER_MIN_DB}
+                  format={fmtFader}
+                  onChange={(v) => setChannel(sel, { aux: mix.channels[sel].aux.map((x, j) => (j === k ? v : x)) })}
+                />
+              ))}
+            </Section>
+          )}
+          {view === "mutes" && typeof sel === "number" && (
+            <Section title="Groupes de mute" help="muteGroups">
+              {mix.channels[sel].mutes.map((on, g) => (
+                <button
+                  key={g}
+                  type="button"
+                  className={`cs-in${on ? " active" : ""}`}
+                  aria-pressed={on}
+                  aria-label={`Voie dans le groupe de mute ${g + 1}`}
+                  onClick={() => setChannel(sel, { mutes: mix.channels[sel].mutes.map((x, j) => (j === g ? !x : x)) })}
+                >
+                  M{g + 1}
+                </button>
+              ))}
+            </Section>
+          )}
+          {view === "sends" && typeof sel === "number" && (
             <Section title="Envois FX" help="sends">
               {mix.fx.map((_, k) => (
                 <Knob
@@ -1540,8 +1747,6 @@ export function ConsolePage() {
             </Section>
           )}
         </div>
-        </>
-      )}
     </div>
   );
 }

@@ -1670,3 +1670,18 @@ input[type="range"].geq-fader:focus-visible {
   align-self: center;
   font-size: 13px;
 }
+.mx-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.mx-mutegroup.active {
+  background: var(--danger);
+}
+.mx-scene--full {
+  color: #fff;
+}
+.multi-gr {
+  flex-basis: 100%;
+}

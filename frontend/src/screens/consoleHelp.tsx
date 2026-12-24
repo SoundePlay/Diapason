@@ -134,6 +134,7 @@ const HELP = {
       "Remonte avec Gain pour retrouver le volume d'avant, puis compare avec IN.",
     ],
     settings: [
+      ["Piloté par", "le compresseur écoute une autre voie : la basse baisse à chaque coup de kick."],
       ["Thresh", "niveau à partir duquel il agit."],
       ["Ratio", "4:1 : quand l'entrée dépasse le seuil de 4 dB, la sortie ne le dépasse que de 1 dB."],
       ["Attack", "rapide : attrape le transitoire (son plus doux). Lente : le laisse passer (plus de punch)."],
@@ -225,6 +226,7 @@ const HELP = {
       "Choisis le nombre de répétitions avec Feedback.",
     ],
     settings: [
+      ["Tap tempo", "tape au moins deux fois au rythme du morceau."],
       ["Delay", "écho au centre, chaque répétition plus sombre."],
       ["Ping-pong", "écho qui rebondit de gauche à droite."],
       ["Temps", "écart entre deux répétitions."],
@@ -241,6 +243,7 @@ const HELP = {
     why: "Une copie très courte dont le retard varie en permanence. Le chorus épaissit et élargit ; le flanger crée un balayage marqué.",
     how: ["Commence avec une vitesse lente et une profondeur moyenne.", "Dose avec l'envoi et le fader du retour."],
     settings: [
+      ["Phaser", "quatre filtres balayés : un tourbillon plus doux que le flanger."],
       ["Chorus", "deux copies légèrement désaccordées, une par côté."],
       ["Flanger", "copie très courte avec réinjection : effet de « réacteur »."],
       ["Vitesse", "rythme du balayage."],
@@ -271,6 +274,106 @@ const HELP = {
     watch: [
       "Pas de traitement possible sur un DCA : pour compresser ensemble, il faut un groupe.",
       "Le fader d'une voie ne bouge pas quand le DCA agit : pense à regarder le DCA quand une voie semble faible.",
+    ],
+  },
+  lpf: {
+    title: "LPF (coupe-haut)",
+    why: "Il retire l'aigu inutile : repisse de cymbales, souffle, bruit d'ampli. La source se place plus loin dans le mix.",
+    how: ["Allume IN, puis descends la fréquence jusqu'à entendre la source s'assombrir.", "Remonte un peu."],
+    settings: [["Freq", "tout ce qui est au-dessus baisse, à raison de 12 dB par octave."]],
+    watch: ["Trop bas : le son devient sourd et les consonnes disparaissent."],
+  },
+  delayLine: {
+    title: "Délai de voie",
+    why: "Il retarde une voie pour aligner deux micros qui captent la même source à des distances différentes.",
+    how: [
+      "Mesure la distance entre les deux micros.",
+      "Retarde le micro le plus proche de la source : environ 2,9 ms par mètre.",
+      "Ajuste à l'oreille : le bon réglage donne le plus de grave et d'attaque.",
+    ],
+    settings: [["Délai", "de 0 à 100 ms."]],
+    watch: ["Quelques millisecondes changent le timbre quand les deux micros jouent ensemble.", "Au-delà de 30 ms, on entend un écho."],
+  },
+  trans: {
+    title: "Transient shaper",
+    why: "Il agit sur l'attaque et sur la queue d'un son sans régler de seuil : plus de claque sur un kick, moins de résonance sur une caisse claire.",
+    how: ["Monte Attaque pour plus d'impact, baisse-la pour adoucir.", "Baisse Sustain pour assécher, monte-le pour allonger."],
+    settings: [
+      ["Attaque", "renforce ou atténue le début du coup."],
+      ["Sustain", "renforce ou atténue ce qui suit."],
+    ],
+    watch: ["Une attaque très poussée crée des pics qui peuvent saturer.", "Monter le sustain remonte aussi la repisse et le bruit de salle."],
+  },
+  multi: {
+    title: "Compresseur multibande",
+    why: "Trois compresseurs, un pour le grave, un pour le médium, un pour l'aigu. Un grave qui déborde est contenu sans écraser le reste.",
+    how: ["Place les deux coupures.", "Baisse le seuil de la seule bande qui pose problème, jusqu'à 3 à 4 dB de réduction.", "Compense avec le gain de cette bande."],
+    settings: [
+      ["Coupure 1 / 2", "frontières grave-médium et médium-aigu."],
+      ["Seuil", "niveau à partir duquel la bande est comprimée."],
+      ["Ratio", "commun aux trois bandes."],
+      ["Gain", "rattrape le niveau de chaque bande."],
+    ],
+    watch: ["Trois bandes très comprimées : le son devient plat.", "Les gains par bande changent le timbre comme un EQ."],
+  },
+  sat: {
+    title: "Saturation",
+    why: "Elle ajoute des harmoniques comme un préampli ou une bande poussés : plus de présence et de densité, une basse audible sur de petites enceintes.",
+    how: ["Monte Drive jusqu'à entendre le grain, puis redescends.", "Règle Sortie pour comparer à volume égal avec IN."],
+    settings: [
+      ["Drive", "quantité de distorsion."],
+      ["Sortie", "niveau après saturation."],
+    ],
+    watch: ["Sur un mix complet, elle brouille vite.", "Les harmoniques ajoutées remplissent l'aigu : attention à la dureté."],
+  },
+  trem: {
+    title: "Trémolo",
+    why: "Le volume monte et descend à vitesse régulière : mouvement sur une guitare ou un clavier.",
+    how: ["Cale la vitesse sur le morceau.", "Dose la profondeur."],
+    settings: [
+      ["Vitesse", "nombre de battements par seconde."],
+      ["Depth", "de combien le volume descend."],
+    ],
+    watch: ["Une profondeur forte sur la voix principale fait perdre le texte."],
+  },
+  duck: {
+    title: "Ducker",
+    why: "Il baisse cette voie quand une autre parle : la musique s'efface sous une annonce, puis revient.",
+    how: ["Choisis la voie qui commande (Piloté par).", "Baisse le seuil jusqu'à ce qu'elle déclenche.", "Règle la baisse, puis le temps de retour."],
+    settings: [
+      ["Seuil", "niveau de l'autre voie qui déclenche."],
+      ["Baisse", "de combien cette voie descend."],
+      ["Attack / Release", "vitesse de la descente et du retour."],
+    ],
+    watch: ["Release trop court : le son pompe entre les mots."],
+  },
+  aux: {
+    title: "Mixes de retours (Aux)",
+    why: "Chaque musicien veut entendre autre chose que le public. Un retour est un mix séparé, envoyé à ses enceintes de scène ou à son casque.",
+    how: [
+      "Sur une voie, onglet Envois, monte le niveau vers le retour voulu.",
+      "Écoute le retour avec PAFL sur sa tranche.",
+      "Traite le retour avec Sel : EQ et GEQ contre le larsen, limiteur pour protéger les oreilles.",
+    ],
+    settings: [
+      ["Pre", "l'envoi ignore le fader de façade : le musicien ne subit pas tes mouvements. C'est le réglage normal."],
+      ["Post", "l'envoi suit le fader."],
+    ],
+    watch: ["Mute coupe la voie dans tous les retours.", "Trop de niveau sur scène provoque le larsen et brouille la façade."],
+  },
+  muteGroups: {
+    title: "Groupes de mute",
+    why: "Couper d'un geste plusieurs voies : toute la batterie, les micros entre deux morceaux, les chœurs d'un coup.",
+    how: ["Sur chaque voie, onglet Groupes de mute, choisis M1 à M4.", "Appuie sur le bouton M en haut de la table."],
+    watch: ["Une voie peut appartenir à plusieurs groupes : elle reste coupée tant que l'un d'eux est actif."],
+  },
+  scenes: {
+    title: "Scènes",
+    why: "Une photo de tous les réglages, à rappeler d'un geste : une par morceau ou par groupe.",
+    how: ["Appuie sur Enregistrer, puis sur un numéro.", "Appuie sur ce numéro pour rappeler la scène."],
+    watch: [
+      "Un rappel remplace tous les réglages en cours.",
+      "Une scène ne se rappelle qu'avec les mêmes pistes. Elle reste dans ce navigateur, sans le son.",
     ],
   },
 } satisfies Record<string, HelpText>;

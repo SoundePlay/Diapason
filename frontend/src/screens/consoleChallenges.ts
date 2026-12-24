@@ -11,9 +11,11 @@ const channel = (name: string, route: Route, dcas: boolean[], pan = 0): ChannelS
   solo: false,
   dcas,
   sends: [FADER_MIN_DB, FADER_MIN_DB, FADER_MIN_DB, FADER_MIN_DB],
+  aux: [FADER_MIN_DB, FADER_MIN_DB, FADER_MIN_DB, FADER_MIN_DB],
+  mutes: [false, false, false, false],
 });
 const bus = (name: string) => ({ name, faderDb: 0, mute: false, strip: DEFAULT_STRIP });
-const fx = (type: FxType): FxState => ({ name: FX_TYPES[type].label, type, params: FX_TYPES[type].defaults, faderDb: 0, mute: false });
+const fx = (type: FxType): FxState => ({ name: FX_TYPES[type].label, type, params: FX_TYPES[type].defaults, faderDb: 0, mute: false, strip: DEFAULT_STRIP });
 const RYTHM = [true, false, false, false];
 const HARMO = [false, true, false, false];
 
@@ -34,6 +36,8 @@ export const INITIAL_MIX: MixState = {
     { name: "DCA 4", faderDb: 0, mute: false },
   ],
   fx: [fx("hall"), fx("plate"), fx("delay"), fx("chorus")],
+  aux: [1, 2, 3, 4].map((n) => ({ ...bus(`Retour ${n}`), post: false })),
+  muteGroups: [false, false, false, false],
   main: bus("Main LR"),
 };
 
@@ -73,7 +77,7 @@ export interface Criterion {
   ok: (m: MixState) => boolean;
 }
 
-export type Sel = number | "main" | `g${number}` | `fx${number}`;
+export type Sel = number | "main" | `g${number}` | `fx${number}` | `a${number}`;
 
 export interface Challenge {
   id: string;
