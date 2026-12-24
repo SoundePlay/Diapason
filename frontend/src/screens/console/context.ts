@@ -12,7 +12,7 @@ export interface ConsoleValue {
   phone: boolean;
   own: boolean;
   playback: Playback;
-  playing: boolean;
+  solo: number | null;
 }
 
 export const ConsoleContext = createContext<ConsoleValue | null>(null);

@@ -42,6 +42,14 @@ export class Mixer {
     this.strips.forEach((s, i) => s.play(buffers[i], when, this.wrap(offset + (shifts[i] ?? 0))));
   }
 
+  playOne(i: number, buffer: AudioBuffer, from: number) {
+    this.stop();
+    const when = this.ctx.currentTime + 0.05;
+    this.duration = buffer.duration;
+    this.startedAt = when - from;
+    this.strips[i].play(buffer, when, this.wrap(from));
+  }
+
   moveTrack(i: number, buffer: AudioBuffer, shift: number) {
     const when = this.ctx.currentTime + 0.05;
     this.strips[i].play(buffer, when, this.wrap(when - this.startedAt + shift));

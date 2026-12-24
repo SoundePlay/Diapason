@@ -50,7 +50,7 @@ export function useConsoleState() {
   }
 
   return {
-    value: { mix, actions, sel, pick, phone, own: !!ownTracks.own, playback, playing: transport.playing },
+    value: { mix, actions, sel, pick, phone, own: !!ownTracks.own, playback, solo: transport.solo },
     transport,
     ownTracks,
     challenge,

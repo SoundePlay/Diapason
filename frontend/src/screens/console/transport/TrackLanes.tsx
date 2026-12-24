@@ -62,7 +62,7 @@ interface TrackLanesProps {
   buffers: AudioBuffer[] | null;
   duration: number;
   shifts: number[];
-  heard: number | null;
+  solo: number | null;
   disabled: boolean;
   onPlay: (i: number) => void;
   now: (i: number) => number;
@@ -70,7 +70,7 @@ interface TrackLanesProps {
   onSync: (i: number) => void;
 }
 
-export function TrackLanes({ names, buffers, duration, shifts, heard, disabled, onPlay, now, onSeek, onSync }: TrackLanesProps) {
+export function TrackLanes({ names, buffers, duration, shifts, solo, disabled, onPlay, now, onSeek, onSync }: TrackLanesProps) {
   return (
     <section className="cs-section lanes" aria-label="Lecture piste par piste">
       <header className="cs-head">
@@ -83,7 +83,7 @@ export function TrackLanes({ names, buffers, duration, shifts, heard, disabled, 
           buffer={buffers?.[i]}
           duration={duration}
           shifted={!!shifts[i]}
-          playing={heard === i}
+          playing={solo === i}
           disabled={disabled}
           onPlay={() => onPlay(i)}
           now={() => now(i)}
@@ -91,7 +91,7 @@ export function TrackLanes({ names, buffers, duration, shifts, heard, disabled, 
           onSync={() => onSync(i)}
         />
       ))}
-      <p className="lanes-help">▶ joue une piste seule. Un clic sur une onde, ou une durée tapée à droite, déplace cette piste seule. La barre du haut remet toutes les pistes au même instant.</p>
+      <p className="lanes-help">▶ joue une piste seule, les autres ne bougent pas. Un clic sur une onde, ou une durée tapée à droite, déplace cette piste seule. La barre du haut remet toutes les pistes au même instant.</p>
     </section>
   );
 }
