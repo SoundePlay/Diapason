@@ -3,6 +3,7 @@ import type { MixState } from "../audio/Mixer";
 import { headroomDb, pairPans, samplesPerTrack, trackName } from "../audio/userTracks";
 import { effectiveFaderDb, isMuted } from "../audio/Mixer";
 import { sameTracks, tapTempoMs } from "./consoleModules";
+import { revive } from "./consoleStore";
 
 const strip = (m: MixState, i: number, patch: object) => ({
   ...m,
@@ -72,3 +73,10 @@ if (!isMuted(grouped, 0) || isMuted(grouped, 1)) throw new Error("mute group");
 if (effectiveFaderDb(grouped, 0) !== -60 || effectiveFaderDb(grouped, 1) !== 0) throw new Error("mute group fader");
 if (tapTempoMs([0]) !== null || tapTempoMs([0, 500, 1000]) !== 500 || tapTempoMs([0, 9000, 9400]) !== 400) throw new Error("tap tempo");
 if (!sameTracks(INITIAL_MIX, grouped) || sameTracks(INITIAL_MIX, { ...grouped, channels: grouped.channels.slice(1) })) throw new Error("scene tracks");
+
+const old = JSON.parse(JSON.stringify(INITIAL_MIX));
+old.channels[0].strip.faderDb = -7;
+delete old.channels[0].strip.comp.key;
+const back = revive(old, INITIAL_MIX);
+if (back.channels[0].strip.faderDb !== -7 || back.channels[0].strip.comp.key !== -1) throw new Error("saved mix");
+if (revive({ ...old, channels: old.channels.slice(1) }, INITIAL_MIX).channels !== INITIAL_MIX.channels) throw new Error("saved mix of other tracks");

@@ -110,6 +110,8 @@ export class Mixer {
   private monitor: GainNode;
   private tap: AudioNode | null = null;
   private probed: ChannelStrip | null = null;
+  private startedAt = 0;
+  private duration = 0;
 
   constructor(private ctx: AudioContext, state: MixState) {
     this.mainOut = ctx.createGain();
@@ -128,9 +130,16 @@ export class Mixer {
     this.apply(state);
   }
 
-  play(buffers: AudioBuffer[]) {
+  play(buffers: AudioBuffer[], from = 0) {
     const when = this.ctx.currentTime + 0.05;
-    this.strips.forEach((s, i) => s.play(buffers[i], when));
+    this.duration = buffers[0].duration;
+    const offset = from % this.duration;
+    this.startedAt = when - offset;
+    this.strips.forEach((s, i) => s.play(buffers[i], when, offset));
+  }
+
+  get position() {
+    return Math.max(0, this.ctx.currentTime - this.startedAt) % this.duration;
   }
 
   stop() {

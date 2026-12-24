@@ -30,7 +30,7 @@ export function headroomDb(tracks: { data: Float32Array[]; pan: number }[], leng
   return peak > 0.89 ? Math.floor(-1 - 20 * Math.log10(peak)) : 0;
 }
 
-export async function decodeTracks(ctx: AudioContext, files: File[]) {
+export async function decodeTracks(ctx: BaseAudioContext, files: File[]) {
   const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const cap = samplesPerTrack(Math.min(sorted.length, MAX_TRACKS));
   const tracks: { name: string; data: Float32Array<ArrayBuffer>[] }[] = [];

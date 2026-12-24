@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Check, Lightbulb, Play, RotateCcw, Square, X } from "lucide-react";
+import { ArrowLeft, Check, Lightbulb, Pause, Play, RotateCcw, X } from "lucide-react";
 import { useAudioEngine } from "../audio/useAudioEngine";
 import {
   isMuted,
@@ -14,7 +14,7 @@ import {
   type Route,
 } from "../audio/Mixer";
 import { getScenes, MODULES, sameTracks, saveScene, tapTempoMs, type ModuleKey } from "./consoleModules";
-import { renderTracks, TRACK_BPM } from "../audio/tracks";
+import { renderTracks, TRACK_BPM, TRACK_SECONDS } from "../audio/tracks";
 import { FX_TYPES, type FxParams, type FxType } from "../audio/Fx";
 import { CHALLENGES, INITIAL_MIX, mixFor, type Sel } from "./consoleChallenges";
 import { decodeTracks } from "../audio/userTracks";
@@ -39,6 +39,9 @@ import {
   type StripState,
 } from "../audio/ChannelStrip";
 import { Knob } from "../components/Knob";
+import { deleteFiles, forgetMix, lastSource, loadFiles, revive, saveFiles, savedMix, saveMix, saveSource } from "./consoleStore";
+import { Transport } from "./Transport";
+import { useFrame, useTick } from "./useTick";
 
 const db = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)} dB`;
 const hz = (v: number) =>
@@ -49,35 +52,6 @@ const ms = (v: number) =>
   v < 0.01 ? `${(v * 1000).toFixed(1)} ms` : `${Math.round(v * 1000)} ms`;
 const BAND_NAMES = ["LF", "LM", "HM", "HF"];
 const geqLabel = (f: number) => (f >= 1000 ? `${f / 1000}k` : `${f}`);
-
-const tickers = new Set<() => void>();
-let raf = 0;
-let lastTick = 0;
-function tick(now: number) {
-  raf = requestAnimationFrame(tick);
-  if (now - lastTick < 30) return;
-  lastTick = now;
-  tickers.forEach((f) => f());
-}
-
-function useTick(fn: () => void) {
-  const latest = useRef(fn);
-  latest.current = fn;
-  useEffect(() => {
-    const f = () => latest.current();
-    f();
-    tickers.add(f);
-    if (tickers.size === 1) raf = requestAnimationFrame(tick);
-    return () => {
-      tickers.delete(f);
-      if (!tickers.size) cancelAnimationFrame(raf);
-    };
-  }, []);
-}
-function useFrame() {
-  const [, setTick] = useState(0);
-  useTick(() => setTick((t) => t + 1));
-}
 
 function LevelMeter({ label, read }: { label: string; read: () => number }) {
   const root = useRef<HTMLDivElement>(null);
@@ -510,7 +484,7 @@ const TEMPO_NOTES: [string, number][] = [["1/4", 1], ["1/8 pointée", 0.75], ["1
 
 export function ConsolePage() {
   const engine = useAudioEngine();
-  const [mix, setMix] = useState<MixState>(INITIAL_MIX);
+  const [mix, setMix] = useState<MixState>(() => savedMix("demo", INITIAL_MIX));
   const [sel, setSel] = useState<Sel>(0);
   const [playing, setPlaying] = useState(false);
   const [challenge, setChallenge] = useState<number | null>(null);
@@ -527,28 +501,44 @@ export function ConsolePage() {
   const taps = useRef<number[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [stored, setStored] = useState(false);
+  const position = useRef(0);
+  const restored = useRef(false);
 
-  function swapTracks(buffers: AudioBuffer[] | null, next: typeof own) {
+  function swapTracks(buffers: AudioBuffer[] | null, next: typeof own, nextMix: MixState) {
     engine.dispose();
     mixer.current = null;
     tracks.current = buffers;
+    position.current = 0;
+    saveSource(next ? "own" : "demo");
     setPlaying(false);
     setOwn(next);
     setChallenge(null);
     setSel(0);
     setBank(0);
-    setMix(next?.mix ?? INITIAL_MIX);
+    setMix(nextMix);
   }
 
-  async function openFiles(list: FileList | null) {
-    if (!list?.length) return;
-    const files = [...list];
+  async function openFiles(files: File[], fresh: boolean) {
+    if (!files.length) return;
     setLoading(true);
     setLoadError("");
     try {
-      const { tracks: found, mainDb, buffers, ...info } = await decodeTracks(await engine.ensureContext(), files);
-      if (found.length) swapTracks(buffers, { mix: mixFor(found, mainDb), ...info });
-      else setLoadError("Aucun fichier audio lisible. Choisis des fichiers WAV (décompresse d'abord le ZIP).");
+      const { tracks: found, mainDb, buffers, ...info } = await decodeTracks(new OfflineAudioContext(1, 1, 48000), files);
+      if (!found.length) {
+        setLoadError("Aucun fichier audio lisible. Choisis des fichiers WAV (décompresse d'abord le ZIP).");
+        return;
+      }
+      const flat = mixFor(found, mainDb);
+      swapTracks(buffers, { mix: flat, ...info }, fresh ? flat : savedMix("own", flat));
+      if (!fresh) return;
+      try {
+        await saveFiles(files);
+        setStored(true);
+      } catch {
+        setStored(false);
+        setLoadError("Pas assez de place dans le navigateur : ces pistes seront perdues en quittant la page.");
+      }
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : "Chargement impossible");
     } finally {
@@ -556,11 +546,41 @@ export function ConsolePage() {
     }
   }
 
+  async function reopen() {
+    const files = await loadFiles().catch(() => undefined);
+    if (files) await openFiles(files, false);
+  }
+
+  async function removeTracks() {
+    if (!window.confirm("Supprimer tes pistes et leurs réglages de ce navigateur ?")) return;
+    await deleteFiles();
+    forgetMix("own");
+    setStored(false);
+    if (own) swapTracks(null, null, savedMix("demo", INITIAL_MIX));
+  }
+
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    void loadFiles()
+      .then((files) => {
+        if (!files) return;
+        setStored(true);
+        if (lastSource() === "own") void openFiles(files, false);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (challenge === null) saveMix(own ? "own" : "demo", mix);
+  }, [mix, own, challenge]);
+
   useEffect(() => mixer.current?.apply(mix), [mix]);
   useEffect(() => () => mixer.current?.stop(), []);
 
   async function togglePlay() {
     if (playing) {
+      position.current = mixer.current?.position ?? 0;
       mixer.current?.stop();
       setPlaying(false);
       return;
@@ -569,15 +589,22 @@ export function ConsolePage() {
     mixer.current ??= new Mixer(ctx, mix);
     mixer.current.probe(selStrip(mixer.current));
     tracks.current ??= await renderTracks();
-    mixer.current.play(tracks.current);
+    mixer.current.play(tracks.current, position.current);
     setPlaying(true);
+  }
+
+  const duration = tracks.current?.[0]?.duration ?? TRACK_SECONDS;
+  const now = () => (playing && mixer.current ? mixer.current.position : position.current);
+  function seek(to: number) {
+    position.current = Math.min(Math.max(to, 0), duration - 0.05);
+    if (playing) mixer.current?.play(tracks.current!, position.current);
   }
 
   function loadChallenge(i: number | null) {
     setChallenge(i);
     setChecked(false);
     setHint(false);
-    if (i === null) return;
+    if (i === null) return setMix(savedMix("demo", INITIAL_MIX));
     setMix(CHALLENGES[i].setup(INITIAL_MIX));
     setSel(CHALLENGES[i].sel);
   }
@@ -749,14 +776,24 @@ export function ConsolePage() {
             accept="audio/*,.wav"
             disabled={loading}
             onChange={(e) => {
-              void openFiles(e.target.files);
+              void openFiles([...(e.target.files ?? [])], true);
               e.target.value = "";
             }}
           />
         </label>
         {own && (
-          <button type="button" className="btn-secondary" onClick={() => swapTracks(null, null)}>
-            Revenir aux pistes de démo
+          <button type="button" className="btn-secondary" onClick={() => swapTracks(null, null, savedMix("demo", INITIAL_MIX))}>
+            Pistes de démo
+          </button>
+        )}
+        {!own && stored && (
+          <button type="button" className="btn-secondary" disabled={loading} onClick={() => void reopen()}>
+            Mes pistes
+          </button>
+        )}
+        {stored && (
+          <button type="button" className="btn-secondary" disabled={loading} onClick={() => void removeTracks()}>
+            Supprimer mes pistes
           </button>
         )}
         {own ? (
@@ -841,15 +878,16 @@ export function ConsolePage() {
       )}
 
       <div className="panel-row console-sources">
-        <button type="button" className={`panel-btn${playing ? " active" : ""}`} onClick={() => void togglePlay()}>
-          {playing ? <Square className="icon" size={16} /> : <Play className="icon" size={16} />}
-          {playing ? "Stop" : "Lecture multipiste"}
+        <button type="button" className={`panel-btn${playing ? " active" : ""}`} disabled={loading} onClick={() => void togglePlay()}>
+          {playing ? <Pause className="icon" size={16} /> : <Play className="icon" size={16} />}
+          {playing ? "Pause" : "Lecture multipiste"}
         </button>
         <button type="button" className="panel-btn console-reset" onClick={() => (ch ? loadChallenge(challenge) : setMix(own?.mix ?? INITIAL_MIX))}>
           <RotateCcw className="icon" size={16} />
           Tout remettre à zéro
         </button>
       </div>
+      <Transport duration={duration} now={now} onSeek={seek} />
 
       <div className="mx-tools">
         <span className="knob-label">PAFL</span>
@@ -899,7 +937,7 @@ export function ConsolePage() {
                 disabled={!storing && !usable}
                 onClick={() => {
                   if (storing) setScenes(saveScene(slot, mix));
-                  else if (scene) setMix({ ...scene, listen: null });
+                  else if (scene) setMix({ ...revive(scene, mix), afl: scene.afl, listen: null });
                   setStoring(false);
                 }}
               >
