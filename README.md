@@ -61,7 +61,11 @@ Les modules 1 à 4 ont besoin d'une vraie banque de samples (voir `frontend/publ
 
 ## Mises à jour des dépendances
 
-[Dependabot](.github/dependabot.yml) ouvre les PR de mise à jour : chaque lundi pour les paquets du site et les GitHub Actions, chaque mois pour le devcontainer. Chaque PR est vérifiée par la [CI](.github/workflows/ci.yml).
+Le workflow [Renovate](.github/workflows/renovate.yml) tourne chaque lundi avec les règles de [`renovate.json`](renovate.json). Il garde au plus 3 PR ouvertes, rangées par type : critiques (failles), majeures, mineures et correctifs. Une nouvelle version de TypeScript, Node.js ou Go ouvre un ticket au lieu d'une PR.
+
+Il faut un secret `RENOVATE_TOKEN` dans *Settings → Secrets and variables → Actions* : un token GitHub classique avec les droits `repo` et `workflow`. Activer aussi *Dependabot alerts* dans *Settings → Advanced Security* pour les failles.
+
+Chaque PR est vérifiée par la [CI](.github/workflows/ci.yml).
 
 ## Déploiement Cloudflare Pages
 
