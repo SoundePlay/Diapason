@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Check, Lightbulb, Pause, Play, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, Check, Lightbulb, RotateCcw, X } from "lucide-react";
 import { useAudioEngine } from "../audio/useAudioEngine";
 import {
   isMuted,
@@ -34,14 +34,15 @@ import {
   DEFAULT_STRIP,
   FADER_MIN_DB,
   GEQ_FREQS,
-  stripResponseDb,
   type EqBandState,
   type StripState,
 } from "../audio/ChannelStrip";
 import { Knob } from "../components/Knob";
 import { deleteFiles, forgetMix, lastSource, loadFiles, revive, saveFiles, savedMix, saveMix, saveSource } from "./consoleStore";
-import { Transport } from "./Transport";
-import { useFrame, useTick } from "./useTick";
+import { TrackLanes, Transport } from "./Transport";
+import { EqGraph } from "./EqGraph";
+import { Sheet, usePhone } from "./Sheet";
+import { useFrame, useTick, useVisibleTick } from "./useTick";
 
 const db = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)} dB`;
 const hz = (v: number) =>
@@ -50,7 +51,7 @@ const hz = (v: number) =>
     : `${Math.round(v)} Hz`;
 const ms = (v: number) =>
   v < 0.01 ? `${(v * 1000).toFixed(1)} ms` : `${Math.round(v * 1000)} ms`;
-const BAND_NAMES = ["LF", "LM", "HM", "HF"];
+const BAND_NAMES = ["LF · grave", "LM · bas médium", "HM · haut médium", "HF · aigu"];
 const geqLabel = (f: number) => (f >= 1000 ? `${f / 1000}k` : `${f}`);
 
 function LevelMeter({ label, read }: { label: string; read: () => number }) {
@@ -58,15 +59,18 @@ function LevelMeter({ label, read }: { label: string; read: () => number }) {
   const fill = useRef<HTMLDivElement>(null);
   const clip = useRef<HTMLDivElement>(null);
   const held = useRef(-60);
-  useTick(() => {
+  const shown = useRef(-1);
+  useVisibleTick(root, () => {
+    if (!fill.current || !clip.current) return;
     held.current = Math.max(read(), held.current - 0.8, -60);
-    if (!root.current || !fill.current || !clip.current) return;
-    root.current.title = `${label} : ${held.current.toFixed(1)} dBFS`;
-    fill.current.style.height = `${Math.min(100, ((held.current + 60) / 60) * 100)}%`;
+    const level = Math.round(Math.min(100, ((held.current + 60) / 60) * 100));
+    if (level === shown.current) return;
+    shown.current = level;
+    fill.current.style.setProperty("--off", `${100 - level}%`);
     clip.current.hidden = held.current < -0.1;
   });
   return (
-    <div className="lvl" ref={root}>
+    <div className="lvl" ref={root} onPointerEnter={(e) => (e.currentTarget.title = `${label} : ${held.current.toFixed(1)} dBFS`)}>
       <div className="lvl-bar">
         <div className="lvl-fill" ref={fill} />
         <div className="lvl-clip" ref={clip} hidden />
@@ -77,124 +81,28 @@ function LevelMeter({ label, read }: { label: string; read: () => number }) {
 }
 
 function GrMeter({ read }: { read: () => number }) {
-  useFrame();
-  const gr = Math.min(0, read());
+  const fill = useRef<HTMLDivElement>(null);
+  const text = useRef<HTMLSpanElement>(null);
+  useTick(() => {
+    if (!fill.current || !text.current) return;
+    const gr = Math.min(0, read());
+    const shown = `${gr.toFixed(1)} dB`;
+    if (shown === text.current.textContent) return;
+    text.current.textContent = shown;
+    fill.current.style.transform = `scaleX(${Math.min(1, -gr / 24)})`;
+  });
   return (
     <div className="gr">
       <span className="knob-label">GR</span>
       <div className="gr-bar">
-        <div
-          className="gr-fill"
-          style={{ width: `${Math.min(100, (-gr / 24) * 100)}%` }}
-        />
+        <div className="gr-fill" ref={fill} />
       </div>
-      <span className="knob-value-text">{gr.toFixed(1)} dB</span>
+      <span className="knob-value-text" ref={text} />
     </div>
   );
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const fracX = (f: number) => Math.log(f / 20) / Math.log(1000);
-const fracY = (d: number) => 0.5 - clamp(d, -18, 18) / 18 * (56 / 120);
-
-function EqGraph({
-  state,
-  onBand,
-  onHpf,
-  rta,
-}: {
-  state: StripState;
-  onBand: (i: number, patch: Partial<EqBandState>) => void;
-  onHpf: (freqHz: number) => void;
-  rta: AnalyserNode | null;
-}) {
-  const freqs = useMemo(() => Float32Array.from({ length: 200 }, (_, i) => 20 * Math.pow(1000, i / 199)), []);
-  const resp = stripResponseDb(state, freqs);
-  const wrap = useRef<HTMLDivElement>(null);
-  const drag = useRef<number | "hpf" | null>(null);
-  const path = Array.from(freqs, (f, i) => `${i ? "L" : "M"}${(fracX(f) * 400).toFixed(1)} ${(fracY(resp[i]) * 120).toFixed(1)}`).join(" ");
-
-  function onMove(e: PointerEvent<HTMLDivElement>) {
-    if (drag.current === null || !wrap.current) return;
-    const r = wrap.current.getBoundingClientRect();
-    const px = clamp((e.clientX - r.left) / r.width, 0, 1);
-    const py = clamp((e.clientY - r.top) / r.height, 0, 1);
-    const freqHz = Math.round(20 * Math.pow(1000, px));
-    if (drag.current === "hpf") return onHpf(Math.min(freqHz, 1000));
-    const gainDb = clamp(Math.round(((0.5 - py) / (56 / 120)) * 18 * 2) / 2, -18, 18);
-    onBand(drag.current, { freqHz, gainDb });
-  }
-
-  const nodes = [
-    { key: "hpf" as const, label: "HPF", f: state.hpf.freqHz, d: -3, on: state.hpf.on, reset: () => onHpf(80) },
-    ...state.eq.bands.map((b, i) => ({
-      key: i,
-      label: BAND_NAMES[i],
-      f: b.freqHz,
-      d: b.gainDb,
-      on: state.eq.on,
-      reset: () => onBand(i, { gainDb: 0, freqHz: DEFAULT_STRIP.eq.bands[i].freqHz }),
-    })),
-  ];
-
-  return (
-    <div className="eq-graph" ref={wrap}>
-      {rta && <Rta analyser={rta} />}
-      <svg viewBox="0 0 400 120" preserveAspectRatio="none" role="img" aria-label="Courbe de réponse HPF + EQ">
-        {[100, 1000, 10000].map((f) => (
-          <line key={f} x1={fracX(f) * 400} x2={fracX(f) * 400} y1="0" y2="120" className="eq-grid" />
-        ))}
-        {[12, -12].map((d) => (
-          <line key={d} x1="0" x2="400" y1={fracY(d) * 120} y2={fracY(d) * 120} className="eq-grid eq-grid--minor" />
-        ))}
-        <line x1="0" x2="400" y1="60" y2="60" className="eq-grid" />
-        <path d={path} className="eq-path" />
-      </svg>
-      {[["100", 100], ["1k", 1000], ["10k", 10000]].map(([t, f]) => (
-        <span key={t} className="eq-tick" style={{ left: `${fracX(f as number) * 100}%` }}>{t}</span>
-      ))}
-      {[["+12", 12], ["−12", -12]].map(([t, d]) => (
-        <span key={t} className="eq-tick eq-tick--db" style={{ top: `${fracY(d as number) * 100}%` }}>{t}</span>
-      ))}
-      {nodes.map((n) => (
-        <div
-          key={n.key}
-          aria-hidden="true"
-          title={n.label}
-          className={`eq-node${n.key === "hpf" ? " eq-node--hpf" : ""}${n.on ? "" : " eq-node--off"}`}
-          style={{ left: `${fracX(n.f) * 100}%`, top: `${fracY(n.d) * 100}%` }}
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            drag.current = n.key;
-          }}
-          onPointerMove={onMove}
-          onPointerUp={() => (drag.current = null)}
-          onDoubleClick={n.reset}
-        >
-          {n.key === "hpf" ? "H" : (n.key as number) + 1}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Rta({ analyser }: { analyser: AnalyserNode }) {
-  useFrame();
-  const bins = useRef(new Float32Array(analyser.frequencyBinCount));
-  analyser.getFloatFrequencyData(bins.current);
-  const hzPerBin = analyser.context.sampleRate / analyser.fftSize;
-  const pts = Array.from({ length: 120 }, (_, i) => {
-    const f = 20 * Math.pow(1000, i / 119);
-    const d = bins.current[Math.min(bins.current.length - 1, Math.round(f / hzPerBin))];
-    const y = 120 - clamp((d + 100) / 80, 0, 1) * 120;
-    return `L${(fracX(f) * 400).toFixed(1)} ${y.toFixed(1)}`;
-  });
-  return (
-    <svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
-      <path d={`M0 120 ${pts.join(" ")} L400 120 Z`} className="eq-rta" />
-    </svg>
-  );
-}
 
 const DYN_MIN = -60;
 const dynFrac = (d: number) => clamp((d - DYN_MIN) / -DYN_MIN, 0, 1);
@@ -400,10 +308,10 @@ function MuteButton({ on, label, onClick }: { on: boolean; label: string; onClic
   );
 }
 
-function SelButton({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+function SelButton({ on, label, text = "Sel", onClick }: { on: boolean; label: string; text?: string; onClick: () => void }) {
   return (
-    <button type="button" className={`mx-btn${on ? " active" : ""}`} aria-pressed={on} aria-label={`Sel ${label}`} onClick={onClick}>
-      Sel
+    <button type="button" className={`mx-btn mx-sel${on ? " active" : ""}`} aria-pressed={on} aria-label={`Sel ${label}`} onClick={onClick}>
+      {text}
     </button>
   );
 }
@@ -503,13 +411,24 @@ export function ConsolePage() {
   const [loadError, setLoadError] = useState("");
   const [stored, setStored] = useState(false);
   const position = useRef(0);
+  const [shifts, setShifts] = useState<number[]>([]);
+  const [focus, setFocus] = useState<number | null>(null);
+  const [sheet, setSheet] = useState<"voice" | "lanes" | "table" | null>(null);
+  const phone = usePhone();
   const restored = useRef(false);
+  const unsaved = useRef<(() => void) | null>(null);
+  const flush = () => {
+    unsaved.current?.();
+    unsaved.current = null;
+  };
 
   function swapTracks(buffers: AudioBuffer[] | null, next: typeof own, nextMix: MixState) {
+    flush();
     engine.dispose();
     mixer.current = null;
     tracks.current = buffers;
     position.current = 0;
+    setShifts([]);
     saveSource(next ? "own" : "demo");
     setPlaying(false);
     setOwn(next);
@@ -553,6 +472,7 @@ export function ConsolePage() {
 
   async function removeTracks() {
     if (!window.confirm("Supprimer tes pistes et leurs réglages de ce navigateur ?")) return;
+    flush();
     await deleteFiles();
     forgetMix("own");
     setStored(false);
@@ -572,8 +492,19 @@ export function ConsolePage() {
   }, []);
 
   useEffect(() => {
-    if (challenge === null) saveMix(own ? "own" : "demo", mix);
+    if (challenge !== null) return;
+    unsaved.current = () => saveMix(own ? "own" : "demo", mix);
+    const timer = setTimeout(flush, 400);
+    return () => clearTimeout(timer);
   }, [mix, own, challenge]);
+
+  useEffect(() => {
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
 
   useEffect(() => mixer.current?.apply(mix), [mix]);
   useEffect(() => () => mixer.current?.stop(), []);
@@ -589,18 +520,29 @@ export function ConsolePage() {
     mixer.current ??= new Mixer(ctx, mix);
     mixer.current.probe(selStrip(mixer.current));
     tracks.current ??= await renderTracks();
-    mixer.current.play(tracks.current, position.current);
+    mixer.current.play(tracks.current, position.current, shifts);
     setPlaying(true);
   }
 
   const duration = tracks.current?.[0]?.duration ?? TRACK_SECONDS;
   const now = () => (playing && mixer.current ? mixer.current.position : position.current);
+  const within = (to: number) => Math.min(Math.max(to, 0), duration - 0.05);
+  const trackNow = (i: number) => {
+    const t = (now() + (shifts[i] ?? 0)) % duration;
+    return t < 0 ? t + duration : t;
+  };
   function seek(to: number) {
-    position.current = Math.min(Math.max(to, 0), duration - 0.05);
+    position.current = within(to);
+    setShifts([]);
     if (playing) mixer.current?.play(tracks.current!, position.current);
+  }
+  function shiftTrack(i: number, shift: number) {
+    setShifts(mix.channels.map((_, j) => (j === i ? (Math.abs(shift) < 0.05 ? 0 : shift) : (shifts[j] ?? 0))));
+    if (playing) mixer.current?.moveTrack(i, tracks.current![i], shift);
   }
 
   function loadChallenge(i: number | null) {
+    flush();
     setChallenge(i);
     setChecked(false);
     setHint(false);
@@ -682,6 +624,61 @@ export function ConsolePage() {
       onClick={() => setMix((m) => ({ ...m, listen: m.listen === target ? null : target }))}
     >
       PAFL
+    </button>
+  );
+  const pick = (next: Sel) => {
+    setSel(next);
+    if (phone) setSheet("voice");
+  };
+  const sheetFor = { phone, onClose: () => setSheet(null) };
+  const routing = (i: number) => {
+    const c = mix.channels[i];
+    return (
+      <>
+        <select
+          className="mx-route"
+          aria-label={`Routing ${c.name}`}
+          value={c.route}
+          onChange={(e) => setChannel(i, { route: e.target.value as Route })}
+        >
+          {(Object.keys(ROUTE_LABEL) as Route[]).map((r) => (
+            <option key={r} value={r}>
+              {ROUTE_LABEL[r]}
+            </option>
+          ))}
+        </select>
+        <div className="mx-dcas">
+          {c.dcas.map((on, d) => (
+            <button
+              key={d}
+              type="button"
+              className={`mx-dca${on ? " active" : ""}`}
+              aria-pressed={on}
+              aria-label={`${c.name} dans ${mix.dcas[d].name}`}
+              title={mix.dcas[d].name}
+              onClick={() => setChannel(i, { dcas: c.dcas.map((x, k) => (k === d ? !x : x)) })}
+            >
+              {d + 1}
+            </button>
+          ))}
+        </div>
+        <Knob
+          label="Pan"
+          value={c.strip.pan}
+          min={-1}
+          max={1}
+          step={0.01}
+          bipolar
+          defaultValue={0}
+          format={fmtPan}
+          onChange={(pan) => setChannel(i, { strip: { ...c.strip, pan } })}
+        />
+      </>
+    );
+  };
+  const listening = listenName && (
+    <button type="button" className="cs-in active" onClick={() => setMix((m) => ({ ...m, listen: null }))}>
+      Tu écoutes : {listenName} — revenir au Main
     </button>
   );
   const read = (f: (s: ChannelStrip) => number, idle = -60) =>
@@ -877,18 +874,29 @@ export function ConsolePage() {
       </section>
       )}
 
-      <div className="panel-row console-sources">
-        <button type="button" className={`panel-btn${playing ? " active" : ""}`} disabled={loading} onClick={() => void togglePlay()}>
-          {playing ? <Pause className="icon" size={16} /> : <Play className="icon" size={16} />}
-          {playing ? "Pause" : "Lecture multipiste"}
-        </button>
-        <button type="button" className="panel-btn console-reset" onClick={() => (ch ? loadChallenge(challenge) : setMix(own?.mix ?? INITIAL_MIX))}>
-          <RotateCcw className="icon" size={16} />
-          Tout remettre à zéro
-        </button>
-      </div>
-      <Transport duration={duration} now={now} onSeek={seek} />
+      <Transport
+        buffers={tracks.current ?? []}
+        duration={duration}
+        now={now}
+        onSeek={seek}
+        playing={playing}
+        loading={loading}
+        onToggle={() => void togglePlay()}
+      >
+        {phone && (
+          <>
+            <button type="button" className="cs-in transport-open" onClick={() => setSheet("lanes")}>
+              Pistes
+            </button>
+            <button type="button" className="cs-in transport-open" onClick={() => setSheet("table")}>
+              Table
+            </button>
+          </>
+        )}
+      </Transport>
 
+      {phone && listening}
+      <Sheet {...sheetFor} open={sheet === "table"} title="Table">
       <div className="mx-tools">
         <span className="knob-label">PAFL</span>
         {([["PFL (avant fader)", false], ["AFL (après fader)", true]] as const).map(([label, afl]) => (
@@ -902,11 +910,7 @@ export function ConsolePage() {
             {label}
           </button>
         ))}
-        {listenName && (
-          <button type="button" className="cs-in active" onClick={() => setMix((m) => ({ ...m, listen: null }))}>
-            Tu écoutes : {listenName} — revenir au Main
-          </button>
-        )}
+        {listening}
         <div className="mx-set" role="group" aria-label="Groupes de mute">
           <span className="knob-label">Mute</span>
           {mix.muteGroups.map((on, g) => (
@@ -950,6 +954,10 @@ export function ConsolePage() {
           </button>
           <Help topic="scenes" />
         </div>
+        <button type="button" className="cs-in console-reset" onClick={() => (ch ? loadChallenge(challenge) : setMix(own?.mix ?? INITIAL_MIX))}>
+          <RotateCcw className="icon" size={13} />
+          Tout remettre à zéro
+        </button>
         {mix.channels.length > BANK && (
           <div className="mx-banks" role="group" aria-label="Banques de pistes">
             {Array.from({ length: Math.ceil(mix.channels.length / BANK) }, (_, b) => (
@@ -966,49 +974,13 @@ export function ConsolePage() {
           </div>
         )}
       </div>
+      </Sheet>
       <div className="mixer" role="group" aria-label="Table de mixage">
         {mix.channels.map((c, i) => Math.floor(i / BANK) === bank && (
           <div key={i} className={`mx-strip${sel === i ? " mx-strip--sel" : ""}`}>
-            <span className="mx-name" title={c.name}>{c.name}</span>
-            <SelButton on={sel === i} label={c.name} onClick={() => setSel(i)} />
-            <select
-              className="mx-route"
-              aria-label={`Routing ${c.name}`}
-              value={c.route}
-              onChange={(e) => setChannel(i, { route: e.target.value as Route })}
-            >
-              {(Object.keys(ROUTE_LABEL) as Route[]).map((r) => (
-                <option key={r} value={r}>
-                  {ROUTE_LABEL[r]}
-                </option>
-              ))}
-            </select>
-            <div className="mx-dcas">
-              {c.dcas.map((on, d) => (
-                <button
-                  key={d}
-                  type="button"
-                  className={`mx-dca${on ? " active" : ""}`}
-                  aria-pressed={on}
-                  aria-label={`${c.name} dans ${mix.dcas[d].name}`}
-                  title={mix.dcas[d].name}
-                  onClick={() => setChannel(i, { dcas: c.dcas.map((x, k) => (k === d ? !x : x)) })}
-                >
-                  {d + 1}
-                </button>
-              ))}
-            </div>
-            <Knob
-              label="Pan"
-              value={c.strip.pan}
-              min={-1}
-              max={1}
-              step={0.01}
-              bipolar
-              defaultValue={0}
-              format={fmtPan}
-              onChange={(pan) => setChannel(i, { strip: { ...c.strip, pan } })}
-            />
+            {!phone && <span className="mx-name" title={c.name}>{c.name}</span>}
+            <SelButton on={sel === i} label={c.name} text={phone ? c.name : undefined} onClick={() => pick(i)} />
+            {!phone && routing(i)}
             <div className="mx-pair">
               <MuteButton on={isMuted(mix, i)} label={c.name} onClick={() => setChannel(i, { mute: !c.mute })} />
               <button
@@ -1021,7 +993,7 @@ export function ConsolePage() {
                 Solo
               </button>
             </div>
-            {pafl(i, c.name)}
+            {!phone && pafl(i, c.name)}
             <MixFader
               label={c.name}
               value={c.strip.faderDb}
@@ -1035,13 +1007,13 @@ export function ConsolePage() {
           <div key={`g${i}`} className={`mx-strip mx-strip--bus${sel === `g${i}` ? " mx-strip--sel" : ""}`}>
             <span className="mx-kind">Grp {i + 1}</span>
             <Help topic="group" />
-            <span className="mx-name">{g.name}</span>
+            {!phone && <span className="mx-name">{g.name}</span>}
             <span className="mx-members">
               {mix.channels.filter((c) => c.route === `g${i + 1}`).map((c) => c.name).join(", ") || "—"}
             </span>
-            <SelButton on={sel === `g${i}`} label={g.name} onClick={() => setSel(`g${i}`)} />
+            <SelButton on={sel === `g${i}`} label={g.name} text={phone ? g.name : undefined} onClick={() => pick(`g${i}`)} />
             <MuteButton on={g.mute} label={g.name} onClick={() => setBus("groups", i, { mute: !g.mute })} />
-            {pafl(`g${i}`, g.name)}
+            {!phone && pafl(`g${i}`, g.name)}
             <MixFader
               label={g.name}
               value={g.faderDb}
@@ -1054,13 +1026,13 @@ export function ConsolePage() {
         {mix.fx.map((f, i) => (
           <div key={`fx${i}`} className={`mx-strip mx-strip--bus${sel === `fx${i}` ? " mx-strip--sel" : ""}`}>
             <span className="mx-kind">FX {i + 1}</span>
-            <span className="mx-name">{f.name}</span>
+            {!phone && <span className="mx-name">{f.name}</span>}
             <span className="mx-members">
               {mix.channels.filter((c) => c.sends[i] > FADER_MIN_DB).map((c) => c.name).join(", ") || "—"}
             </span>
-            <SelButton on={sel === `fx${i}`} label={f.name} onClick={() => setSel(`fx${i}`)} />
+            <SelButton on={sel === `fx${i}`} label={f.name} text={phone ? f.name : undefined} onClick={() => pick(`fx${i}`)} />
             <MuteButton on={f.mute} label={f.name} onClick={() => setFx(i, { mute: !f.mute })} />
-            {pafl(`fx${i}`, f.name)}
+            {!phone && pafl(`fx${i}`, f.name)}
             <MixFader
               label={`retour ${f.name}`}
               value={f.faderDb}
@@ -1074,16 +1046,16 @@ export function ConsolePage() {
           <div key={`a${i}`} className={`mx-strip mx-strip--bus${sel === `a${i}` ? " mx-strip--sel" : ""}`}>
             <span className="mx-kind">Aux {i + 1}</span>
             <Help topic="aux" />
-            <span className="mx-name">{a.name}</span>
+            {!phone && <span className="mx-name">{a.name}</span>}
             <span className="mx-members">
               {mix.channels.filter((c) => c.aux[i] > FADER_MIN_DB).map((c) => c.name).join(", ") || "—"}
             </span>
-            <SelButton on={sel === `a${i}`} label={a.name} onClick={() => setSel(`a${i}`)} />
+            <SelButton on={sel === `a${i}`} label={a.name} text={phone ? a.name : undefined} onClick={() => pick(`a${i}`)} />
             <button type="button" className="mx-btn" aria-label={`${a.name} : avant ou après fader`} onClick={() => setAux(i, { post: !a.post })}>
               {a.post ? "Post" : "Pre"}
             </button>
             <MuteButton on={a.mute} label={a.name} onClick={() => setAux(i, { mute: !a.mute })} />
-            {pafl(`a${i}`, a.name)}
+            {!phone && pafl(`a${i}`, a.name)}
             <MixFader label={a.name} value={a.faderDb} onChange={(faderDb) => setAux(i, { faderDb })} meters={stereo((m) => m.auxes[i])} />
           </div>
         ))}
@@ -1103,9 +1075,9 @@ export function ConsolePage() {
 
         <div className={`mx-strip mx-strip--bus mx-strip--main${sel === "main" ? " mx-strip--sel" : ""}`}>
           <span className="mx-kind">Master</span>
-          <span className="mx-name">{mix.main.name}</span>
+          {!phone && <span className="mx-name">{mix.main.name}</span>}
           <span className="mx-members" />
-          <SelButton on={sel === "main"} label="Main" onClick={() => setSel("main")} />
+          <SelButton on={sel === "main"} label="Main" text={phone ? mix.main.name : undefined} onClick={() => pick("main")} />
           <MuteButton on={mix.main.mute} label="Main" onClick={() => setMix((m) => ({ ...m, main: { ...m.main, mute: !m.main.mute } }))} />
           <MixFader
             label="Main"
@@ -1116,6 +1088,14 @@ export function ConsolePage() {
         </div>
       </div>
 
+      <Sheet {...sheetFor} open={sheet === "voice"} title={selName}>
+      {phone && typeof sel === "number" && (
+        <div className="sheet-voice">
+          {routing(sel)}
+          {pafl(sel, selName)}
+        </div>
+      )}
+      {phone && typeof sel === "string" && sel !== "main" && <div className="sheet-voice">{pafl(sel, selName)}</div>}
       <div className="mx-sel-head">
         <h2>
           {fxIdx !== null ? `Effet FX ${fxIdx + 1} : ${selName}` : `Traitement : ${selName}`}
@@ -1366,6 +1346,9 @@ export function ConsolePage() {
           {view === "eq" && (
           <Section title="EQ" help="eq" grow on={eq.on} onToggle={() => set("eq", { ...eq, on: !eq.on })}>
             <EqGraph
+              key={String(sel)}
+              focus={focus}
+              onFocus={setFocus}
               state={state}
               onBand={setBand}
               onHpf={(freqHz) => setState((s) => ({ ...s, hpf: { ...s.hpf, freqHz } }))}
@@ -1373,8 +1356,13 @@ export function ConsolePage() {
             />
             <div className="eq-grid-knobs">
               {eq.bands.map((b, i) => (
-                <div key={i} className="eq-col">
-                  <span className="eq-col-name">{BAND_NAMES[i]}</span>
+                <div
+                  key={i}
+                  className={`eq-col${focus === i ? " eq-col--focus" : ""}`}
+                  onPointerDown={() => setFocus(i)}
+                  onFocus={() => setFocus(i)}
+                >
+                  <span className="eq-col-name">{i + 1} · {BAND_NAMES[i]}</span>
                   <Knob
                     label="Gain"
                     value={b.gainDb}
@@ -1785,6 +1773,18 @@ export function ConsolePage() {
             </Section>
           )}
         </div>
+      </Sheet>
+      <Sheet {...sheetFor} open={sheet === "lanes"} title="Pistes">
+      <TrackLanes
+        names={mix.channels.map((c) => c.name)}
+        buffers={tracks.current}
+        duration={duration}
+        shifts={shifts}
+        now={trackNow}
+        onSeek={(i, to) => shiftTrack(i, within(to) - now())}
+        onSync={(i) => shiftTrack(i, 0)}
+      />
+      </Sheet>
     </div>
   );
 }

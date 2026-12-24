@@ -36,19 +36,25 @@ export async function decodeTracks(ctx: BaseAudioContext, files: File[]) {
   const tracks: { name: string; data: Float32Array<ArrayBuffer>[] }[] = [];
   const skipped: string[] = [];
   let cut = false;
-  for (const file of sorted) {
-    if (tracks.length === MAX_TRACKS) {
-      skipped.push(file.name);
-      continue;
-    }
-    try {
-      const buf = await ctx.decodeAudioData(await file.arrayBuffer());
-      const data = Array.from({ length: Math.min(2, buf.numberOfChannels) }, (_, c) => buf.getChannelData(c).slice(0, cap));
-      cut ||= buf.length > cap;
-      tracks.push({ name: trackName(file.name), data });
-    } catch {
-      skipped.push(file.name);
-    }
+  for (let i = 0; i < sorted.length; i += 4) {
+    const batch = sorted.slice(i, i + 4);
+    const decoded = await Promise.all(
+      batch.map(async (file) => {
+        if (tracks.length === MAX_TRACKS) return null;
+        try {
+          const buf = await ctx.decodeAudioData(await file.arrayBuffer());
+          const data = Array.from({ length: Math.min(2, buf.numberOfChannels) }, (_, c) => buf.getChannelData(c).slice(0, cap));
+          cut ||= buf.length > cap;
+          return { name: trackName(file.name), data };
+        } catch {
+          return null;
+        }
+      }),
+    );
+    decoded.forEach((track, k) => {
+      if (track && tracks.length < MAX_TRACKS) tracks.push(track);
+      else skipped.push(batch[k].name);
+    });
   }
   const length = Math.max(1, ...tracks.map((t) => t.data[0].length));
   const buffers = tracks.map((t) => {

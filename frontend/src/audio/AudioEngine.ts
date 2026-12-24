@@ -232,6 +232,7 @@ export interface Gate {
 }
 
 const GATE_WORKLET = `
+const DB = Math.LN10 / 20;
 registerProcessor("diapason-gate", class extends AudioWorkletProcessor {
   constructor(opts) {
     super();
@@ -248,17 +249,21 @@ registerProcessor("diapason-gate", class extends AudioWorkletProcessor {
     const floor = Math.pow(10, -(p.rangeDb ?? 80) / 20);
     const att = Math.exp(-1 / (sampleRate * Math.max(p.attackSec, 0.0005)));
     const rel = Math.exp(-1 / (sampleRate * Math.max(p.releaseSec, 0.0005)));
-    for (let i = 0; i < ins[0].length; i++) {
-      let level = 0;
-      for (let ch = 0; ch < key.length; ch++) level = Math.max(level, Math.abs(key[ch][i]));
+    const hold = p.holdSec * sampleRate, left = key[0], right = key[1], n = ins[0].length;
+    let env = this.env, held = this.hold, gain = floor;
+    for (let i = 0; i < n; i++) {
+      let level = Math.abs(left[i]);
+      if (right && Math.abs(right[i]) > level) level = Math.abs(right[i]);
       const above = level > thr;
-      if (above) this.hold = p.holdSec * sampleRate; else if (this.hold > 0) this.hold--;
-      const target = above || this.hold > 0 ? 1 : 0;
-      this.env = target + (this.env - target) * (target > this.env ? att : rel);
-      const gain = floor + (1 - floor) * this.env;
+      if (above) held = hold; else if (held > 0) held--;
+      const target = above || held > 0 ? 1 : 0;
+      env = target + (env - target) * (target > env ? att : rel);
+      if (env < 1e-6) env = 0;
+      gain = floor + (1 - floor) * env;
       for (let ch = 0; ch < outs.length; ch++) outs[ch][i] = ins[ch][i] * gain;
     }
-    if (++this.blocks % 8 === 0) this.port.postMessage(floor + (1 - floor) * this.env);
+    this.env = env; this.hold = held;
+    if (++this.blocks % 8 === 0) this.port.postMessage(gain);
     return true;
   }
 });
@@ -267,7 +272,7 @@ registerProcessor("diapason-comp", class extends AudioWorkletProcessor {
   constructor(opts) {
     super();
     this.p = opts.processorOptions;
-    this.ms = 0; this.g = 0; this.gSlow = 0; this.blocks = 0;
+    this.ms = 0; this.g = 0; this.gSlow = 0; this.gr = 0; this.blocks = 0;
     this.port.onmessage = (e) => Object.assign(this.p, e.data);
   }
   static gc(x, T, slope, W) {
@@ -287,27 +292,29 @@ registerProcessor("diapason-comp", class extends AudioWorkletProcessor {
     const slope = p.feedback ? -(p.ratio - 1) : 1 / p.ratio - 1;
     const makeup = Math.pow(10, p.makeupDb / 20), mix = p.mix;
     const linRel = p.linearReleaseDbPerSec / sampleRate;
+    const quiet = Math.pow(10, (p.thresholdDb - p.kneeDb / 2) / 20);
+    let g = this.g, gSlow = this.gSlow, ms = this.ms, gr = this.gr, last = NaN, scale = 1;
     for (let i = 0; i < n; i++) {
-      let peak = 0;
-      for (let ch = 0; ch < key.length; ch++) peak = Math.max(peak, Math.abs(key[ch][i]));
-      let lvl = peak;
-      if (p.rms) { this.ms = peak * peak + (this.ms - peak * peak) * rms; lvl = Math.sqrt(this.ms); }
-      let x = 20 * Math.log10(lvl + 1e-9);
-      if (p.feedback) x += this.g;
-      const target = this.constructor.gc(x, p.thresholdDb, slope, p.kneeDb);
-      if (target < this.g) this.g = target + (this.g - target) * att;
-      else if (linRel > 0) this.g = Math.min(target, this.g + linRel);
-      else this.g = target + (this.g - target) * rel;
-      let g = this.g;
+      let lvl = 0;
+      for (let ch = 0; ch < key.length; ch++) lvl = Math.max(lvl, Math.abs(key[ch][i]));
+      if (p.rms) { ms = lvl * lvl + (ms - lvl * lvl) * rms; if (ms < 1e-12) ms = 0; lvl = Math.sqrt(ms); }
+      let target = 0;
+      if (lvl > quiet) target = this.constructor.gc(20 * Math.log10(lvl + 1e-9) + (p.feedback ? g : 0), p.thresholdDb, slope, p.kneeDb);
+      if (target < g) g = target + (g - target) * att;
+      else if (linRel > 0) g = Math.min(target, g + linRel);
+      else g = target + (g - target) * rel;
+      if (g > -1e-4) g = 0;
+      gr = g;
       if (p.dual) {
-        this.gSlow = target + (this.gSlow - target) * (target < this.gSlow ? sAtt : sRel);
-        g = Math.min(g, this.gSlow);
+        gSlow = target + (gSlow - target) * (target < gSlow ? sAtt : sRel);
+        if (gSlow > -1e-4) gSlow = 0;
+        gr = Math.min(g, gSlow);
       }
-      const wet = Math.pow(10, g / 20) * makeup;
-      for (let ch = 0; ch < ins.length; ch++) outs[ch][i] = ins[ch][i] * (mix * wet + 1 - mix);
-      this.gr = g;
+      if (gr !== last) { last = gr; scale = mix * Math.exp(gr * DB) * makeup + 1 - mix; }
+      for (let ch = 0; ch < ins.length; ch++) outs[ch][i] = ins[ch][i] * scale;
     }
-    if (++this.blocks % 8 === 0) this.port.postMessage(this.gr);
+    this.g = g; this.gSlow = gSlow; this.ms = ms; this.gr = gr;
+    if (++this.blocks % 8 === 0) this.port.postMessage(gr);
     return true;
   }
 });
@@ -324,21 +331,26 @@ registerProcessor("diapason-dyneq", class extends AudioWorkletProcessor {
     if (!ins.length) return true;
     const p = this.p;
     const att = Math.exp(-1 / (sampleRate * 0.005)), rel = Math.exp(-1 / (sampleRate * 0.08));
+    const quiet = Math.pow(10, p.thresholdDb / 20);
+    let g = this.g;
     for (let i = 0; i < out.length; i++) {
       let peak = 0;
       for (let ch = 0; ch < ins.length; ch++) peak = Math.max(peak, Math.abs(ins[ch][i]));
-      const over = 20 * Math.log10(peak + 1e-9) - p.thresholdDb;
-      const target = -Math.min(p.rangeDb, Math.max(0, over * 0.75));
-      this.g = target + (this.g - target) * (target < this.g ? att : rel);
-      out[i] = this.g;
+      const target = peak > quiet ? -Math.min(p.rangeDb, Math.max(0, (20 * Math.log10(peak + 1e-9) - p.thresholdDb) * 0.75)) : 0;
+      g = target + (g - target) * (target < g ? att : rel);
+      if (g > -1e-4) g = 0;
+      out[i] = g;
     }
-    if (++this.blocks % 8 === 0) this.port.postMessage(this.g);
+    this.g = g;
+    if (++this.blocks % 8 === 0) this.port.postMessage(g);
     return true;
   }
 });
 
 const smooth = (sec) => (sec ? Math.exp(-1 / (sampleRate * Math.max(sec, 0.0001))) : 0);
 const follow = (env, x, att, rel) => x + (env - x) * (x > env ? att : rel);
+const FULL = Math.pow(10, 9 / 20);
+const part = (a, b) => (a <= b ? 0 : a >= b * FULL ? 1 : (20 * Math.log10(a / b)) / 9);
 
 registerProcessor("diapason-duck", class extends AudioWorkletProcessor {
   constructor(opts) {
@@ -352,16 +364,20 @@ registerProcessor("diapason-duck", class extends AudioWorkletProcessor {
     if (!ins.length) return true;
     const p = this.p, thr = Math.pow(10, p.thresholdDb / 20);
     const att = smooth(p.attackSec), rel = smooth(p.releaseSec), da = smooth(0.005), dr = smooth(0.05);
+    let env = this.env, g = this.g, last = NaN, gain = 1;
     for (let i = 0; i < ins[0].length; i++) {
       let peak = 0;
       for (let ch = 0; ch < key.length; ch++) peak = Math.max(peak, Math.abs(key[ch][i]));
-      this.env = follow(this.env, peak, da, dr);
-      const target = p.keyed && this.env > thr ? -p.depthDb : 0;
-      this.g = target + (this.g - target) * (target < this.g ? att : rel);
-      const gain = Math.pow(10, this.g / 20);
+      env = follow(env, peak, da, dr);
+      if (env < 1e-6) env = 0;
+      const target = p.keyed && env > thr ? -p.depthDb : 0;
+      g = target + (g - target) * (target < g ? att : rel);
+      if (g > -1e-4) g = 0;
+      if (g !== last) { last = g; gain = Math.exp(g * DB); }
       for (let ch = 0; ch < ins.length; ch++) outs[ch][i] = ins[ch][i] * gain;
     }
-    if (++this.blocks % 8 === 0) this.port.postMessage(this.g);
+    this.env = env; this.g = g;
+    if (++this.blocks % 8 === 0) this.port.postMessage(g);
     return true;
   }
 });
@@ -378,22 +394,26 @@ registerProcessor("diapason-trans", class extends AudioWorkletProcessor {
     if (!ins.length) return true;
     const p = this.p;
     const a1 = smooth(0.001), a2 = smooth(0.02), r = smooth(0.08), rs = smooth(0.05), rl = smooth(0.4), ramp = smooth(0.002);
-    const db = (x) => 20 * Math.log10(x + 1e-6);
-    const part = (x) => Math.min(1, Math.max(0, x / 9));
+    let { fast, slow, short, long, ga, gs } = this, last = NaN, gain = 1;
     for (let i = 0; i < ins[0].length; i++) {
       let peak = 0;
       for (let ch = 0; ch < ins.length; ch++) peak = Math.max(peak, Math.abs(ins[ch][i]));
-      this.fast = follow(this.fast, peak, a1, r);
-      this.slow = follow(this.slow, this.fast, a2, 0);
-      this.short = follow(this.short, peak, 0, rs);
-      this.long = follow(this.long, this.short, 0, rl);
-      const boost = p.attack * 12 * part(db(this.fast) - db(this.slow));
-      const tail = p.sustain * 12 * part(db(this.long) - db(this.short));
-      this.ga = boost + (this.ga - boost) * ramp;
-      this.gs = Math.abs(tail) < Math.abs(this.gs) ? tail : tail + (this.gs - tail) * ramp;
-      const gain = Math.pow(10, (this.ga + this.gs) / 20);
+      fast = follow(fast, peak, a1, r);
+      slow = follow(slow, fast, a2, 0);
+      short = follow(short, peak, 0, rs);
+      long = follow(long, short, 0, rl);
+      const boost = p.attack ? p.attack * 12 * part(fast + 1e-6, slow + 1e-6) : 0;
+      const tail = p.sustain ? p.sustain * 12 * part(long + 1e-6, short + 1e-6) : 0;
+      ga = boost + (ga - boost) * ramp;
+      gs = Math.abs(tail) < Math.abs(gs) ? tail : tail + (gs - tail) * ramp;
+      if (Math.abs(ga) < 1e-4) ga = 0;
+      if (Math.abs(gs) < 1e-4) gs = 0;
+      if (ga + gs !== last) { last = ga + gs; gain = Math.exp(last * DB); }
       for (let ch = 0; ch < ins.length; ch++) outs[ch][i] = ins[ch][i] * gain;
     }
+    if (fast < 1e-9) fast = slow = 0;
+    if (long < 1e-9) short = long = 0;
+    Object.assign(this, { fast, slow, short, long, ga, gs });
     return true;
   }
 });`;

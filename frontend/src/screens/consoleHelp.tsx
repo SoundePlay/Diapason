@@ -20,7 +20,9 @@ const HELP = {
     ],
     settings: [
       ["Mes pistes (WAV)", "64 au plus, gardées dans ce navigateur avec leurs réglages jusqu'à ce que tu les supprimes. Cambridge-MT : versions « Edited Excerpt », pour l'entraînement, pas d'usage commercial."],
-      ["Barre de lecture", "clique ou glisse pour aller à un instant précis."],
+      ["Barre de lecture", "clique ou glisse pour aller à un instant précis, ou tape une durée (1:12) puis Entrée. Toutes les pistes y vont ensemble."],
+      ["Lecture piste par piste", "en bas de page, chaque piste a son onde et sa durée. Une piste déplacée seule est « décalée » ; Recaler la remet avec les autres."],
+      ["Courbe d'EQ", "fréquences en bas, dB à gauche, son de la piste en gris pendant la lecture, pointillés pour la courbe avant ton dernier geste."],
       ["Mute", "coupe la voie dans le mix."],
       ["Solo", "coupe toutes les autres voies dans le Main : le public l'entend aussi."],
       ["PAFL", "te fait écouter une voie sans rien changer au Main. PFL : avant le fader. AFL : après le fader et le pan."],

@@ -273,7 +273,7 @@ export class ChannelStrip {
   private compGr = 0;
   private deq?: { peaks: BiquadFilterNode[]; bands: BiquadFilterNode[]; det: AudioWorkletNode[] };
   private deqGr: number[];
-  private geqBands?: BiquadFilterNode[];
+  private geq?: { bands: (BiquadFilterNode | undefined)[]; last: AudioNode; out: GainNode };
   private limiter?: { comp: DynamicsCompressorNode; gain: GainNode; clip: WaveShaperNode };
   private clipCeilingDb = NaN;
   private lpf?: BiquadFilterNode;
@@ -488,6 +488,7 @@ export class ChannelStrip {
       const peaks = state.deq.bands.map(() => {
         const f = this.ctx.createBiquadFilter();
         f.type = "peaking";
+        f.gain.automationRate = "k-rate";
         f.gain.value = 0;
         return f;
       });
@@ -668,19 +669,26 @@ export class ChannelStrip {
   private applyGeq(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {
     if (!state.geq.on && !this.sections.geq) return;
     const section = this.section("geq", () => {
-      const bands = GEQ_FREQS.map((f) => {
-        const band = this.ctx.createBiquadFilter();
-        band.type = "peaking";
-        band.frequency.value = f;
-        band.Q.value = GEQ_Q;
-        return band;
-      });
-      bands.reduce((a, b) => (a.connect(b), b));
-      this.geqBands = bands;
-      return { first: bands[0], last: bands[bands.length - 1] };
+      const input = this.ctx.createGain();
+      const out = this.ctx.createGain();
+      input.connect(out);
+      this.geq = { bands: [], last: input, out };
+      return { first: input, last: out };
     });
     section.setOn(state.geq.on, t);
-    state.geq.gainsDb.forEach((g, i) => set(this.geqBands![i].gain, g));
+    const geq = this.geq!;
+    state.geq.gainsDb.forEach((g, i) => {
+      let band = geq.bands[i];
+      if (!band) {
+        if (!g) return;
+        band = geq.bands[i] = this.filter("peaking", GEQ_Q);
+        band.frequency.value = GEQ_FREQS[i];
+        geq.last.disconnect(geq.out);
+        geq.last.connect(band).connect(geq.out);
+        geq.last = band;
+      }
+      set(band.gain, g);
+    });
   }
 
   private applyLimiter(state: StripState, t: number, set: (p: AudioParam, v: number) => void) {

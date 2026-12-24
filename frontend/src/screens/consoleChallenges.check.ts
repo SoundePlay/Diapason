@@ -2,7 +2,7 @@ import { CHALLENGES, INITIAL_MIX } from "./consoleChallenges";
 import type { MixState } from "../audio/Mixer";
 import { headroomDb, pairPans, samplesPerTrack, trackName } from "../audio/userTracks";
 import { effectiveFaderDb, isMuted } from "../audio/Mixer";
-import { sameTracks, tapTempoMs } from "./consoleModules";
+import { sameTracks, tapTempoMs, clock, parseClock } from "./consoleModules";
 import { revive } from "./consoleStore";
 
 const strip = (m: MixState, i: number, patch: object) => ({
@@ -80,3 +80,4 @@ delete old.channels[0].strip.comp.key;
 const back = revive(old, INITIAL_MIX);
 if (back.channels[0].strip.faderDb !== -7 || back.channels[0].strip.comp.key !== -1) throw new Error("saved mix");
 if (revive({ ...old, channels: old.channels.slice(1) }, INITIAL_MIX).channels !== INITIAL_MIX.channels) throw new Error("saved mix of other tracks");
+if (parseClock("1:12") !== 72 || parseClock("72") !== 72 || parseClock(" 1:02,5 ") !== 62.5 || parseClock("abc") !== null || clock(72.9) !== "1:12" || clock(4.9999999999) !== "0:05") throw new Error("clock");
