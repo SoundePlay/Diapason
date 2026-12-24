@@ -859,10 +859,9 @@ input[type="range"].bare::-moz-range-thumb {
 }
 .lvl-fill {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(to top, var(--accent) 90%, var(--danger) 90%) bottom / 100% 120px no-repeat;
+  inset: 0;
+  clip-path: inset(100% 0 0 0);
+  background: linear-gradient(to top, var(--accent) 90%, var(--danger) 90%);
 }
 .lvl-clip {
   position: absolute;
@@ -892,6 +891,8 @@ input[type="range"].bare::-moz-range-thumb {
 .gr-fill {
   height: 100%;
   background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
 }
 
 .eq-graph {

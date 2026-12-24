@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { SkipBack } from "lucide-react";
-import { useFrame } from "./useTick";
+import { useTick } from "./useTick";
 
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
 export function Transport({ duration, now, onSeek }: { duration: number; now: () => number; onSeek: (sec: number) => void }) {
   const [drag, setDrag] = useState<number | null>(null);
-  useFrame();
-  const shown = drag ?? now();
+  const [at, setAt] = useState(0);
+  useTick(() => setAt(Math.round(now() * 10) / 10));
+  const shown = drag ?? at;
   const commit = () => {
     if (drag === null) return;
     onSeek(drag);

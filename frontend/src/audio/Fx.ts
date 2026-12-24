@@ -161,6 +161,7 @@ export class FxEngine {
       for (let i = 0; i < 4; i++) {
         const f = keep(ctx.createBiquadFilter());
         f.type = "allpass";
+        f.frequency.automationRate = "k-rate";
         f.frequency.value = 900;
         f.Q.value = 0.6;
         depth.connect(f.frequency);

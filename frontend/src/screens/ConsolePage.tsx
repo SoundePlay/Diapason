@@ -53,20 +53,32 @@ const ms = (v: number) =>
 const BAND_NAMES = ["LF", "LM", "HM", "HF"];
 const geqLabel = (f: number) => (f >= 1000 ? `${f / 1000}k` : `${f}`);
 
+const onScreen = new WeakSet<Element>();
+let watcher: IntersectionObserver | undefined;
+
 function LevelMeter({ label, read }: { label: string; read: () => number }) {
   const root = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null);
   const clip = useRef<HTMLDivElement>(null);
   const held = useRef(-60);
+  const shown = useRef(-1);
+  useEffect(() => {
+    watcher ??= new IntersectionObserver((entries) => entries.forEach((e) => (e.isIntersecting ? onScreen.add(e.target) : onScreen.delete(e.target))));
+    const el = root.current!;
+    watcher.observe(el);
+    return () => watcher!.unobserve(el);
+  }, []);
   useTick(() => {
+    if (!root.current || !fill.current || !clip.current || !onScreen.has(root.current)) return;
     held.current = Math.max(read(), held.current - 0.8, -60);
-    if (!root.current || !fill.current || !clip.current) return;
-    root.current.title = `${label} : ${held.current.toFixed(1)} dBFS`;
-    fill.current.style.height = `${Math.min(100, ((held.current + 60) / 60) * 100)}%`;
+    const level = Math.round(Math.min(100, ((held.current + 60) / 60) * 100));
+    if (level === shown.current) return;
+    shown.current = level;
+    fill.current.style.clipPath = `inset(${100 - level}% 0 0 0)`;
     clip.current.hidden = held.current < -0.1;
   });
   return (
-    <div className="lvl" ref={root}>
+    <div className="lvl" ref={root} onPointerEnter={(e) => (e.currentTarget.title = `${label} : ${held.current.toFixed(1)} dBFS`)}>
       <div className="lvl-bar">
         <div className="lvl-fill" ref={fill} />
         <div className="lvl-clip" ref={clip} hidden />
@@ -77,18 +89,23 @@ function LevelMeter({ label, read }: { label: string; read: () => number }) {
 }
 
 function GrMeter({ read }: { read: () => number }) {
-  useFrame();
-  const gr = Math.min(0, read());
+  const fill = useRef<HTMLDivElement>(null);
+  const text = useRef<HTMLSpanElement>(null);
+  useTick(() => {
+    if (!fill.current || !text.current) return;
+    const gr = Math.min(0, read());
+    const shown = `${gr.toFixed(1)} dB`;
+    if (shown === text.current.textContent) return;
+    text.current.textContent = shown;
+    fill.current.style.transform = `scaleX(${Math.min(1, -gr / 24)})`;
+  });
   return (
     <div className="gr">
       <span className="knob-label">GR</span>
       <div className="gr-bar">
-        <div
-          className="gr-fill"
-          style={{ width: `${Math.min(100, (-gr / 24) * 100)}%` }}
-        />
+        <div className="gr-fill" ref={fill} />
       </div>
-      <span className="knob-value-text">{gr.toFixed(1)} dB</span>
+      <span className="knob-value-text" ref={text} />
     </div>
   );
 }
@@ -504,8 +521,14 @@ export function ConsolePage() {
   const [stored, setStored] = useState(false);
   const position = useRef(0);
   const restored = useRef(false);
+  const unsaved = useRef<(() => void) | null>(null);
+  const flush = () => {
+    unsaved.current?.();
+    unsaved.current = null;
+  };
 
   function swapTracks(buffers: AudioBuffer[] | null, next: typeof own, nextMix: MixState) {
+    flush();
     engine.dispose();
     mixer.current = null;
     tracks.current = buffers;
@@ -553,6 +576,7 @@ export function ConsolePage() {
 
   async function removeTracks() {
     if (!window.confirm("Supprimer tes pistes et leurs réglages de ce navigateur ?")) return;
+    flush();
     await deleteFiles();
     forgetMix("own");
     setStored(false);
@@ -572,8 +596,19 @@ export function ConsolePage() {
   }, []);
 
   useEffect(() => {
-    if (challenge === null) saveMix(own ? "own" : "demo", mix);
+    if (challenge !== null) return;
+    unsaved.current = () => saveMix(own ? "own" : "demo", mix);
+    const timer = setTimeout(flush, 400);
+    return () => clearTimeout(timer);
   }, [mix, own, challenge]);
+
+  useEffect(() => {
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
 
   useEffect(() => mixer.current?.apply(mix), [mix]);
   useEffect(() => () => mixer.current?.stop(), []);
@@ -601,6 +636,7 @@ export function ConsolePage() {
   }
 
   function loadChallenge(i: number | null) {
+    flush();
     setChallenge(i);
     setChecked(false);
     setHint(false);
