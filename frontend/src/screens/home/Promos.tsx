@@ -17,28 +17,10 @@ function DailyChallenge() {
   );
 }
 
-function Leaderboard() {
-  return (
-    <div className="promo">
-      <p className="promo-title">Classement de la semaine</p>
-      <p className="promo-sub">Bientôt disponible : compare ta progression avec les autres étudiants.</p>
-      <span className="promo-btn promo-btn--soon">
-        Bientôt <ChevronRight className="icon" size={14} />
-      </span>
-      <svg className="promo-art" width="110" height="80" viewBox="0 0 110 80">
-        <rect x="10" y="40" width="24" height="35" rx="3" fill="var(--nav-bg-soft)" />
-        <rect x="40" y="20" width="24" height="55" rx="3" fill="oklch(40% 0.015 258)" />
-        <rect x="70" y="50" width="24" height="25" rx="3" fill="var(--nav-bg-soft)" />
-      </svg>
-    </div>
-  );
-}
-
 export function Promos() {
   return (
     <div className="side-col">
       <DailyChallenge />
-      <Leaderboard />
     </div>
   );
 }

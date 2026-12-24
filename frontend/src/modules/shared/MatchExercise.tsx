@@ -64,7 +64,7 @@ function MatchRound<K extends MatchModule, TParams extends { bpm: number }, TVal
   }
 
   return (
-    <ExercisePage moduleId={config.moduleId} crumb={config.crumb} title={exercise.prompt}>
+    <ExercisePage crumb={config.crumb} title={exercise.prompt}>
       <div className="game-panel">
         <div className="panel-row">
           <PanelButton active={player.mode === "reference"} icon={Play} label="Référence (cible)" onClick={() => void play("reference")} />

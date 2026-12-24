@@ -43,7 +43,7 @@ function EffectRound({ engine, onNext }: { engine: AudioEngine; onNext: () => vo
   );
 
   return (
-    <ExercisePage moduleId="effect-id" crumb="Module 9 · Reconnaissance de traitement" title={exercise.prompt}>
+    <ExercisePage crumb="Module 9 · Reconnaissance de traitement" title={exercise.prompt}>
       <div className="game-panel">
         <div className="panel-row">
           {button("before", "Avant (sec)")}

@@ -30,12 +30,12 @@ diapason/
         ├── components/         # QCM, Feedback, Knob, Layout…
         ├── modules/            # un dossier par module d'exercices
         ├── screens/            # accueil, console (table de mixage + défis guidés)
-        └── state/sessionScore.ts # score, série et défis réussis, en localStorage
+        └── state/challenges.ts # défis réussis, en localStorage
 ```
 
 ## Pourquoi un site statique
 
-Pas de base de données ni de serveur : le catalogue d'exercices tient en quelques dizaines de Ko de JSON et change rarement (ajouter un exercice = ajouter une entrée JSON + un fichier audio). Il est embarqué dans le bundle, et `api/grading.ts` corrige les réponses dans le navigateur. `api/client.ts` garde des fonctions asynchrones (`randomExercise`, `submitAnswer`…) : les modules ne savent pas où vivent les données, et un vrai backend (comptes, classement) pourrait revenir derrière la même interface.
+Pas de base de données ni de serveur : le catalogue d'exercices tient en quelques dizaines de Ko de JSON et change rarement (ajouter un exercice = ajouter une entrée JSON + un fichier audio). Il est embarqué dans le bundle, et `api/grading.ts` corrige les réponses dans le navigateur. Les modules passent par `api/client.ts` (`randomExercise`, `submitAnswer`…) et ne savent pas où vivent les données.
 
 ## Pourquoi cette structure côté frontend
 
@@ -45,4 +45,4 @@ Les modules 1 à 4 partagent un seul composant (`SampleBasedModule.tsx`) car ils
 
 ## Le compromis "réponse révélée"
 
-Les réponses sont dans le bundle : un utilisateur curieux peut les lire dans les outils de développement du navigateur. Pour les modules 5 à 9, c'était déjà inévitable avant le passage en statique, puisque le navigateur doit connaître la cible pour la synthétiser. Vu le contexte (un élève qui s'entraîne l'oreille, sans comptes ni classement), ce n'est pas un problème. Si un classement réel arrive, la correction devra repasser côté serveur, par exemple dans des Cloudflare Pages Functions.
+Les réponses sont dans le bundle : un utilisateur curieux peut les lire dans les outils de développement du navigateur. Pour les modules 5 à 9, c'était déjà inévitable avant le passage en statique, puisque le navigateur doit connaître la cible pour la synthétiser. Vu le contexte (un élève qui s'entraîne l'oreille pour lui-même, sans compte), ce n'est pas un problème.
