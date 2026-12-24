@@ -61,19 +61,11 @@ Les modules 1 à 4 ont besoin d'une vraie banque de samples (voir `frontend/publ
 
 ## Mises à jour des dépendances
 
-[Renovate](renovate.json) surveille npm, Go modules, les features du devcontainer et les GitHub Actions.
+Le workflow [Mises à jour](.github/workflows/updates.yml) tourne chaque lundi avec GitHub Actions seul, sans service ni token à créer. Il tient au plus 3 PR, une par type : failles, versions majeures, mineures et correctifs ([script](.github/scripts/updates.sh)). Il lance la [CI](.github/workflows/ci.yml) sur chacune.
 
-**Plafond : 5 PR par semaine.** Il est obtenu par la combinaison de trois réglages dans `renovate.json` :
+Une nouvelle version majeure de TypeScript, Node.js, Go ou d'une action GitHub ouvre un [ticket](.github/scripts/releases.sh) au lieu d'une PR.
 
-| Réglage | Valeur | Effet |
-|---|---|---|
-| `schedule` | `before 06:00 on monday` | une seule fenêtre d'ouverture de PR par semaine |
-| `prHourlyLimit` | `5` | 5 PR maximum par exécution |
-| `prConcurrentLimit` | `5` | jamais plus de 5 PR Renovate ouvertes en même temps |
-
-Les mises à jour sont regroupées (frontend non-major, Go, images Docker, devcontainer, Actions) pour rester bien en dessous du plafond ; les majeures npm restent isolées pour pouvoir traiter les breaking changes une par une. Un [Dependency Dashboard](https://docs.renovatebot.com/key-concepts/dashboard/) listant tout ce qui est en attente est ouvert comme issue.
-
-Ce fichier est uniquement la **configuration** : il ne déclenche rien par lui-même. Pour que Renovate tourne, il faut soit activer l'[app GitHub Renovate](https://github.com/apps/renovate) sur le dépôt, soit l'exécuter en self-hosted (`renovatebot/github-action` ou l'image `renovate/renovate`) depuis la CI. Dans les deux cas `renovate.json` est lu à l'identique — la fenêtre hebdomadaire du `schedule` suppose juste que le runner déclenche au moins une fois entre 00:00 et 06:00 le lundi.
+À activer une fois : *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests* (dans l'organisation puis dans le dépôt).
 
 ## Déploiement Cloudflare Pages
 
