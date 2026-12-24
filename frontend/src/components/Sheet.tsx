@@ -1,0 +1,23 @@
+import { useEffect, useRef, type ReactNode } from "react";
+
+export function Sheet({ phone, open, title, onClose, children }: { phone: boolean; open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    else if (!open && d.open) d.close();
+  }, [open, phone]);
+  if (!phone) return <>{children}</>;
+  return (
+    <dialog ref={dialog} className="sheet" aria-label={title} onClose={(e) => e.target === e.currentTarget && onClose()}>
+      <header>
+        <h2>{title}</h2>
+        <button type="button" className="cs-in" onClick={onClose}>
+          Fermer
+        </button>
+      </header>
+      {open && <div className="sheet-body">{children}</div>}
+    </dialog>
+  );
+}

@@ -20,22 +20,25 @@ function emptyStats(): ModuleStats {
   return { attempts: 0, correct: 0, totalScore: 0 };
 }
 
-function load(): ScoreState {
+function readJson<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {} as ScoreState;
-    return JSON.parse(raw) as ScoreState;
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
-    return {} as ScoreState;
+    return fallback;
   }
 }
 
-function save(state: ScoreState) {
+function writeJson(key: string, value: unknown) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
+    return;
   }
 }
+
+const load = () => readJson(STORAGE_KEY, {} as ScoreState);
+const loadStreak = (): StreakState => readJson(STREAK_KEY, { days: 0, lastActiveDate: "" });
 
 function todayKey(): string {
   return new Date().toISOString().slice(0, 10);
@@ -47,26 +50,13 @@ function yesterdayKey(): string {
   return d.toISOString().slice(0, 10);
 }
 
-function loadStreak(): StreakState {
-  try {
-    const raw = localStorage.getItem(STREAK_KEY);
-    if (!raw) return { days: 0, lastActiveDate: "" };
-    return JSON.parse(raw) as StreakState;
-  } catch {
-    return { days: 0, lastActiveDate: "" };
-  }
-}
-
 function touchStreak() {
   const streak = loadStreak();
   const today = todayKey();
   if (streak.lastActiveDate === today) return;
   streak.days = streak.lastActiveDate === yesterdayKey() ? streak.days + 1 : 1;
   streak.lastActiveDate = today;
-  try {
-    localStorage.setItem(STREAK_KEY, JSON.stringify(streak));
-  } catch {
-  }
+  writeJson(STREAK_KEY, streak);
 }
 
 export function recordAttempt(moduleId: ModuleId, correct: boolean, score: number) {
@@ -76,24 +66,12 @@ export function recordAttempt(moduleId: ModuleId, correct: boolean, score: numbe
   stats.correct += correct ? 1 : 0;
   stats.totalScore += score;
   state[moduleId] = stats;
-  save(state);
+  writeJson(STORAGE_KEY, state);
   touchStreak();
 }
 
 export function getModuleStats(moduleId: ModuleId): ModuleStats {
   return load()[moduleId] ?? emptyStats();
-}
-
-export function getAllStats(): ScoreState {
-  return load();
-}
-
-export function resetAll() {
-  save({} as ScoreState);
-  try {
-    localStorage.removeItem(STREAK_KEY);
-  } catch {
-  }
 }
 
 export function accuracyPercent(stats: ModuleStats): number {
@@ -145,20 +123,11 @@ export function getLevelInfo(): LevelInfo {
 
 const CHALLENGES_KEY = "diapason.challenges.v1";
 
-export function getDoneChallenges(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(CHALLENGES_KEY) ?? "[]") as string[];
-  } catch {
-    return [];
-  }
-}
+export const getDoneChallenges = (): string[] => readJson(CHALLENGES_KEY, []);
 
 export function recordChallenge(id: string) {
   const done = getDoneChallenges();
   if (!done.includes(id)) done.push(id);
-  try {
-    localStorage.setItem(CHALLENGES_KEY, JSON.stringify(done));
-  } catch {
-  }
+  writeJson(CHALLENGES_KEY, done);
   touchStreak();
 }
