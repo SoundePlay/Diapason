@@ -1,6 +1,4 @@
 import { NavLink } from "react-router-dom";
-import { Flame } from "lucide-react";
-import { getLevelInfo, getStreakDays } from "../../state/sessionScore";
 
 function Brand() {
   return (
@@ -23,21 +21,6 @@ function NavLinks() {
       <NavLink to="/console" className="nav-link">
         Console
       </NavLink>
-      <span className="nav-link nav-link--inert">Statistiques</span>
-      <span className="nav-link nav-link--inert">Classement</span>
-    </div>
-  );
-}
-
-function Progress() {
-  const { level } = getLevelInfo();
-  return (
-    <div className="nav-right">
-      <span className="pill" title="Jours de série">
-        <Flame className="icon" size={15} />
-        {getStreakDays()}
-      </span>
-      <span className="pill">Niv. {level}</span>
     </div>
   );
 }
@@ -47,7 +30,6 @@ export function NavBar() {
     <nav className="nav">
       <Brand />
       <NavLinks />
-      <Progress />
     </nav>
   );
 }

@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import type { ModuleInfo } from "../../api/types";
-import { ScoreBadge } from "../../components/ScoreBadge";
 import { MODULE_ICON } from "../../moduleMeta";
 
 function ModuleRow({ module }: { module: ModuleInfo }) {
@@ -15,7 +14,6 @@ function ModuleRow({ module }: { module: ModuleInfo }) {
         <p className="row-desc">{module.description}</p>
       </div>
       <div className="row-right">
-        <ScoreBadge moduleId={module.id} />
         <span className="enter-btn">Continuer</span>
       </div>
     </Link>

@@ -23,7 +23,7 @@ function SampleRound<K extends SampleModule>({ moduleId, crumb, multiple, buildA
   const { exercise, result, submit } = useExercise(moduleId);
 
   return (
-    <ExercisePage moduleId={moduleId} crumb={crumb} title={exercise.prompt}>
+    <ExercisePage crumb={crumb} title={exercise.prompt}>
       {(exercise.audioUrl || exercise.params != null) && (
         <div className="game-panel">
           <Waveform heights={WAVE_HEIGHTS} />

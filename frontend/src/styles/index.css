@@ -80,30 +80,6 @@ a {
 .nav-link:hover {
   color: #fff;
 }
-.nav-link--inert {
-  color: var(--nav-text-dim);
-  opacity: 0.55;
-  cursor: default;
-}
-
-.nav-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.pill {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 700;
-  font-family: var(--font-display);
-  background: var(--nav-bg-soft);
-  color: #fff;
-}
-
 .app-main {
   max-width: 1360px;
   margin: 0 auto;
@@ -210,36 +186,6 @@ a {
   margin: 0 0 16px;
 }
 
-.stat-strip {
-  display: flex;
-  gap: 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px 18px;
-}
-.stat {
-  flex: 1;
-  text-align: center;
-}
-.stat-value {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 19px;
-}
-.stat-label {
-  font-size: 10.5px;
-  color: var(--text-faint);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  margin-top: 2px;
-}
-.stat-div {
-  width: 1px;
-  background: var(--border);
-}
-
 .list {
   display: flex;
   flex-direction: column;
@@ -302,12 +248,6 @@ a {
   flex-shrink: 0;
 }
 
-.badge {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-faint);
-}
-
 .enter-btn {
   background: var(--nav-bg);
   color: #fff;
@@ -353,11 +293,6 @@ a {
   color: var(--nav-bg);
   background: #fff;
   text-decoration: none;
-}
-.promo-btn--soon {
-  color: var(--nav-text-dim);
-  background: transparent;
-  border: 1px solid var(--nav-bg-soft);
 }
 .promo-art {
   position: absolute;
@@ -406,17 +341,6 @@ a {
   line-height: 1.55;
   margin: 0 0 22px;
 }
-.exercise-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 4px;
-}
-.exercise-header .badge {
-  white-space: nowrap;
-}
-
 .game-panel {
   background: var(--nav-bg);
   border-radius: 10px;
@@ -1240,11 +1164,7 @@ input[type="range"].fader::-moz-range-thumb {
   .nav-links {
     gap: 16px;
   }
-  .nav-right .pill {
-    white-space: nowrap;
-  }
-  .brand-name,
-  .nav-link--inert {
+  .brand-name {
     display: none;
   }
   .console-page,
@@ -1259,14 +1179,6 @@ input[type="range"].fader::-moz-range-thumb {
   }
   .cs-section {
     flex: 1 1 auto;
-  }
-  .stat-strip {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    row-gap: 14px;
-  }
-  .stat-div {
-    display: none;
   }
   .row {
     flex-wrap: wrap;

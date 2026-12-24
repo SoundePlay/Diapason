@@ -26,7 +26,7 @@ function FrequencyRound({ engine, onNext }: { engine: AudioEngine; onNext: () =>
   }
 
   return (
-    <ExercisePage moduleId="frequency-id" crumb="Module 5 · Ear training EQ" title={exercise.prompt}>
+    <ExercisePage crumb="Module 5 · Ear training EQ" title={exercise.prompt}>
       <p className="exercise-sub">
         Écoute la référence, puis balaye ta sonde jusqu'à retrouver la même zone avant de valider.
       </p>

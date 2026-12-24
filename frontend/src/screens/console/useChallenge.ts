@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { MixState } from "../../audio/mixer/state";
-import { getDoneChallenges, recordChallenge } from "../../state/sessionScore";
+import { getDoneChallenges, recordChallenge } from "../../state/challenges";
 import { CHALLENGES, INITIAL_MIX } from "./challenges";
 import type { Sel } from "./selection";
 import { savedMix } from "./store";
