@@ -61,11 +61,11 @@ Les modules 1 à 4 ont besoin d'une vraie banque de samples (voir `frontend/publ
 
 ## Mises à jour des dépendances
 
-Le workflow [Renovate](.github/workflows/renovate.yml) tourne chaque lundi avec les règles de [`renovate.json`](renovate.json). Il garde au plus 3 PR ouvertes, rangées par type : critiques (failles), majeures, mineures et correctifs. Une nouvelle version de TypeScript, Node.js ou Go ouvre un ticket au lieu d'une PR.
+Le workflow [Mises à jour](.github/workflows/updates.yml) tourne chaque lundi avec GitHub Actions seul, sans service ni token à créer. Il tient au plus 3 PR, une par type : failles, versions majeures, mineures et correctifs ([script](.github/scripts/updates.sh)). Il lance la [CI](.github/workflows/ci.yml) sur chacune.
 
-Il faut un secret `RENOVATE_TOKEN` dans *Settings → Secrets and variables → Actions* : un token GitHub classique avec les droits `repo` et `workflow`. Activer aussi *Dependabot alerts* dans *Settings → Advanced Security* pour les failles.
+Une nouvelle version majeure de TypeScript, Node.js, Go ou d'une action GitHub ouvre un [ticket](.github/scripts/releases.sh) au lieu d'une PR.
 
-Chaque PR est vérifiée par la [CI](.github/workflows/ci.yml).
+À activer une fois : *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests* (dans l'organisation puis dans le dépôt).
 
 ## Déploiement Cloudflare Pages
 
