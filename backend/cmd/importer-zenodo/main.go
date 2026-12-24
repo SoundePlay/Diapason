@@ -1,204 +1,135 @@
 package main
 
 import (
-	"encoding/json"
 	"flag"
 	"fmt"
-	"io"
 	"log"
-	"net/http"
-	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/soundeplay/diapason/backend/internal/audiomanifest"
+	"github.com/soundeplay/diapason/backend/internal/demux"
+	"github.com/soundeplay/diapason/backend/internal/zenodo"
 )
 
-var musdb18StemNames = []string{"mixture", "drums", "bass", "other", "vocals"}
-
-type recordResponse struct {
-	Metadata struct {
-		Title   string `json:"title"`
-		License struct {
-			ID string `json:"id"`
-		} `json:"license"`
-	} `json:"metadata"`
-	Files []struct {
-		Key   string `json:"key"`
-		Size  int64  `json:"size"`
-		Links struct {
-			Self string `json:"self"`
-		} `json:"links"`
-	} `json:"files"`
+type options struct {
+	record, outDir, onlyFiles, manifestPath, sourceLabel string
+	demux                                                bool
 }
 
-func main() {
-	record := flag.String("record", "", "Zenodo record id (required), e.g. 1117372 for MUSDB18")
-	outDir := flag.String("out", "./imports/zenodo", "directory to save downloaded files into")
-	onlyFiles := flag.String("files", "", "comma-separated list of file keys to download (default: all files in the record)")
-	demux := flag.Bool("demux", true, "demux .stem.mp4 files into separate WAV stems via ffmpeg")
-	manifestPath := flag.String("manifest", "../frontend/public/audio/SOURCES.json", "path to the provenance manifest to append to")
-	sourceLabel := flag.String("source-label", "zenodo", `manifest "source" label, e.g. "zenodo:musdb18" or "zenodo:medleydb"`)
-	flag.Parse()
+type importer struct {
+	options
+	client  zenodo.Client
+	license string
+}
 
-	if *record == "" {
+func parseOptions() options {
+	var o options
+	flag.StringVar(&o.record, "record", "", "Zenodo record id (required), e.g. 1117372 for MUSDB18")
+	flag.StringVar(&o.outDir, "out", "./imports/zenodo", "directory to save downloaded files into")
+	flag.StringVar(&o.onlyFiles, "files", "", "comma-separated list of file keys to download (default: all files in the record)")
+	flag.BoolVar(&o.demux, "demux", true, "demux .stem.mp4 files into separate WAV stems via ffmpeg")
+	flag.StringVar(&o.manifestPath, "manifest", "../frontend/public/audio/SOURCES.json", "path to the provenance manifest to append to")
+	flag.StringVar(&o.sourceLabel, "source-label", "zenodo", `manifest "source" label, e.g. "zenodo:musdb18" or "zenodo:medleydb"`)
+	flag.Parse()
+	if o.record == "" {
 		fmt.Fprintln(os.Stderr, "error: -record is required")
 		flag.Usage()
 		os.Exit(2)
 	}
-	token := os.Getenv("ZENODO_ACCESS_TOKEN")
+	return o
+}
 
-	if err := os.MkdirAll(*outDir, 0o755); err != nil {
-		log.Fatalf("mkdir %s: %v", *outDir, err)
+func main() {
+	if err := run(parseOptions(), zenodo.Client{Token: os.Getenv("ZENODO_ACCESS_TOKEN")}); err != nil {
+		log.Fatal(err)
 	}
+}
 
-	rec, err := fetchRecord(*record, token)
+func run(o options, client zenodo.Client) error {
+	if err := os.MkdirAll(o.outDir, 0o755); err != nil {
+		return fmt.Errorf("mkdir %s: %w", o.outDir, err)
+	}
+	found, err := client.Record(o.record)
 	if err != nil {
-		log.Fatalf("fetch record %s: %v", *record, err)
+		return fmt.Errorf("fetch record %s: %w", o.record, err)
 	}
-	fmt.Printf("record %s: %q (%d files, license %s)\n", *record, rec.Metadata.Title, len(rec.Files), rec.Metadata.License.ID)
+	fmt.Printf("record %s: %q (%d files, license %s)\n", o.record, found.Metadata.Title, len(found.Files), found.Metadata.License.ID)
+	o.demux = canDemux(o.demux)
+	in := importer{options: o, client: client, license: found.Metadata.License.ID}
+	return in.record(in.importAll(wantedFiles(found.Files, o.onlyFiles)))
+}
 
-	wanted := map[string]bool{}
-	if *onlyFiles != "" {
-		for _, f := range strings.Split(*onlyFiles, ",") {
-			wanted[strings.TrimSpace(f)] = true
-		}
-	}
-
-	ffmpegAvailable := *demux && ffmpegExists()
-	if *demux && !ffmpegAvailable {
+func canDemux(requested bool) bool {
+	if requested && !demux.Available() {
 		fmt.Println("warning: ffmpeg not found on PATH, .stem.mp4 files will be downloaded but not demuxed — install ffmpeg and re-run, or demux manually")
+		return false
 	}
+	return requested
+}
 
+func wantedFiles(files []zenodo.File, only string) []zenodo.File {
+	if only == "" {
+		return files
+	}
+	wanted := map[string]bool{}
+	for _, key := range strings.Split(only, ",") {
+		wanted[strings.TrimSpace(key)] = true
+	}
+	var kept []zenodo.File
+	for _, file := range files {
+		if wanted[file.Key] {
+			kept = append(kept, file)
+		}
+	}
+	return kept
+}
+
+func (in importer) importAll(files []zenodo.File) []audiomanifest.Entry {
 	var entries []audiomanifest.Entry
-	for _, f := range rec.Files {
-		if len(wanted) > 0 && !wanted[f.Key] {
-			continue
+	for _, file := range files {
+		for _, path := range in.importFile(file) {
+			entries = append(entries, zenodo.ManifestEntry(in.sourceLabel, in.options.record, path, in.license))
 		}
-		destPath := filepath.Join(*outDir, f.Key)
-		downloadURL := directDownloadURL(*record, f.Key)
-		if err := downloadFile(downloadURL, token, destPath); err != nil {
-			fmt.Printf("  FAILED %s: %v\n", f.Key, err)
-			continue
-		}
-		fmt.Printf("  saved %s (%d bytes)\n", destPath, f.Size)
-
-		if strings.HasSuffix(f.Key, ".stem.mp4") && ffmpegAvailable {
-			stems, err := demuxStems(destPath)
-			if err != nil {
-				fmt.Printf("    demux failed: %v\n", err)
-			} else {
-				for _, s := range stems {
-					entries = append(entries, manifestEntry(*sourceLabel, *record, s, rec.Metadata.License.ID))
-					fmt.Printf("    demuxed -> %s\n", s)
-				}
-				continue
-			}
-		}
-		entries = append(entries, manifestEntry(*sourceLabel, *record, destPath, rec.Metadata.License.ID))
 	}
+	return entries
+}
 
+func (in importer) importFile(file zenodo.File) []string {
+	destPath := filepath.Join(in.outDir, file.Key)
+	if err := in.client.Download(in.options.record, file.Key, destPath); err != nil {
+		fmt.Printf("  FAILED %s: %v\n", file.Key, err)
+		return nil
+	}
+	fmt.Printf("  saved %s (%d bytes)\n", destPath, file.Size)
+	if in.demux && demux.IsStemFile(file.Key) {
+		return demuxOrKeep(destPath)
+	}
+	return []string{destPath}
+}
+
+func demuxOrKeep(path string) []string {
+	stems, err := demux.Stems(path)
+	if err != nil {
+		fmt.Printf("    demux failed: %v\n", err)
+		return []string{path}
+	}
+	for _, stem := range stems {
+		fmt.Printf("    demuxed -> %s\n", stem)
+	}
+	return stems
+}
+
+func (in importer) record(entries []audiomanifest.Entry) error {
 	if len(entries) == 0 {
 		fmt.Println("nothing downloaded, manifest unchanged")
-		return
+		return nil
 	}
-	if err := audiomanifest.Append(*manifestPath, entries...); err != nil {
-		log.Fatalf("append manifest: %v", err)
+	if err := audiomanifest.Append(in.manifestPath, entries...); err != nil {
+		return fmt.Errorf("append manifest: %w", err)
 	}
-	fmt.Printf("appended %d entries to %s\n", len(entries), *manifestPath)
+	fmt.Printf("appended %d entries to %s\n", len(entries), in.manifestPath)
 	fmt.Println("Next: these are raw stems, not exercises — build known-ground-truth mixes from them (e.g. drums+bass only, or +vocals) and hand-author entries in frontend/src/data/exercises/<module>.json (see docs/METADATA_SCHEMA.md).")
-}
-
-func fetchRecord(record, token string) (*recordResponse, error) {
-	u := fmt.Sprintf("https://zenodo.org/api/records/%s", url.PathEscape(record))
-	res, err := get(u, token)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(res.Body)
-		return nil, fmt.Errorf("HTTP %d: %s (if this record is access-restricted, request access on its Zenodo page first, then set ZENODO_ACCESS_TOKEN)", res.StatusCode, string(body))
-	}
-	var rec recordResponse
-	if err := json.NewDecoder(res.Body).Decode(&rec); err != nil {
-		return nil, err
-	}
-	return &rec, nil
-}
-
-func get(u, token string) (*http.Response, error) {
-	req, err := http.NewRequest(http.MethodGet, u, nil)
-	if err != nil {
-		return nil, err
-	}
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	return http.DefaultClient.Do(req)
-}
-
-func directDownloadURL(record, key string) string {
-	u := fmt.Sprintf("https://zenodo.org/records/%s/files/%s?download=1", url.PathEscape(record), url.PathEscape(key))
-	return u
-}
-
-func downloadFile(rawURL, token, destPath string) error {
-	res, err := get(rawURL, token)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("HTTP %d", res.StatusCode)
-	}
-	out, err := os.Create(destPath)
-	if err != nil {
-		return err
-	}
-	defer out.Close()
-	_, err = io.Copy(out, res.Body)
-	return err
-}
-
-func ffmpegExists() bool {
-	_, err := exec.LookPath("ffmpeg")
-	return err == nil
-}
-
-func demuxStems(stemMP4Path string) ([]string, error) {
-	base := strings.TrimSuffix(stemMP4Path, ".stem.mp4")
-	var outputs []string
-	for i, name := range musdb18StemNames {
-		outPath := fmt.Sprintf("%s.%s.wav", base, name)
-		cmd := exec.Command("ffmpeg", "-y", "-i", stemMP4Path, "-map", fmt.Sprintf("0:a:%d", i), outPath)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return outputs, fmt.Errorf("ffmpeg stream %d (%s): %w\n%s", i, name, err, out)
-		}
-		outputs = append(outputs, outPath)
-	}
-	return outputs, nil
-}
-
-func manifestEntry(sourceLabel, record, filePath, license string) audiomanifest.Entry {
-	return audiomanifest.Entry{
-		File:         relativeToDataAudio(filePath),
-		Source:       sourceLabel,
-		SourceID:     record,
-		SourceURL:    fmt.Sprintf("https://zenodo.org/records/%s", record),
-		License:      license,
-		DownloadedAt: time.Now().UTC().Format(time.RFC3339),
-		Reviewed:     false,
-	}
-}
-
-func relativeToDataAudio(path string) string {
-	marker := "public" + string(filepath.Separator) + "audio" + string(filepath.Separator)
-	if idx := strings.Index(path, marker); idx != -1 {
-		return path[idx+len(marker):]
-	}
-	return path
+	return nil
 }

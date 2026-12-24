@@ -1,5 +1,5 @@
 import type { AnswerResult, ModuleId, ModuleInfo, PublicExercise } from "./types";
-import { grade, type Exercise } from "./grading";
+import { grade, type Answers, type Exercise } from "./grading";
 import modulesJson from "../data/modules.json";
 
 const EXERCISES: Exercise[] = Object.values(
@@ -8,33 +8,23 @@ const EXERCISES: Exercise[] = Object.values(
 
 const byModule = (moduleId: ModuleId) => EXERCISES.filter((e) => e.module === moduleId);
 
-function toPublic<TParams>({ answer: _a, explanation: _e, tolerance: _t, ...pub }: Exercise) {
-  return pub as PublicExercise<TParams>;
+function toPublic<TParams>({ id, module, prompt, audioUrl, params, options }: Exercise): PublicExercise<TParams> {
+  return { id, module, prompt, audioUrl, params: params as TParams | undefined, options };
 }
 
-export async function listModules(): Promise<ModuleInfo[]> {
-  return (modulesJson as Omit<ModuleInfo, "exerciseCount">[]).map((m) => ({
-    ...m,
-    exerciseCount: byModule(m.id).length,
-  }));
-}
+export const MODULES: ModuleInfo[] = (modulesJson as Omit<ModuleInfo, "exerciseCount">[]).map((m) => ({
+  ...m,
+  exerciseCount: byModule(m.id).length,
+}));
 
-export async function listExercises<TParams>(moduleId: ModuleId): Promise<PublicExercise<TParams>[]> {
-  return byModule(moduleId).map((e) => toPublic<TParams>(e));
-}
-
-export async function randomExercise<TParams>(moduleId: ModuleId): Promise<PublicExercise<TParams>> {
+export function randomExercise<TParams>(moduleId: ModuleId): PublicExercise<TParams> {
   const batch = byModule(moduleId);
   if (!batch.length) throw new Error(`Aucun exercice pour le module ${moduleId}`);
   return toPublic<TParams>(batch[Math.floor(Math.random() * batch.length)]);
 }
 
-export async function submitAnswer<TAnswer, TResultAnswer = TAnswer>(
-  moduleId: ModuleId,
-  exerciseId: string,
-  answer: TAnswer,
-): Promise<AnswerResult<TResultAnswer>> {
-  const ex = byModule(moduleId).find((e) => e.id === exerciseId);
-  if (!ex) throw new Error(`Exercice ${exerciseId} introuvable`);
-  return grade<TResultAnswer>(ex, answer);
+export function submitAnswer<K extends ModuleId, TResult = Answers[K]>(moduleId: K, exerciseId: string, answer: Answers[K]): AnswerResult<TResult> {
+  const exercise = byModule(moduleId).find((e) => e.id === exerciseId);
+  if (!exercise) throw new Error(`Exercice ${exerciseId} introuvable`);
+  return grade<TResult>(exercise, answer);
 }

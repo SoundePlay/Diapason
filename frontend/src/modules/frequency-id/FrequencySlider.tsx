@@ -1,4 +1,4 @@
-import { formatFreq, freqToSliderPosition, sliderPositionToFreq } from "../../audio/AudioEngine";
+import { formatFreq, freqToSliderPosition, sliderPositionToFreq } from "../../audio/frequency";
 
 interface FrequencySliderProps {
   valueHz: number;

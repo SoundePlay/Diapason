@@ -1,14 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { AudioEngine } from "./AudioEngine";
 
 export function useAudioEngine(): AudioEngine {
-  const ref = useRef<AudioEngine | null>(null);
-  if (!ref.current) {
-    ref.current = new AudioEngine();
-  }
-  useEffect(() => {
-    const engine = ref.current!;
-    return () => engine.dispose();
-  }, []);
-  return ref.current;
+  const [engine] = useState(() => new AudioEngine());
+  useEffect(() => () => engine.dispose(), [engine]);
+  return engine;
 }
