@@ -61,19 +61,11 @@ Les modules 1 à 4 ont besoin d'une vraie banque de samples (voir `frontend/publ
 
 ## Mises à jour des dépendances
 
-[Renovate](renovate.json) surveille npm, Go modules, les features du devcontainer et les GitHub Actions.
+Le workflow [Renovate](.github/workflows/renovate.yml) tourne chaque lundi avec les règles de [`renovate.json`](renovate.json). Il garde au plus 3 PR ouvertes, rangées par type : critiques (failles), majeures, mineures et correctifs. Une nouvelle version de TypeScript, Node.js ou Go ouvre un ticket au lieu d'une PR.
 
-**Plafond : 5 PR par semaine.** Il est obtenu par la combinaison de trois réglages dans `renovate.json` :
+Il faut un secret `RENOVATE_TOKEN` dans *Settings → Secrets and variables → Actions* : un token GitHub classique avec les droits `repo` et `workflow`. Activer aussi *Dependabot alerts* dans *Settings → Advanced Security* pour les failles.
 
-| Réglage | Valeur | Effet |
-|---|---|---|
-| `schedule` | `before 06:00 on monday` | une seule fenêtre d'ouverture de PR par semaine |
-| `prHourlyLimit` | `5` | 5 PR maximum par exécution |
-| `prConcurrentLimit` | `5` | jamais plus de 5 PR Renovate ouvertes en même temps |
-
-Les mises à jour sont regroupées (frontend non-major, Go, images Docker, devcontainer, Actions) pour rester bien en dessous du plafond ; les majeures npm restent isolées pour pouvoir traiter les breaking changes une par une. Un [Dependency Dashboard](https://docs.renovatebot.com/key-concepts/dashboard/) listant tout ce qui est en attente est ouvert comme issue.
-
-Ce fichier est uniquement la **configuration** : il ne déclenche rien par lui-même. Pour que Renovate tourne, il faut soit activer l'[app GitHub Renovate](https://github.com/apps/renovate) sur le dépôt, soit l'exécuter en self-hosted (`renovatebot/github-action` ou l'image `renovate/renovate`) depuis la CI. Dans les deux cas `renovate.json` est lu à l'identique — la fenêtre hebdomadaire du `schedule` suppose juste que le runner déclenche au moins une fois entre 00:00 et 06:00 le lundi.
+Chaque PR est vérifiée par la [CI](.github/workflows/ci.yml).
 
 ## Déploiement Cloudflare Pages
 

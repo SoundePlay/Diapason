@@ -1,77 +1,33 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended",
-    ":dependencyDashboard",
-    ":semanticCommits",
-    "helpers:pinGitHubActionDigests"
-  ],
-  "timezone": "Europe/Paris",
-
-  "//": "Plafond de 5 PR par semaine : une seule fenêtre d'exécution hebdomadaire, 5 PR max par run et 5 PR Renovate ouvertes au maximum.",
-  "schedule": ["before 06:00 on monday"],
-  "prHourlyLimit": 5,
-  "prConcurrentLimit": 5,
-  "branchConcurrentLimit": 5,
-
-  "rangeStrategy": "bump",
+  "extends": ["config:recommended", ":dependencyDashboard", ":semanticCommits"],
   "labels": ["dependencies"],
+  "rangeStrategy": "bump",
   "rebaseWhen": "conflicted",
-
+  "prHourlyLimit": 3,
+  "prConcurrentLimit": 2,
   "postUpdateOptions": ["gomodTidy", "npmDedupe"],
-
-  "lockFileMaintenance": {
-    "enabled": true,
-    "schedule": ["before 06:00 on the first day of the month"]
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "groupName": "mises à jour critiques",
+    "labels": ["dependencies", "critique"],
+    "prConcurrentLimit": 1
   },
-
   "packageRules": [
     {
-      "description": "Frontend : un seul PR groupé pour les mises à jour non-majeures",
-      "matchManagers": ["npm"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "frontend (non-major)",
-      "semanticCommitScope": "frontend"
-    },
-    {
-      "description": "Frontend : les majeures restent isolées (breaking changes)",
-      "matchManagers": ["npm"],
       "matchUpdateTypes": ["major"],
-      "semanticCommitScope": "frontend"
+      "groupName": "mises à jour majeures"
     },
     {
-      "description": "React et React DOM montent ensemble",
-      "matchPackageNames": [
-        "react",
-        "react-dom",
-        "@types/react",
-        "@types/react-dom"
-      ],
-      "groupName": "react"
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "mineures et correctifs"
     },
     {
-      "description": "Backend Go : un seul PR groupé",
-      "matchManagers": ["gomod"],
-      "groupName": "backend go",
-      "semanticCommitScope": "backend"
-    },
-    {
-      "description": "Images de base Docker (golang, node, nginx, alpine) groupées",
-      "matchManagers": ["dockerfile", "docker-compose"],
-      "groupName": "docker base images",
-      "semanticCommitScope": "docker"
-    },
-    {
-      "description": "Devcontainer : features et image de base groupées",
-      "matchManagers": ["devcontainer"],
-      "groupName": "devcontainer",
-      "semanticCommitScope": "devcontainer"
-    },
-    {
-      "description": "GitHub Actions groupées",
-      "matchManagers": ["github-actions"],
-      "groupName": "github actions",
-      "semanticCommitScope": "ci"
+      "description": "Nouvelle version d'un langage : signalée par un ticket, PR seulement à la demande",
+      "matchPackageNames": ["typescript", "node", "go", "golang"],
+      "matchUpdateTypes": ["major"],
+      "groupName": null,
+      "dependencyDashboardApproval": true
     }
   ]
 }
