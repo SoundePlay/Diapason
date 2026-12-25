@@ -1579,6 +1579,50 @@ input[type="range"].geq-fader:focus-visible {
   background: var(--accent-strong);
   cursor: pointer;
 }
+.modal {
+  width: min(420px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--surface);
+}
+.modal::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+.modal-body {
+  padding: 20px;
+}
+.modal h2 {
+  margin: 0 0 8px;
+  font: 700 18px var(--font-display);
+}
+.modal p {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+.modal-actions button {
+  cursor: pointer;
+  font-family: var(--font-body);
+}
+.btn-danger {
+  padding: 11px 18px;
+  border: none;
+  border-radius: 6px;
+  color: #fff;
+  background: var(--danger);
+  font-weight: 700;
+  font-size: 14.5px;
+}
 .own-info {
   align-self: center;
   font-size: 13px;
