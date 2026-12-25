@@ -10,6 +10,7 @@ import { checkKey, MODELS } from "./claude";
 import { inWork } from "./files";
 import { trustedHost } from "./host";
 import { forgetKey, readKey, saveKey } from "./key";
+import { addSkill, addSoundfont, MAX_SKILL, removeSkill, removeSoundfont, skills } from "./library";
 import { Refused } from "./refused";
 import { trackWav } from "./render";
 import { track } from "./schema";
@@ -18,6 +19,7 @@ import { presetsOf, soundfonts } from "./sounds";
 const PORT = Number(process.env.STUDIO_PORT ?? 8080);
 const PUBLIC = resolve(process.env.STUDIO_PUBLIC ?? "/app/public");
 const SOUNDS = inWork("sons");
+const SKILLS = inWork("skills");
 const MAX_BODY = 4 << 20;
 const MAX_SECONDS = 600;
 const TYPES: Record<string, string> = {
@@ -38,8 +40,7 @@ function send(response: ServerResponse, status: number, type: string, body: stri
   response.end(body);
 }
 
-async function json(request: IncomingMessage) {
-  if (!request.headers["content-type"]?.startsWith("application/json")) throw new Refused(415, "JSON attendu.");
+async function read(request: IncomingMessage) {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request) {
@@ -47,7 +48,12 @@ async function json(request: IncomingMessage) {
     if (size > MAX_BODY) throw new Refused(413, "Demande trop grosse.");
     chunks.push(chunk);
   }
-  return JSON.parse(Buffer.concat(chunks).toString()) as unknown;
+  return Buffer.concat(chunks).toString();
+}
+
+async function json(request: IncomingMessage) {
+  if (!request.headers["content-type"]?.startsWith("application/json")) throw new Refused(415, "JSON attendu.");
+  return JSON.parse(await read(request)) as unknown;
 }
 
 async function stem(request: IncomingMessage) {
@@ -56,6 +62,23 @@ async function stem(request: IncomingMessage) {
   if (!font) throw new Refused(404, "Banque de sons inconnue.");
   if (wanted.notes.some((n) => (n.step + n.steps) * stepSeconds(bpm) > MAX_SECONDS)) throw new Refused(413, "Morceau trop long.");
   return trackWav({ ...wanted, name: "piste" }, bpm, font.file);
+}
+
+async function sounds(request: IncomingMessage, response: ServerResponse, name: string) {
+  if (request.method === "PUT") await addSoundfont(SOUNDS, name, request);
+  else if (request.method === "DELETE") removeSoundfont(SOUNDS, name);
+  else if (request.method !== "GET" || name) throw new Refused(404, "Introuvable.");
+  const fonts = soundfonts(SOUNDS).map((f) => ({ name: f.name, added: f.origin === "ajoutée", presets: presetsOf(f.file) }));
+  send(response, 200, TYPES[".json"], JSON.stringify(fonts));
+}
+
+async function added(request: IncomingMessage, response: ServerResponse, name: string) {
+  if (request.method === "PUT") {
+    if (Number(request.headers["content-length"]) > 4 * MAX_SKILL) throw new Refused(413, `Skill trop long : ${MAX_SKILL} caractères au maximum.`);
+    addSkill(SKILLS, name, await read(request));
+  } else if (request.method === "DELETE") removeSkill(SKILLS, name);
+  else if (request.method !== "GET" || name) throw new Refused(404, "Introuvable.");
+  send(response, 200, TYPES[".json"], JSON.stringify(skills(SKILLS)));
 }
 
 const apiKey = z.object({ key: z.string().trim().min(10).max(300) });
@@ -110,10 +133,8 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (!trustedHost(request.headers.host)) throw new Refused(403, "Adresse refusée.");
   const url = new URL(request.url ?? "/", "http://localhost");
   const path = decodeURIComponent(url.pathname);
-  if (request.method === "GET" && path === "/api/sounds") {
-    const fonts = soundfonts(SOUNDS).map((f) => ({ name: f.name, presets: presetsOf(f.file) }));
-    return send(response, 200, TYPES[".json"], JSON.stringify(fonts));
-  }
+  const [, collection, item = ""] = /^\/api\/(sounds|skills)(?:\/(.+))?$/.exec(path) ?? [];
+  if (collection) return (collection === "sounds" ? sounds : added)(request, response, item);
   if (request.method === "POST" && path === "/api/stem") return send(response, 200, TYPES[".wav"], await stem(request));
   if (request.method === "GET" && path === "/api/ai") return ai(response);
   if (path === "/api/claude") return claudeKey(request, response);

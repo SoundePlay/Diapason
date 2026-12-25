@@ -33,6 +33,16 @@ export const aiStatus = () => ai("GET", "/api/ai");
 export const connectClaude = (key: string) => ai("PUT", "/api/claude", { key });
 export const disconnect = (provider: Provider) => ai("DELETE", `/api/${provider}`);
 
+async function skills(method: string, path: string, body?: File) {
+  const response = await fetch(path, { method, body });
+  if (!response.ok) throw new Error(await response.text());
+  return (await response.json()) as string[];
+}
+
+export const listSkills = () => skills("GET", "/api/skills");
+export const addSkill = (file: File) => skills("PUT", `/api/skills/${encodeURIComponent(file.name)}`, file);
+export const removeSkill = (name: string) => skills("DELETE", `/api/skills/${encodeURIComponent(name)}`);
+
 export async function askAi(question: Question, onEvent: (event: ChatEvent) => void, signal: AbortSignal) {
   const response = await fetch("/api/chat", { method: "POST", headers: JSON_TYPE, body: JSON.stringify(question), signal });
   if (!response.ok || !response.body) throw new Error(await response.text());

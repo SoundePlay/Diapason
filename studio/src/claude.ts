@@ -2,7 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { ChatEvent } from "../../frontend/src/audio/change";
 import { CUT, MAX_TURNS, prompt, TOOLS } from "./arrange";
-import skill from "./skill.md";
+import { inWork } from "./files";
+import { instructions } from "./library";
 
 const NO_FALLBACK = "claude-haiku-5-5";
 
@@ -26,7 +27,7 @@ export async function claude(apiKey: string, { model, history, song, text }: Ask
     {
       model,
       max_tokens: 32_000,
-      system: skill,
+      system: instructions(inWork("skills")),
       messages: [...(history as unknown as Anthropic.Beta.BetaMessageParam[]), asked],
       tools: TOOLS.map(({ name, description, schema, change }) =>
         betaZodTool({

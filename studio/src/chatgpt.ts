@@ -6,8 +6,8 @@ import type { ChatEvent } from "../../frontend/src/audio/change";
 import { CUT, MAX_TURNS, prompt, TOOLS } from "./arrange";
 import type { Ask } from "./claude";
 import { inWork } from "./files";
+import { instructions } from "./library";
 import { Refused } from "./refused";
-import skill from "./skill.md";
 
 const ISSUER = "https://auth.openai.com";
 const AUTHORIZE = `${ISSUER}/api/accounts/authorize`;
@@ -247,13 +247,14 @@ const tools = [
 
 export async function chatgpt({ model, history, song, text }: Ask, emit: (event: ChatEvent) => void, signal: AbortSignal) {
   const input: unknown[] = [...history, { role: "user", content: prompt(song, text).map((part) => ({ type: "input_text", text: part })) }];
+  const system = instructions(inWork("skills"));
   let spoken = false;
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     const response = await call(`${API}/responses`, {
       method: "POST",
       signal,
       headers: { authorization: `Bearer ${await accessToken()}`, "content-type": "application/json" },
-      body: JSON.stringify({ model, instructions: skill, input, tools, store: false, stream: true, include: ["reasoning.encrypted_content"] }),
+      body: JSON.stringify({ model, instructions: system, input, tools, store: false, stream: true, include: ["reasoning.encrypted_content"] }),
     });
     if (!response.ok) throw failure(await errorOf(response), response.status);
     const calls: Item[] = [];
