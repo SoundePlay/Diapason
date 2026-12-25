@@ -2,6 +2,7 @@ import { presetName, type Instrument, type StudioFont } from "../../../api/studi
 import { PART_IDS, type Change } from "../../../audio/change";
 import { loopSteps } from "../../../audio/drumGrid";
 import type { ScoreNote } from "../../../audio/hum/rhythm";
+import { phrasesOf } from "../../../audio/phrases";
 import type { StudioChoices, Voicing } from "./useChoices";
 
 export const MAX_TRACKS = 8;
@@ -21,7 +22,7 @@ interface Heard {
   fonts: StudioFont[];
 }
 
-export function snapshot({ choices: { pattern, kit, melody, tracks }, score, from, bars, bpm, key, fonts }: Heard) {
+export function snapshot({ choices: { pattern, kit, melody, tracks, lyrics }, score, from, bars, bpm, key, fonts }: Heard) {
   return {
     tempo_bpm: bpm,
     key,
@@ -29,6 +30,7 @@ export function snapshot({ choices: { pattern, kit, melody, tracks }, score, fro
     melody_sound: presetName(fonts, melody.instrument),
     melody_tune: melody.tune ?? 0,
     melody: score.map((n) => written({ ...n, step: n.step - from })),
+    phrases: phrasesOf(score).map((p, i) => ({ step: p.step - from, notes: p.notes, lyrics: lyrics?.[i] ?? "" })),
     drums: {
       bars: pattern.bars,
       kit: kit.program,
@@ -58,6 +60,7 @@ export function withKnownSounds(choices: StudioChoices, fonts: StudioFont[]): St
 
 export function applyChange(choices: StudioChoices, change: Exclude<Change, { kind: "melody" }>, fonts: StudioFont[]): StudioChoices {
   const { pattern, kit, melody, tracks } = choices;
+  if (change.kind === "lyrics") return { ...choices, lyrics: change.lines };
   if (change.kind === "removeInstrument") return { ...choices, tracks: tracks.filter((t) => t.id !== change.id) };
   if (change.kind === "instrument") {
     const { id, program, bars, volume, notes } = change;

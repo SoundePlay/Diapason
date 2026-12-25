@@ -8,6 +8,7 @@ import type { Ask } from "./claude";
 import { inWork } from "./files";
 import { instructions } from "./library";
 import { Refused } from "./refused";
+import { applied } from "./words";
 
 const ISSUER = "https://auth.openai.com";
 const AUTHORIZE = `${ISSUER}/api/accounts/authorize`;
@@ -225,12 +226,13 @@ async function* events(response: Response) {
   }
 }
 
-function use(wanted: Item, emit: (event: ChatEvent) => void) {
+function use(wanted: Item, song: Ask["song"], emit: (event: ChatEvent) => void) {
   const tool = TOOLS.find((candidate) => candidate.name === wanted.name);
   if (!tool) return "Outil inconnu.";
   try {
-    emit({ type: "change", change: tool.change(JSON.parse(wanted.arguments ?? "")) });
-    return "Appliqué.";
+    const change = tool.change(JSON.parse(wanted.arguments ?? ""));
+    emit({ type: "change", change });
+    return applied(change, song);
   } catch (error) {
     return `Refusé : ${(error as Error).message}`;
   }
@@ -274,7 +276,7 @@ export async function chatgpt({ model, history, song, text }: Ask, emit: (event:
     }
     if (!completed) break;
     if (!calls.length) return emit({ type: "done", history: input });
-    for (const wanted of calls) input.push({ type: "function_call_output", call_id: wanted.call_id, output: use(wanted, emit) });
+    for (const wanted of calls) input.push({ type: "function_call_output", call_id: wanted.call_id, output: use(wanted, song, emit) });
   }
   emit({ type: "error", message: CUT });
 }

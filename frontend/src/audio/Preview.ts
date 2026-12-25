@@ -48,6 +48,10 @@ export class Preview<S extends string> {
     this.publish(null);
   }
 
+  elapsed() {
+    return this.ctx && this.node?.buffer ? (this.ctx.currentTime - this.startedAt) % this.node.buffer.duration : null;
+  }
+
   private halt() {
     const node = this.node;
     this.node = null;

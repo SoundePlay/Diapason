@@ -19,5 +19,6 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/studio/dist/server.mjs /src/studio/dist/web.mjs /app/
 COPY --from=web /src/frontend/dist /app/public
+COPY studio/data/mots.tsv.gz studio/data/LICENCE-mots.md /app/
 WORKDIR /work
 ENTRYPOINT ["node", "/app/server.mjs"]

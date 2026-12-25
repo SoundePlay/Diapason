@@ -24,6 +24,7 @@ export interface StudioChoices {
   melody: Voicing;
   tracks: TrackPattern[];
   voiceTune?: number;
+  lyrics?: string[];
 }
 
 const DEFAULTS: StudioChoices = {

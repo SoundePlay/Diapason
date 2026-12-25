@@ -43,4 +43,8 @@ assert(healed.kit.soundfont === "gm" && healed.kit.program === 0, "kit of a remo
 assert(healed.melody.instrument.soundfont === "gm" && healed.melody.instrument.program === 33, "sound of a removed bank");
 assert(healed.tracks[0] === added.tracks[0], "other tracks stay");
 
+const sung = applyChange(start, { kind: "lyrics", lines: ["La nuit"] }, fonts);
+const heard = snapshot({ choices: sung, score: [{ midi: 60, step: 16, steps: 2, velocity: 80 }], from: 16, bars: 1, bpm: 96, key: "Do majeur", fonts });
+assert(heard.phrases[0].step === 0 && heard.phrases[0].notes === 1 && heard.phrases[0].lyrics === "La nuit", "lyrics by phrase");
+
 console.log("song.check ok");

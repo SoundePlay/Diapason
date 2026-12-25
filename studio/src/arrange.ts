@@ -57,4 +57,10 @@ export const TOOLS = [
   ),
   tool("remove_instrument", "Delete one instrument.", z.object({ id }), (input) => ({ kind: "removeInstrument", ...input })),
   tool("set_melody", "Replace the whole melody. Only when the user asks to change the melody.", z.object({ notes }), (input) => ({ kind: "melody", ...input })),
+  tool(
+    "set_lyrics",
+    "Replace the lyrics: one line per phrase, in order, with as many sung syllables as the phrase has notes. Only when the user asks for lyrics.",
+    z.object({ lines: z.array(z.string().max(200)).max(200) }),
+    (input) => ({ kind: "lyrics", ...input }),
+  ),
 ];

@@ -13,7 +13,8 @@ export type Change =
   | { kind: "drums"; bars?: number; kit?: number; parts?: Partial<Record<PartId, DrumLine>> }
   | { kind: "instrument"; id: number; program: number; bars: number; volume: number; notes: ScoreNote[] }
   | { kind: "removeInstrument"; id: number }
-  | { kind: "melody"; notes: ScoreNote[] };
+  | { kind: "melody"; notes: ScoreNote[] }
+  | { kind: "lyrics"; lines: string[] };
 
 export type ChatEvent =
   | { type: "text"; text: string }

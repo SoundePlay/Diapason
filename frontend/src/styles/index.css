@@ -1672,6 +1672,42 @@ input[type="range"].geq-fader:focus-visible {
 .share .own-tracks {
   margin: 8px 0;
 }
+.lyrics {
+  align-self: stretch;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lyrics li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lyrics input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--bg);
+  font: 14px var(--font-body);
+}
+.lyrics li.now input {
+  border-color: var(--accent);
+}
+.lyrics span {
+  min-width: 56px;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+.lyrics span.off {
+  color: var(--danger);
+}
 .finish-wave {
   width: 100%;
   height: 56px;

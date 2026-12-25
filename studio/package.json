@@ -6,7 +6,7 @@
   "scripts": {
     "build": "esbuild src/server.ts src/web.ts --bundle --platform=node --format=esm --outdir=dist --out-extension:.js=.mjs --loader:.md=text --log-level=warning",
     "typecheck": "tsc --noEmit",
-    "check": "esbuild src/sounds.check.ts --bundle --platform=node --format=esm --log-level=warning | node --input-type=module && esbuild src/library.check.ts --bundle --platform=node --format=esm --loader:.md=text --log-level=warning | node --input-type=module && esbuild src/host.check.ts --bundle --platform=node --format=esm --log-level=warning | node --input-type=module && esbuild src/chatgpt.check.ts --bundle --platform=node --format=esm --loader:.md=text --log-level=warning | node --input-type=module"
+    "check": "esbuild src/words.check.ts --bundle --platform=node --format=esm --log-level=warning | STUDIO_WORDS=data/mots.tsv.gz node --input-type=module && esbuild src/sounds.check.ts --bundle --platform=node --format=esm --log-level=warning | node --input-type=module && esbuild src/library.check.ts --bundle --platform=node --format=esm --loader:.md=text --log-level=warning | node --input-type=module && esbuild src/host.check.ts --bundle --platform=node --format=esm --log-level=warning | node --input-type=module && esbuild src/chatgpt.check.ts --bundle --platform=node --format=esm --loader:.md=text --log-level=warning | node --input-type=module"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

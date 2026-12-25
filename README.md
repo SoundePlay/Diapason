@@ -103,3 +103,5 @@ _Diapason fait partie de l'écosystème SoundePlay._
 Code sous licence [GNU AGPL-3.0 ou ultérieure](LICENSE).
 
 Les sons de `frontend/public/audio` gardent leur licence d'origine, indiquée pour chacun dans `frontend/public/audio/SOURCES.json`.
+
+La liste de mots `studio/data/mots.tsv.gz` vient de Lexique 3.83 et reste sous licence CC BY-SA 4.0 (voir `studio/data/LICENCE-mots.md`).
