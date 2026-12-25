@@ -2504,3 +2504,11 @@ input[type="range"].geq-fader:focus-visible {
   flex: 1;
   min-width: 0;
 }
+.chat-signin {
+  text-decoration: none;
+}
+.share summary {
+  margin: 8px 0;
+  font-size: 13px;
+  cursor: pointer;
+}

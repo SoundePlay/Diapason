@@ -4,10 +4,13 @@ import { extname, join, resolve, sep } from "node:path";
 import { z } from "zod";
 import type { ChatEvent } from "../../frontend/src/audio/change";
 import { stepSeconds } from "../../frontend/src/audio/hum/rhythm";
-import { chat, chatRequest, checkKey, MODELS, reason } from "./chat";
+import { chatRequest, prepare, reason } from "./chat";
+import { chatgptStatus, finishSignIn, signInUrl, signOut } from "./chatgpt";
+import { checkKey, MODELS } from "./claude";
 import { inWork } from "./files";
 import { trustedHost } from "./host";
 import { forgetKey, readKey, saveKey } from "./key";
+import { Refused } from "./refused";
 import { trackWav } from "./render";
 import { track } from "./schema";
 import { presetsOf, soundfonts } from "./sounds";
@@ -29,15 +32,6 @@ const TYPES: Record<string, string> = {
 };
 
 const stemRequest = track.pick({ soundfont: true, bank: true, program: true, drums: true, notes: true }).extend({ bpm: z.number().min(30).max(300) });
-
-class Refused extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 function send(response: ServerResponse, status: number, type: string, body: string | Buffer) {
   response.writeHead(status, { "content-type": type, "x-content-type-options": "nosniff" });
@@ -66,31 +60,41 @@ async function stem(request: IncomingMessage) {
 
 const apiKey = z.object({ key: z.string().trim().min(10).max(300) });
 
-async function claude(request: IncomingMessage, response: ServerResponse) {
+async function ai(response: ServerResponse, notice?: string) {
+  const status = { claude: { connected: !!readKey(), models: MODELS }, chatgpt: await chatgptStatus(), notice };
+  send(response, 200, TYPES[".json"], JSON.stringify(status));
+}
+
+async function claudeKey(request: IncomingMessage, response: ServerResponse) {
   if (request.method === "PUT") {
     const { key } = apiKey.parse(await json(request));
     await checkKey(key);
     saveKey(key);
   } else if (request.method === "DELETE") forgetKey();
-  else if (request.method !== "GET") throw new Refused(404, "Introuvable.");
-  send(response, 200, TYPES[".json"], JSON.stringify({ connected: !!readKey(), models: MODELS }));
+  else throw new Refused(404, "Introuvable.");
+  await ai(response);
+}
+
+function signIn(request: IncomingMessage, response: ServerResponse) {
+  const [name, port = "80"] = request.headers.host!.split(":");
+  if (name !== "localhost" && name !== "127.0.0.1") throw new Refused(403, "Connecte ChatGPT depuis l'ordinateur où tourne Diapason, à l'adresse http://localhost.");
+  response.writeHead(302, { location: signInUrl(port), "cache-control": "no-store" });
+  response.end();
 }
 
 async function talk(request: IncomingMessage, response: ServerResponse) {
-  const wanted = chatRequest.parse(await json(request));
-  const key = readKey();
-  if (!key) throw new Refused(401, "Connecte d'abord ta clé Claude.");
+  const run = await prepare(chatRequest.parse(await json(request)));
   const stop = new AbortController();
   response.on("close", () => stop.abort());
   response.writeHead(200, { "content-type": "application/x-ndjson", "x-content-type-options": "nosniff" });
   const emit = (event: ChatEvent) => void response.write(`${JSON.stringify(event)}\n`);
   try {
-    await chat(key, wanted, emit, stop.signal);
+    await run(emit, stop.signal);
   } catch (error) {
     if (!stop.signal.aborted) {
       const message = reason(error);
       if (!message) console.error(error);
-      emit({ type: "error", message: message ?? "Claude n'a pas pu répondre." });
+      emit({ type: "error", message: message ?? "L'IA n'a pas pu répondre." });
     }
   }
   response.end();
@@ -104,13 +108,21 @@ function page(path: string) {
 
 async function handle(request: IncomingMessage, response: ServerResponse) {
   if (!trustedHost(request.headers.host)) throw new Refused(403, "Adresse refusée.");
-  const path = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
+  const url = new URL(request.url ?? "/", "http://localhost");
+  const path = decodeURIComponent(url.pathname);
   if (request.method === "GET" && path === "/api/sounds") {
     const fonts = soundfonts(SOUNDS).map((f) => ({ name: f.name, presets: presetsOf(f.file) }));
     return send(response, 200, TYPES[".json"], JSON.stringify(fonts));
   }
   if (request.method === "POST" && path === "/api/stem") return send(response, 200, TYPES[".wav"], await stem(request));
-  if (path === "/api/claude") return claude(request, response);
+  if (request.method === "GET" && path === "/api/ai") return ai(response);
+  if (path === "/api/claude") return claudeKey(request, response);
+  if (request.method === "DELETE" && path === "/api/chatgpt") return ai(response, await signOut());
+  if (request.method === "GET" && path === "/api/chatgpt/login") return signIn(request, response);
+  if (request.method === "GET" && path === "/auth/callback") {
+    await finishSignIn(url.searchParams);
+    return send(response, 200, "text/plain; charset=utf-8", "ChatGPT est connecté. Ferme cet onglet et reviens sur Diapason.");
+  }
   if (request.method === "POST" && path === "/api/chat") return talk(request, response);
   if (request.method !== "GET" || path.startsWith("/api/")) throw new Refused(404, "Introuvable.");
   const file = page(path);

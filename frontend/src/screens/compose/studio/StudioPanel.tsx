@@ -59,7 +59,7 @@ export function StudioPanel({ fonts, take, score, from, bpm, origin, scale, keyN
   return (
     <>
       <section className="share">
-        <h3>Demander à Claude</h3>
+        <h3>Demander à l'IA</h3>
         <ChatPanel fonts={fonts} choices={choices} onChoices={setChoices} score={score} from={from} bars={bars} bpm={bpm} keyName={keyName} edited={edited} onScore={onScore} />
       </section>
       <InstrumentPanel fonts={fonts} choices={choices} onChoices={setChoices} score={score} from={from} steps={steps} scale={scale} edited={edited} onScore={onScore} />

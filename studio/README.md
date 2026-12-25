@@ -12,13 +12,17 @@ docker compose up --build
 
 Puis ouvre http://localhost:8080/composer. Envoie un fredonnement, retouche la mélodie note par note, ajoute d'autres instruments (basse, piano…) en posant toi-même leurs notes sur une grille, pose ta batterie (kit, son, hauteur, volume) et télécharge une piste WAV par élément, à ouvrir dans la console avec « Ouvrir mes pistes (WAV) ». Tes banques de sons en plus vont dans `studio-data/sons/`. La batterie et les instruments ajoutés sont gardés par le navigateur ; les retouches de la mélodie sont perdues si tu recharges la page.
 
-### Demander à Claude (facultatif)
+### Demander à l'IA (facultatif)
 
-Sous « Demander à Claude », connecte une clé API créée sur [platform.claude.com](https://platform.claude.com). C'est un compte à part de l'abonnement claude.ai, facturé à l'usage, au tarif affiché à côté de chaque modèle (en dollars par million de tokens). Claude reçoit les notes, la grille et tes messages, jamais ton enregistrement. Il peut changer la batterie, les instruments et la mélodie ; « Annuler les changements de Claude » revient en arrière. La conversation est perdue si tu recharges la page.
+Sous « Demander à l'IA », connecte ChatGPT, Claude, ou les deux. L'IA reçoit les notes, la grille et tes messages, jamais ton enregistrement. Elle peut changer la batterie, les instruments et la mélodie ; « Annuler les changements de l'IA » revient en arrière. La conversation est perdue si tu recharges la page.
 
-La clé est enregistrée en clair dans `studio-data/claude.json`, sur ton ordinateur. « Retirer ma clé » l'efface.
+**ChatGPT** : « Continue with ChatGPT » ouvre la connexion d'OpenAI dans un nouvel onglet, puis les demandes comptent dans ton abonnement ChatGPT payant. OpenAI propose ce service en préversion. Il faut le faire depuis l'ordinateur où tourne Diapason, à l'adresse `http://localhost:8080`. Si la page de retour ne s'affiche pas, remplace `127.0.0.1` par `localhost` dans la barre d'adresse.
 
-L'application n'est ouverte qu'à ton ordinateur. Pour l'ouvrir depuis le téléphone sur le même Wi-Fi, remplace `127.0.0.1:8080:8080` par `8080:8080` dans `compose.yaml` : toute personne sur ce réseau pourra alors s'en servir, **y compris dépenser le crédit de ta clé Claude**.
+**Claude** : colle une clé API créée sur [platform.claude.com](https://platform.claude.com). C'est un compte à part de l'abonnement claude.ai, facturé à l'usage, au tarif affiché à côté de chaque modèle (en dollars par million de tokens).
+
+Les accès sont enregistrés en clair dans `studio-data/chatgpt.json` et `studio-data/claude.json`, sur ton ordinateur. « Se déconnecter de ChatGPT » et « Retirer ma clé Claude » les effacent. Pour passer à un autre compte ChatGPT, supprime `studio-data/chatgpt.json`.
+
+L'application n'est ouverte qu'à ton ordinateur. Pour l'ouvrir depuis le téléphone sur le même Wi-Fi, remplace `127.0.0.1:8080:8080` par `8080:8080` dans `compose.yaml` : toute personne sur ce réseau pourra alors s'en servir, **y compris dépenser le crédit de ta clé Claude ou les limites de ton abonnement ChatGPT**.
 
 ## Le service pour Claude (MCP)
 

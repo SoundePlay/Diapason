@@ -1,11 +1,20 @@
 import type { ChatEvent } from "../audio/change";
 
-export interface ClaudeStatus {
+export type Provider = "claude" | "chatgpt";
+
+interface Connection {
   connected: boolean;
   models: { id: string; name: string }[];
 }
 
+export interface AiStatus {
+  claude: Connection;
+  chatgpt: Connection & { email?: string; error?: string };
+  notice?: string;
+}
+
 export interface Question {
+  provider: Provider;
   model: string;
   history: unknown[];
   song: object;
@@ -14,17 +23,17 @@ export interface Question {
 
 const JSON_TYPE = { "content-type": "application/json" };
 
-async function claude(method: string, body?: object) {
-  const response = await fetch("/api/claude", { method, headers: body && JSON_TYPE, body: body && JSON.stringify(body) });
+async function ai(method: string, path: string, body?: object) {
+  const response = await fetch(path, { method, headers: body && JSON_TYPE, body: body && JSON.stringify(body) });
   if (!response.ok) throw new Error(await response.text());
-  return (await response.json()) as ClaudeStatus;
+  return (await response.json()) as AiStatus;
 }
 
-export const claudeStatus = () => claude("GET");
-export const connectClaude = (key: string) => claude("PUT", { key });
-export const disconnectClaude = () => claude("DELETE");
+export const aiStatus = () => ai("GET", "/api/ai");
+export const connectClaude = (key: string) => ai("PUT", "/api/claude", { key });
+export const disconnect = (provider: Provider) => ai("DELETE", `/api/${provider}`);
 
-export async function askClaude(question: Question, onEvent: (event: ChatEvent) => void, signal: AbortSignal) {
+export async function askAi(question: Question, onEvent: (event: ChatEvent) => void, signal: AbortSignal) {
   const response = await fetch("/api/chat", { method: "POST", headers: JSON_TYPE, body: JSON.stringify(question), signal });
   if (!response.ok || !response.body) throw new Error(await response.text());
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
