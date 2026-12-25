@@ -28,6 +28,23 @@ jobs:
       - run: npm run check
       - run: npm run build
 
+  studio:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: studio
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run check
+      - run: docker build -f Dockerfile -t diapason-studio ..
+
   backend:
     runs-on: ubuntu-latest
     defaults:
