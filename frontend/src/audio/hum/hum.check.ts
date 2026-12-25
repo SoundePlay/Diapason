@@ -55,11 +55,14 @@ assert.equal(sharpsOf({ tonic: 5, mode: "major" }), -1);
 assert.equal(sharpsOf({ tonic: 4, mode: "minor" }), 1);
 assert.equal(sharpsOf({ tonic: 2, mode: "minor" }), -1);
 
-const file = toMidiFile([{ midi: 60, step: 20, steps: 4, velocity: 100 }], 120, { tonic: 0, mode: "major" });
+const file = toMidiFile([{ notes: [{ midi: 60, step: 20, steps: 4, velocity: 100 }] }], 120, { tonic: 0, mode: "major" }, 16);
 const text = String.fromCharCode(...file.slice(0, 4)) + String.fromCharCode(...file.slice(14, 18));
 assert.equal(text, "MThdMTrk");
 const track = [...file.slice(22)];
 assert.deepEqual(track.slice(0, 7), [0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20]);
 assert.deepEqual(track.slice(-14), [0x83, 0x60, 0x90, 60, 100, 0x83, 0x60, 0x80, 60, 0, 0, 0xff, 0x2f, 0]);
 assert.equal(new DataView(file.buffer).getUint32(18), track.length);
+const drums = [...toMidiFile([{ notes: [{ midi: 36, step: 0, steps: 1, velocity: 90 }], channel: 9, program: 25, volume: 100, pan: 32 }], 90, { tonic: 9, mode: "minor" }).slice(22)];
+assert.deepEqual(drums.slice(21, 33), [0, 0xc9, 25, 0, 0xb9, 7, 100, 0, 0xb9, 10, 32, 0]);
+assert.deepEqual(drums.slice(33, 36), [0x99, 36, 90]);
 console.log("hum.check ok");

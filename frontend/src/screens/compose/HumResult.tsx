@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PITCH_NAMES } from "../../audio/hum/key";
 import { toMidiFile } from "../../audio/hum/midi";
-import { fitGrid, quantize } from "../../audio/hum/rhythm";
+import { firstBar, fitGrid, quantize } from "../../audio/hum/rhythm";
 import type { Transcription } from "../../audio/hum/transcribe";
 import type { Sound } from "../../audio/Preview";
 import { PreviewButtons } from "../../components/PreviewButtons";
@@ -87,7 +87,7 @@ export function HumResult({ take }: { take: Take }) {
       <section className="share">
         <h3>Écouter et exporter</h3>
         {sound ? <PreviewButtons sides={SIDES} sound={sound} label="Écouter" /> : <p role="status">Préparation du son…</p>}
-        <button type="button" className="btn-secondary" onClick={() => download("diapason-melodie.mid", new Blob([toMidiFile(score, grid.bpm, key)], { type: "audio/midi" }))}>
+        <button type="button" className="btn-secondary" onClick={() => download("diapason-melodie.mid", new Blob([toMidiFile([{ notes: score }], grid.bpm, key, firstBar(score))], { type: "audio/midi" }))}>
           Télécharger la mélodie (MIDI)
         </button>
       </section>

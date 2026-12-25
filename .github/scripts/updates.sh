@@ -60,10 +60,9 @@ publish() {
 propose() {
   local branch=$1 title=$2 update=$3
   git checkout -q -B "$branch" "$base"
-  cd frontend
-  npm ci
-  "$update"
-  cd ..
+  for dir in frontend studio; do
+    (cd "$dir" && npm ci && "$update")
+  done
   if ! git diff --quiet; then
     publish "$branch" "$title"
   fi
