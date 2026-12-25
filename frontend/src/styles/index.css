@@ -1,19 +1,19 @@
 :root {
-  --bg: oklch(96% 0.004 260);
-  --surface: oklch(100% 0 0);
-  --surface-hover: oklch(93% 0.005 260);
-  --border: oklch(90% 0.006 260);
-  --text: oklch(22% 0.012 260);
-  --text-dim: oklch(48% 0.012 260);
-  --text-faint: oklch(64% 0.01 260);
-
-  --nav-bg: oklch(21% 0.02 258);
-  --nav-bg-soft: oklch(28% 0.02 258);
-  --nav-text-dim: oklch(78% 0.01 260);
-
-  --accent: oklch(72% 0.11 195);
-  --accent-strong: oklch(47% 0.09 195);
-  --accent-strong-hover: oklch(41% 0.085 195);
+  --bg: #15171c;
+  --surface: #23262e;
+  --surface-hover: #2c303a;
+  --border: #353a45;
+  --text: #f2f3f5;
+  --text-dim: #a9b0bd;
+  --text-faint: #8f98a6;
+  --nav-bg: #23262e;
+  --nav-bg-soft: #353a45;
+  --nav-text-dim: #b4bac6;
+  --accent: #4fb8a8;
+  --accent-strong: #4fb8a8;
+  --accent-strong-hover: #62c8b8;
+  --on-accent: #14161b;
+  color-scheme: dark;
   --danger: oklch(58% 0.19 25);
 
   --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
@@ -219,7 +219,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--nav-bg);
+  background: var(--nav-bg-soft);
   color: #fff;
 }
 
@@ -249,7 +249,7 @@ a {
 }
 
 .enter-btn {
-  background: var(--nav-bg);
+  background: var(--nav-bg-soft);
   color: #fff;
   border: none;
   padding: 9px 18px;
@@ -261,6 +261,7 @@ a {
 
 .promo {
   position: relative;
+  border: 1px solid var(--border);
   background: var(--nav-bg);
   border-radius: 10px;
   padding: 22px 22px 24px;
@@ -486,7 +487,7 @@ a {
   justify-content: space-between;
   padding: 0 2px;
   font-size: 10.5px;
-  color: oklch(55% 0.01 260);
+  color: var(--text-faint);
   font-weight: 700;
 }
 
@@ -499,7 +500,7 @@ a {
   padding: 14px;
   border-radius: 7px;
   background: var(--accent-strong);
-  color: #fff;
+  color: var(--on-accent);
   border: none;
   font-family: var(--font-body);
   font-weight: 700;
@@ -1687,27 +1688,10 @@ input[type="range"].geq-fader:focus-visible {
   text-align: center;
 }
 
-body:has(.console-page) {
-  --bg: #15171c;
-  --surface: #23262e;
-  --surface-hover: #2c303a;
-  --border: #353a45;
-  --text: #f2f3f5;
-  --text-dim: #a9b0bd;
-  --text-faint: #8f98a6;
-  --nav-bg: #23262e;
-  --nav-bg-soft: #353a45;
-  --nav-text-dim: #b4bac6;
-  --accent: #4fb8a8;
-  --accent-strong: #4fb8a8;
-  --accent-strong-hover: #62c8b8;
-  --on-accent: #14161b;
-  color-scheme: dark;
-}
-body:has(.console-page) :is(.cs-in.active:not(.mx-mutegroup), .mx-btn.active:not(.mx-mute), .mx-dca.active, .ch-tab.active, .cs-tab.active, .help-close, .btn-primary) {
+:is(.cs-in.active:not(.mx-mutegroup), .mx-btn.active:not(.mx-mute), .mx-dca.active, .ch-tab.active, .cs-tab.active, .help-close, .btn-primary) {
   color: var(--on-accent);
 }
-body:has(.console-page) .help {
+.help {
   --accent-strong: #1f6f64;
   --on-accent: #fff;
 }
