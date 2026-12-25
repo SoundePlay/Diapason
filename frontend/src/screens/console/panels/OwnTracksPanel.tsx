@@ -1,4 +1,5 @@
-import type { ChangeEvent } from "react";
+import { useState, type ChangeEvent } from "react";
+import { ConfirmModal } from "../../../components/Modal";
 import type { OwnSession, OwnState, OwnTracks } from "../OwnTracks";
 
 function OpenButton({ loading, onOpen }: { loading: boolean; onOpen: (files: File[]) => void }) {
@@ -11,6 +12,20 @@ function OpenButton({ loading, onOpen }: { loading: boolean; onOpen: (files: Fil
       {loading ? "Chargement…" : "Ouvrir mes pistes (WAV)"}
       <input type="file" multiple accept="audio/*,.wav" disabled={loading} onChange={choose} />
     </label>
+  );
+}
+
+function RemoveButton({ disabled, onRemove }: { disabled: boolean; onRemove: () => void }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn-secondary" disabled={disabled} onClick={() => setAsking(true)}>
+        Supprimer mes pistes
+      </button>
+      <ConfirmModal open={asking} title="Supprimer mes pistes ?" confirmLabel="Supprimer" onClose={() => setAsking(false)} onConfirm={onRemove}>
+        Tes pistes et leurs réglages seront effacés de ce navigateur. Les fichiers sur ton appareil ne sont pas touchés.
+      </ConfirmModal>
+    </>
   );
 }
 
@@ -45,11 +60,7 @@ export function OwnTracksPanel({ tracks, own, loading, error, stored }: OwnState
           Mes pistes
         </button>
       )}
-      {stored && (
-        <button type="button" className="btn-secondary" disabled={loading} onClick={() => void tracks.remove()}>
-          Supprimer mes pistes
-        </button>
-      )}
+      {stored && <RemoveButton disabled={loading} onRemove={() => void tracks.remove()} />}
       <SessionInfo own={own} />
       {error && <p className="error">{error}</p>}
     </section>

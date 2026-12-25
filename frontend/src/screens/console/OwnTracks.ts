@@ -85,7 +85,6 @@ export class OwnTracks {
   };
 
   remove = async () => {
-    if (!window.confirm("Supprimer tes pistes et leurs réglages de ce navigateur ?")) return;
     this.desk.flush();
     await deleteFiles();
     forgetMix("own");
