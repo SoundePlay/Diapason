@@ -106,6 +106,7 @@ export function HumResult({ take, fonts }: { take: Take; fonts: StudioFont[] | n
           bpm={grid.bpm}
           origin={grid.origin}
           scale={key}
+          keyName={key.name}
           edited={edited}
           onScore={(next) => setEdits(next && { bpm: grid.bpm, notes: next })}
         />}

@@ -2406,7 +2406,9 @@ input[type="range"].geq-fader:focus-visible {
   font-size: 13px;
   color: var(--text-dim);
 }
-.studio-field select {
+.studio-field select,
+.studio-field input,
+.chat-form input {
   min-width: 0;
   padding: 6px 8px;
   border: 1px solid var(--border);
@@ -2473,4 +2475,32 @@ input[type="range"].geq-fader:focus-visible {
   align-items: center;
   font-size: 13px;
   color: var(--text-dim);
+}
+
+.chat-log,
+.chat-form {
+  width: 100%;
+}
+.chat-log {
+  max-height: 320px;
+  margin: 8px 0;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-log p {
+  margin: 0 0 8px;
+}
+.chat-toi {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--nav-bg-soft);
+}
+.chat-form {
+  display: flex;
+  gap: 8px;
+}
+.chat-form input {
+  flex: 1;
+  min-width: 0;
 }

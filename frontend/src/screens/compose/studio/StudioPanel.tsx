@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { StudioFont } from "../../../api/studio";
 import { place } from "../../../audio/clips";
-import { MOTIF_NAMES, withMotif, type DrumPattern, type DrumRow } from "../../../audio/drumGrid";
+import { MOTIF_NAMES, STEPS_PER_BAR, withMotif, type DrumPattern, type DrumRow } from "../../../audio/drumGrid";
 import { stepSeconds, type ScoreNote } from "../../../audio/hum/rhythm";
 import { RATE } from "../../../audio/master";
 import type { Scale } from "../../../audio/noteGrid";
@@ -11,6 +11,7 @@ import { Choices } from "../../console/controls/Choices";
 import { download } from "../../console/share/download";
 import type { Take } from "../HumResult";
 import type { Layer } from "./arrange";
+import { ChatPanel } from "./ChatPanel";
 import { DrumGrid } from "./DrumGrid";
 import { InstrumentPanel } from "./InstrumentPanel";
 import { InstrumentSelect } from "./InstrumentSelect";
@@ -41,11 +42,12 @@ interface StudioPanelProps {
   bpm: number;
   origin: number;
   scale: Scale;
+  keyName: string;
   edited: boolean;
   onScore: (notes: ScoreNote[] | null) => void;
 }
 
-export function StudioPanel({ fonts, take, score, from, bpm, origin, scale, edited, onScore }: StudioPanelProps) {
+export function StudioPanel({ fonts, take, score, from, bpm, origin, scale, keyName, edited, onScore }: StudioPanelProps) {
   const [choices, setChoices] = useChoices();
   const [selected, setSelected] = useState(0);
   const { pattern, kit } = choices;
@@ -53,8 +55,13 @@ export function StudioPanel({ fonts, take, score, from, bpm, origin, scale, edit
   const steps = Math.ceil((take.channels[0].length / RATE - origin) / stepSeconds(bpm)) - from;
   const setPattern = (next: DrumPattern) => setChoices({ ...choices, pattern: next });
   const setRow = (row: number, change: Partial<DrumRow>) => setPattern({ ...pattern, rows: pattern.rows.map((r, i) => (i === row ? { ...r, ...change } : r)) });
+  const bars = Math.max(1, Math.ceil(steps / STEPS_PER_BAR));
   return (
     <>
+      <section className="share">
+        <h3>Demander à Claude</h3>
+        <ChatPanel fonts={fonts} choices={choices} onChoices={setChoices} score={score} from={from} bars={bars} bpm={bpm} keyName={keyName} edited={edited} onScore={onScore} />
+      </section>
       <InstrumentPanel fonts={fonts} choices={choices} onChoices={setChoices} score={score} from={from} steps={steps} scale={scale} edited={edited} onScore={onScore} />
       <section className="share">
         <h3>Batterie</h3>

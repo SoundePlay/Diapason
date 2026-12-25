@@ -1,0 +1,65 @@
+import { presetName, type StudioFont } from "../../../api/studio";
+import { PART_IDS, type Change } from "../../../audio/change";
+import { loopSteps } from "../../../audio/drumGrid";
+import type { ScoreNote } from "../../../audio/hum/rhythm";
+import type { StudioChoices } from "./useChoices";
+
+export const MAX_TRACKS = 8;
+const DRUM_BANK = 128;
+
+const kits = (fonts: StudioFont[], soundfont: string) => fonts.find((f) => f.name === soundfont)?.presets.filter((p) => p.bank === DRUM_BANK) ?? [];
+
+const written = ({ midi, step, steps, velocity }: ScoreNote) => ({ step, steps, midi, velocity: Math.round(velocity) });
+
+interface Heard {
+  choices: StudioChoices;
+  score: ScoreNote[];
+  from: number;
+  bars: number;
+  bpm: number;
+  key: string;
+  fonts: StudioFont[];
+}
+
+export function snapshot({ choices: { pattern, kit, melody, tracks }, score, from, bars, bpm, key, fonts }: Heard) {
+  return {
+    tempo_bpm: bpm,
+    key,
+    bars,
+    melody_sound: presetName(fonts, melody.instrument),
+    melody: score.map((n) => written({ ...n, step: n.step - from })),
+    drums: {
+      bars: pattern.bars,
+      kit: kit.program,
+      kits_available: kits(fonts, kit.soundfont).map((k) => ({ program: k.program, name: k.name })),
+      parts: Object.fromEntries(
+        pattern.rows.map((row, i) => [
+          PART_IDS[i],
+          { pattern: row.steps.slice(0, loopSteps(pattern)).map((on) => (on ? "x" : ".")).join(""), tune: row.tune, volume: row.volume, muted: row.muted },
+        ]),
+      ),
+    },
+    instruments: tracks.map((t) => ({ id: t.id, program: t.instrument.program, sound: presetName(fonts, t.instrument), bars: t.bars, volume: t.volume, muted: t.muted, notes: t.notes.map(written) })),
+  };
+}
+
+export function applyChange(choices: StudioChoices, change: Exclude<Change, { kind: "melody" }>, fonts: StudioFont[]): StudioChoices {
+  const { pattern, kit, melody, tracks } = choices;
+  if (change.kind === "removeInstrument") return { ...choices, tracks: tracks.filter((t) => t.id !== change.id) };
+  if (change.kind === "instrument") {
+    const { id, program, bars, volume, notes } = change;
+    const old = tracks.find((t) => t.id === id);
+    if (!old && tracks.length >= MAX_TRACKS) return choices;
+    const instrument = { soundfont: (old ?? melody).instrument.soundfont, bank: 0, program };
+    const track = { id, instrument, bars, volume, notes, muted: false };
+    return { ...choices, tracks: old ? tracks.map((t) => (t === old ? track : t)) : [...tracks, track] };
+  }
+  const rows = pattern.rows.map((row, i) => {
+    const line = change.parts?.[PART_IDS[i]];
+    if (!line) return row;
+    const steps = row.steps.map((_, step) => line.pattern[step % line.pattern.length] === "x");
+    return { ...row, steps, muted: false, tune: line.tune ?? row.tune, volume: line.volume ?? row.volume };
+  });
+  const known = kits(fonts, kit.soundfont).some((k) => k.program === change.kit);
+  return { ...choices, pattern: { bars: change.bars ?? pattern.bars, rows }, kit: known ? { ...kit, program: change.kit! } : kit };
+}
