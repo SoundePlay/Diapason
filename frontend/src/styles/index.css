@@ -1417,13 +1417,15 @@ input[type="range"].geq-fader:focus-visible {
   cursor: pointer;
   font-family: var(--font-body);
 }
-.own-tracks input {
+.own-tracks input,
+.share input[type="file"] {
   position: absolute;
   width: 1px;
   height: 1px;
   opacity: 0;
 }
-.own-tracks label:focus-within {
+.own-tracks label:focus-within,
+.share label:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -1613,6 +1615,42 @@ input[type="range"].geq-fader:focus-visible {
 .modal-actions button {
   cursor: pointer;
   font-family: var(--font-body);
+}
+.share {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.share h3 {
+  margin: 0;
+  font: 700 14px var(--font-body);
+}
+.share .btn-secondary {
+  cursor: pointer;
+  font-family: var(--font-body);
+}
+.share textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--bg);
+  font: 14px var(--font-body);
+  resize: vertical;
+}
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.share [role="status"]:empty {
+  display: none;
 }
 .btn-danger {
   padding: 11px 18px;

@@ -34,8 +34,8 @@ export class Mixer {
     this.apply(state);
   }
 
-  play(buffers: AudioBuffer[], from = 0, shifts: number[] = []) {
-    const when = this.ctx.currentTime + 0.05;
+  play(buffers: AudioBuffer[], from = 0, shifts: number[] = [], lead = 0.05) {
+    const when = this.ctx.currentTime + lead;
     this.duration = buffers[0].duration;
     const offset = from % this.duration;
     this.startedAt = when - offset;
