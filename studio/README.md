@@ -20,9 +20,13 @@ Uniquement des fichiers, aucun code n'est exécuté.
 - **Rythmes** : sous la grille de batterie, « Mes rythmes » enregistre le motif en cours, l'exporte en MIDI et importe un MIDI (par exemple depuis FL Studio ou Ableton). La grille garde les deux premières mesures, en doubles croches, sur ses sept éléments.
 - **Skills** : « Mes skills », sous « Demander à l'IA » une fois une IA connectée, ajoute des instructions au format `.md` (8 au maximum, 20 000 caractères chacune), rangées dans `studio-data/skills/`. N'ajoute que des skills dont tu connais la source.
 
+### Paroles
+
+Sous « Paroles », écris une ligne par phrase de la mélodie : Diapason compte les syllabes chantées (le « e » de « chan-te » compte, sauf en fin de ligne ou devant une voyelle) et les compare au nombre de notes. « Écouter avec les paroles » entoure la phrase en cours, et le champ « Rime avec… » propose des rimes sans IA. Les paroles sont gardées par le navigateur. Le comptage et les rimes viennent de [Lexique 3.83](data/LICENCE-mots.md) (CC BY-SA 4.0).
+
 ### Demander à l'IA (facultatif)
 
-Sous « Demander à l'IA », connecte ChatGPT, Claude, ou les deux. L'IA reçoit les notes, la grille et tes messages, jamais ton enregistrement. Elle peut changer la batterie, les instruments et la mélodie ; « Annuler les changements de l'IA » revient en arrière. La conversation est perdue si tu recharges la page.
+Sous « Demander à l'IA », connecte ChatGPT, Claude, ou les deux. L'IA reçoit les notes, la grille, les paroles et tes messages, jamais ton enregistrement. Elle peut changer la batterie, les instruments, la mélodie et les paroles ; « Annuler les changements de l'IA » revient en arrière. La conversation est perdue si tu recharges la page.
 
 **ChatGPT** : « Continue with ChatGPT » ouvre la connexion d'OpenAI dans un nouvel onglet, puis les demandes comptent dans ton abonnement ChatGPT payant. OpenAI propose ce service en préversion. Il faut le faire depuis l'ordinateur où tourne Diapason, à l'adresse `http://localhost:8080`. Si la page de retour ne s'affiche pas, remplace `127.0.0.1` par `localhost` dans la barre d'adresse.
 

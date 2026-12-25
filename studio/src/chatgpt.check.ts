@@ -89,7 +89,7 @@ assert.deepEqual(
 const [asked, followUp] = sent.slice(-2);
 assert.equal(asked.store, false);
 assert.equal(asked.stream, true);
-assert.equal(asked.tools[0].tools.length, 4);
+assert.equal(asked.tools[0].tools.length, 5);
 const outputs = followUp.input.filter((item: any) => item.type === "function_call_output");
 assert.equal(outputs[0].output, "Appliqué.");
 assert.match(outputs[1].output, /^Refusé/);

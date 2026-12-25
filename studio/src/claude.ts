@@ -4,6 +4,7 @@ import type { ChatEvent } from "../../frontend/src/audio/change";
 import { CUT, MAX_TURNS, prompt, TOOLS } from "./arrange";
 import { inWork } from "./files";
 import { instructions } from "./library";
+import { applied } from "./words";
 
 const NO_FALLBACK = "claude-haiku-5-5";
 
@@ -36,8 +37,9 @@ export async function claude(apiKey: string, { model, history, song, text }: Ask
           inputSchema: schema,
           eager_input_streaming: true,
           run: (input) => {
-            emit({ type: "change", change: change(input) });
-            return "Appliqué.";
+            const made = change(input);
+            emit({ type: "change", change: made });
+            return applied(made, song);
           },
         }),
       ),

@@ -15,6 +15,7 @@ import { Refused } from "./refused";
 import { trackWav } from "./render";
 import { track } from "./schema";
 import { presetsOf, soundfonts } from "./sounds";
+import { countSyllables, rhymes } from "./words";
 
 const PORT = Number(process.env.STUDIO_PORT ?? 8080);
 const PUBLIC = resolve(process.env.STUDIO_PUBLIC ?? "/app/public");
@@ -81,6 +82,8 @@ async function added(request: IncomingMessage, response: ServerResponse, name: s
   send(response, 200, TYPES[".json"], JSON.stringify(skills(SKILLS)));
 }
 
+const lyrics = z.object({ lines: z.array(z.string().max(300)).max(200) });
+
 const apiKey = z.object({ key: z.string().trim().min(10).max(300) });
 
 async function ai(response: ServerResponse, notice?: string) {
@@ -137,6 +140,8 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (collection) return (collection === "sounds" ? sounds : added)(request, response, item);
   if (request.method === "POST" && path === "/api/stem") return send(response, 200, TYPES[".wav"], await stem(request));
   if (request.method === "GET" && path === "/api/ai") return ai(response);
+  if (request.method === "POST" && path === "/api/lyrics") return send(response, 200, TYPES[".json"], JSON.stringify(lyrics.parse(await json(request)).lines.map(countSyllables)));
+  if (request.method === "GET" && path === "/api/rhymes") return send(response, 200, TYPES[".json"], JSON.stringify(rhymes((url.searchParams.get("word") ?? "").slice(0, 40))));
   if (path === "/api/claude") return claudeKey(request, response);
   if (request.method === "DELETE" && path === "/api/chatgpt") return ai(response, await signOut());
   if (request.method === "GET" && path === "/api/chatgpt/login") return signIn(request, response);

@@ -5,6 +5,7 @@ import { halfTones, MOTIF_NAMES, STEPS_PER_BAR, withMotif, type DrumPattern, typ
 import { stepSeconds, type ScoreNote } from "../../../audio/hum/rhythm";
 import { RATE } from "../../../audio/master";
 import type { Scale } from "../../../audio/noteGrid";
+import { phrasesOf } from "../../../audio/phrases";
 import { encodeWav } from "../../../audio/wav";
 import { PreviewButtons } from "../../../components/PreviewButtons";
 import { Choices } from "../../console/controls/Choices";
@@ -16,6 +17,7 @@ import { ChatPanel } from "./ChatPanel";
 import { DrumGrid } from "./DrumGrid";
 import { InstrumentPanel } from "./InstrumentPanel";
 import { InstrumentSelect } from "./InstrumentSelect";
+import { Lyrics } from "./Lyrics";
 import { Rhythms } from "./Rhythms";
 import { withKnownSounds } from "./song";
 import { SoundBanks } from "./SoundBanks";
@@ -25,6 +27,7 @@ import { useChoices } from "./useChoices";
 type Side = "loop" | "all";
 
 const MAX_VOICE_TUNE = 12;
+const NO_LYRICS: string[] = [];
 
 const SIDES: [Side, string][] = [
   ["loop", "Motifs en boucle"],
@@ -107,6 +110,7 @@ export function StudioPanel({ fonts, onFonts, take, score, from, bpm, origin, sc
           </button>
         )}
       </section>
+      <Lyrics phrases={phrasesOf(score)} lines={choices.lyrics ?? NO_LYRICS} onLines={(lyrics) => setChoices({ ...choices, lyrics })} sound={result?.sound ?? null} origin={origin} bpm={bpm} />
     </>
   );
 }

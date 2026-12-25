@@ -177,7 +177,7 @@ export function ChatPanel({ fonts, choices, onChoices, score, from, bars, bpm, k
         </p>
       )}
       <div className="chat-log" role="log" aria-label="Conversation avec l'IA">
-        {lines.length === 0 && <p className="exercise-sub">Par exemple : « Ajoute une basse calme » ou « Fais une batterie plus house ». {name} reçoit les notes et la grille, pas ton enregistrement.</p>}
+        {lines.length === 0 && <p className="exercise-sub">Par exemple : « Ajoute une basse calme » ou « Fais une batterie plus house ». {name} reçoit les notes, la grille et les paroles, pas ton enregistrement.</p>}
         {lines.map((line, i) => (
           <p key={i} className={`chat-${line.who}`}>
             {line.text || (busy && i === lines.length - 1 ? `${name} travaille…` : "")}
