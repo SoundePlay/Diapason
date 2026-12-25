@@ -1,0 +1,93 @@
+import { useState } from "react";
+import type { StudioFont } from "../../../api/studio";
+import { place } from "../../../audio/clips";
+import { MOTIF_NAMES, withMotif, type DrumPattern, type DrumRow } from "../../../audio/drumGrid";
+import { stepSeconds, type ScoreNote } from "../../../audio/hum/rhythm";
+import { RATE } from "../../../audio/master";
+import type { Scale } from "../../../audio/noteGrid";
+import { encodeWav } from "../../../audio/wav";
+import { PreviewButtons } from "../../../components/PreviewButtons";
+import { Choices } from "../../console/controls/Choices";
+import { download } from "../../console/share/download";
+import type { Take } from "../HumResult";
+import type { Layer } from "./arrange";
+import { DrumGrid } from "./DrumGrid";
+import { InstrumentPanel } from "./InstrumentPanel";
+import { InstrumentSelect } from "./InstrumentSelect";
+import { useArrangement } from "./useArrangement";
+import { useChoices } from "./useChoices";
+
+type Side = "loop" | "all";
+
+const SIDES: [Side, string][] = [
+  ["loop", "Motifs en boucle"],
+  ["all", "Tout le morceau"],
+];
+
+const fileName = (name: string, i: number) =>
+  `${String(i + 1).padStart(2, "0")}-${name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")}.wav`;
+
+const downloadAll = (layers: Layer[], length: number) => layers.forEach((l, i) => download(fileName(l.name, i), encodeWav(place(l.hits, length), RATE)));
+
+interface StudioPanelProps {
+  fonts: StudioFont[];
+  take: Take;
+  score: ScoreNote[];
+  from: number;
+  bpm: number;
+  origin: number;
+  scale: Scale;
+  edited: boolean;
+  onScore: (notes: ScoreNote[] | null) => void;
+}
+
+export function StudioPanel({ fonts, take, score, from, bpm, origin, scale, edited, onScore }: StudioPanelProps) {
+  const [choices, setChoices] = useChoices();
+  const [selected, setSelected] = useState(0);
+  const { pattern, kit } = choices;
+  const { result, error } = useArrangement({ ...choices, fonts, take, score, from, bpm, origin });
+  const steps = Math.ceil((take.channels[0].length / RATE - origin) / stepSeconds(bpm)) - from;
+  const setPattern = (next: DrumPattern) => setChoices({ ...choices, pattern: next });
+  const setRow = (row: number, change: Partial<DrumRow>) => setPattern({ ...pattern, rows: pattern.rows.map((r, i) => (i === row ? { ...r, ...change } : r)) });
+  return (
+    <>
+      <InstrumentPanel fonts={fonts} choices={choices} onChoices={setChoices} score={score} from={from} steps={steps} scale={scale} edited={edited} onScore={onScore} />
+      <section className="share">
+        <h3>Batterie</h3>
+        <InstrumentSelect label="Kit" fonts={fonts} drums value={kit} onPick={(value) => setChoices({ ...choices, kit: value })} />
+        <div className="share-actions" role="group" aria-label="Motifs tout prêts">
+          {MOTIF_NAMES.map((motif) => (
+            <button key={motif} type="button" className="cs-in" onClick={() => setPattern({ ...pattern, rows: withMotif(motif, pattern.rows) })}>
+              {motif}
+            </button>
+          ))}
+        </div>
+        <div className="share-actions" role="group" aria-label="Longueur du motif">
+          <Choices
+            options={[
+              ["1 mesure", 1],
+              ["2 mesures", 2],
+            ]}
+            value={pattern.bars}
+            onPick={(bars) => setPattern({ ...pattern, bars })}
+          />
+        </div>
+        <DrumGrid pattern={pattern} selected={selected} onSelect={setSelected} onChange={setRow} />
+      </section>
+      <section className="share">
+        <h3>Multipiste</h3>
+        {result ? <PreviewButtons sides={SIDES} sound={result.sound} label="Écouter le multipiste" looping="loop" /> : !error && <p role="status">Préparation des instruments…</p>}
+        <p role="status">{error}</p>
+        {result && (
+          <button type="button" className="btn-secondary" onClick={() => downloadAll(result.layers, result.length)}>
+            Télécharger les {result.layers.length} pistes (WAV)
+          </button>
+        )}
+      </section>
+    </>
+  );
+}

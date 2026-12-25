@@ -1,4 +1,5 @@
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
+import { studioFonts, type StudioFont } from "../../api/studio";
 import { transcribe } from "../../audio/hum/transcribe";
 import { decodeHum, MAX_SECONDS } from "./decode";
 import { HumResult, type Take } from "./HumResult";
@@ -8,6 +9,8 @@ const nextFrame = () => new Promise((done) => setTimeout(done, 30));
 export function ComposePage() {
   const [take, setTake] = useState<Take | null>(null);
   const [status, setStatus] = useState("");
+  const [fonts, setFonts] = useState<StudioFont[] | null>(null);
+  useEffect(() => void studioFonts().then(setFonts), []);
   const choose = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -28,7 +31,7 @@ export function ComposePage() {
       <p className="exercise-crumb">Composer · étape 1</p>
       <h1 className="exercise-title">De ton fredonnement aux notes</h1>
       <p className="exercise-sub">
-        Envoie un enregistrement où tu fredonnes une mélodie. Diapason trouve le tempo, la tonalité et les notes. Tout reste dans ton navigateur.
+        Envoie un enregistrement où tu fredonnes une mélodie. Diapason trouve le tempo, la tonalité et les notes. Ton enregistrement reste dans ton navigateur.
       </p>
       <div className="own-tracks">
         <label className="btn-secondary">
@@ -37,7 +40,7 @@ export function ComposePage() {
         </label>
       </div>
       <p role="status">{status}</p>
-      {take && <HumResult key={take.transcription.grid.origin} take={take} />}
+      {take && <HumResult key={take.transcription.grid.origin} take={take} fonts={fonts} />}
     </div>
   );
 }

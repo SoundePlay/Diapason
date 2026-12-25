@@ -6,7 +6,8 @@ on:
       - main
     paths:
       - studio/**
-      - frontend/src/audio/hum/**
+      - frontend/**
+      - compose.yaml
       - .dockerignore
       - .github/workflows/studio-release.yml
   workflow_dispatch:

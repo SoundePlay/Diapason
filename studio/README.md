@@ -2,7 +2,21 @@
 
 Un service qui tourne sur ton PC, dans Docker, et que Claude utilise par MCP. Tu lui donnes un fredonnement, Claude écrit les parties d'instruments, et le service les joue avec de vraies banques de sons. Tu récupères une piste WAV par instrument, prête à mixer dans la console Diapason.
 
-## Installer
+## L'application dans le navigateur (sans IA)
+
+Depuis le dossier du dépôt :
+
+```
+docker compose up --build
+```
+
+Puis ouvre http://localhost:8080/composer. Envoie un fredonnement, retouche la mélodie note par note, ajoute d'autres instruments (basse, piano…) en posant toi-même leurs notes sur une grille, pose ta batterie (kit, son, hauteur, volume) et télécharge une piste WAV par élément, à ouvrir dans la console avec « Ouvrir mes pistes (WAV) ». Tes banques de sons en plus vont dans `studio-data/sons/`. La batterie et les instruments ajoutés sont gardés par le navigateur ; les retouches de la mélodie sont perdues si tu recharges la page.
+
+L'application n'est ouverte qu'à ton ordinateur. Pour l'ouvrir depuis le téléphone sur le même Wi-Fi, remplace `127.0.0.1:8080:8080` par `8080:8080` dans `compose.yaml` : toute personne sur ce réseau pourra alors s'en servir.
+
+## Le service pour Claude (MCP)
+
+### Installer
 
 1. Installe [Docker Desktop](https://www.docker.com/products/docker-desktop/) et lance-le.
 2. Crée un dossier de travail, par exemple `C:\Users\toi\DiapasonStudio`, avec :
@@ -12,7 +26,7 @@ Un service qui tourne sur ton PC, dans Docker, et que Claude utilise par MCP. Tu
 
 L'image est publiée automatiquement à chaque mise à jour du dépôt. Rien à construire : Docker la télécharge au premier lancement, puis récupère les nouvelles versions tout seul grâce à `--pull always`.
 
-## Brancher à Claude
+### Brancher à Claude
 
 Claude Desktop : dans Réglages, Développeur, Modifier la configuration, ajoute :
 

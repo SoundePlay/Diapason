@@ -1,0 +1,92 @@
+import { createReadStream, statSync } from "node:fs";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { extname, join, resolve, sep } from "node:path";
+import { z } from "zod";
+import { stepSeconds } from "../../frontend/src/audio/hum/rhythm";
+import { inWork } from "./files";
+import { trustedHost } from "./host";
+import { trackWav } from "./render";
+import { track } from "./schema";
+import { presetsOf, soundfonts } from "./sounds";
+
+const PORT = Number(process.env.STUDIO_PORT ?? 8080);
+const PUBLIC = resolve(process.env.STUDIO_PUBLIC ?? "/app/public");
+const SOUNDS = inWork("sons");
+const MAX_BODY = 4 << 20;
+const MAX_SECONDS = 600;
+const TYPES: Record<string, string> = {
+  ".css": "text/css",
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".json": "application/json",
+  ".mp3": "audio/mpeg",
+  ".svg": "image/svg+xml",
+  ".wav": "audio/wav",
+  ".woff2": "font/woff2",
+};
+
+const stemRequest = track.pick({ soundfont: true, bank: true, program: true, drums: true, notes: true }).extend({ bpm: z.number().min(30).max(300) });
+
+class Refused extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function send(response: ServerResponse, status: number, type: string, body: string | Buffer) {
+  response.writeHead(status, { "content-type": type, "x-content-type-options": "nosniff" });
+  response.end(body);
+}
+
+async function json(request: IncomingMessage) {
+  if (!request.headers["content-type"]?.startsWith("application/json")) throw new Refused(415, "JSON attendu.");
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw new Refused(413, "Demande trop grosse.");
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString()) as unknown;
+}
+
+async function stem(request: IncomingMessage) {
+  const { bpm, ...wanted } = stemRequest.parse(await json(request));
+  const font = soundfonts(SOUNDS).find((f) => f.name === wanted.soundfont);
+  if (!font) throw new Refused(404, "Banque de sons inconnue.");
+  if (wanted.notes.some((n) => (n.step + n.steps) * stepSeconds(bpm) > MAX_SECONDS)) throw new Refused(413, "Morceau trop long.");
+  return trackWav({ ...wanted, name: "piste" }, bpm, font.file);
+}
+
+function page(path: string) {
+  const file = resolve(PUBLIC, `.${path}`);
+  const found = file.startsWith(PUBLIC + sep) && statSync(file, { throwIfNoEntry: false })?.isFile();
+  return found ? file : join(PUBLIC, "index.html");
+}
+
+async function handle(request: IncomingMessage, response: ServerResponse) {
+  if (!trustedHost(request.headers.host)) throw new Refused(403, "Adresse refusée.");
+  const path = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
+  if (request.method === "GET" && path === "/api/sounds") {
+    const fonts = soundfonts(SOUNDS).map((f) => ({ name: f.name, presets: presetsOf(f.file) }));
+    return send(response, 200, TYPES[".json"], JSON.stringify(fonts));
+  }
+  if (request.method === "POST" && path === "/api/stem") return send(response, 200, TYPES[".wav"], await stem(request));
+  if (request.method !== "GET" || path.startsWith("/api/")) throw new Refused(404, "Introuvable.");
+  const file = page(path);
+  response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "x-content-type-options": "nosniff" });
+  createReadStream(file)
+    .on("error", () => response.destroy())
+    .pipe(response);
+}
+
+createServer((request, response) => {
+  handle(request, response).catch((error: unknown) => {
+    const status = error instanceof Refused ? error.status : error instanceof SyntaxError || error instanceof URIError || error instanceof z.ZodError ? 400 : 500;
+    if (status === 500) console.error(error);
+    send(response, status, "text/plain; charset=utf-8", status === 500 ? "Le rendu a échoué." : (error as Error).message);
+  });
+}).listen(PORT, () => console.log(`Diapason est prêt : http://localhost:${PORT}/composer`));

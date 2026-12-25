@@ -2397,3 +2397,80 @@ input[type="range"].geq-fader:focus-visible {
     flex: 1 1 140px;
   }
 }
+
+.studio-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.studio-field select {
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--bg);
+  font: inherit;
+}
+.step-grid {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+}
+.step-grid.notes {
+  gap: 2px;
+}
+.step-title {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.step-row {
+  display: grid;
+  grid-template-columns: 76px repeat(16, minmax(0, 1fr));
+  gap: 2px;
+}
+.step-row .cs-in {
+  padding: 2px 4px;
+  font-size: 10px;
+  line-height: 1.15;
+  text-align: left;
+}
+.step-row.muted {
+  opacity: 0.45;
+}
+.step-name {
+  align-self: center;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.step-cell {
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.notes .step-cell {
+  height: 26px;
+}
+.step-cell.offbeat {
+  background: var(--surface-hover);
+}
+.step-cell[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.step-cell.held[aria-pressed="true"] {
+  border-left-color: transparent;
+  opacity: 0.6;
+}
+.step-pages {
+  align-items: center;
+  font-size: 13px;
+  color: var(--text-dim);
+}

@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --outfile=dist/server.mjs --log-level=warning",
+    "build": "esbuild src/server.ts src/web.ts --bundle --platform=node --format=esm --outdir=dist --out-extension:.js=.mjs --log-level=warning",
     "typecheck": "tsc --noEmit",
-    "check": "esbuild src/sounds.check.ts --bundle --platform=node --format=esm --log-level=warning | node --input-type=module"
+    "check": "esbuild src/sounds.check.ts --bundle --platform=node --format=esm --log-level=warning | node --input-type=module && esbuild src/host.check.ts --bundle --platform=node --format=esm --log-level=warning | node --input-type=module"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

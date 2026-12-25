@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import type { StudioFont } from "../../api/studio";
 import { PITCH_NAMES } from "../../audio/hum/key";
 import { toMidiFile } from "../../audio/hum/midi";
-import { firstBar, fitGrid, quantize } from "../../audio/hum/rhythm";
+import { firstBar, fitGrid, quantize, type ScoreNote } from "../../audio/hum/rhythm";
 import type { Transcription } from "../../audio/hum/transcribe";
 import type { Sound } from "../../audio/Preview";
 import { PreviewButtons } from "../../components/PreviewButtons";
@@ -9,6 +10,7 @@ import { Choices } from "../console/controls/Choices";
 import { download } from "../console/share/download";
 import { mix, renderNotes } from "./render";
 import { PianoRoll } from "./PianoRoll";
+import { StudioPanel } from "./studio/StudioPanel";
 
 type Side = "voice" | "notes" | "both";
 
@@ -54,21 +56,26 @@ function Tempo({ bpm, onChange }: { bpm: number; onChange: (bpm: number) => void
   );
 }
 
-export function HumResult({ take }: { take: Take }) {
+export function HumResult({ take, fonts }: { take: Take; fonts: StudioFont[] | null }) {
   const { notes, keys, grid: detected, tuningCents } = take.transcription;
   const [bpm, setBpm] = useState(detected.bpm);
   const [keyIndex, setKeyIndex] = useState(0);
   const grid = useMemo(() => (bpm === detected.bpm ? detected : fitGrid(notes, bpm, false)), [bpm, detected, notes]);
-  const score = useMemo(() => quantize(notes, grid), [notes, grid]);
+  const quantized = useMemo(() => quantize(notes, grid), [notes, grid]);
+  const [edits, setEdits] = useState<{ bpm: number; notes: ScoreNote[] } | null>(null);
+  const edited = edits?.bpm === grid.bpm;
+  const score = edited ? edits.notes : quantized;
+  const from = firstBar(quantized);
   const sound = useSound(take, score, grid);
   const key = keys[keyIndex];
-  if (!score.length) return <p role="status">Aucune note trouvée. Fredonne plus près du micro, sans musique derrière.</p>;
+  if (!quantized.length) return <p role="status">Aucune note trouvée. Fredonne plus près du micro, sans musique derrière.</p>;
   return (
     <>
       <section className="share">
         <h3>Tempo</h3>
         <p className="exercise-sub">Trouvé : {detected.bpm} BPM. Si ça semble deux fois trop lent ou trop rapide, choisis Moitié ou Double.</p>
         <Tempo bpm={bpm} onChange={setBpm} />
+        {edits && !edited && <p className="exercise-sub">Tes retouches de la mélodie sont gardées à {edits.bpm} BPM.</p>}
       </section>
       <section className="share">
         <h3>Tonalité</h3>
@@ -87,10 +94,21 @@ export function HumResult({ take }: { take: Take }) {
       <section className="share">
         <h3>Écouter et exporter</h3>
         {sound ? <PreviewButtons sides={SIDES} sound={sound} label="Écouter" /> : <p role="status">Préparation du son…</p>}
-        <button type="button" className="btn-secondary" onClick={() => download("diapason-melodie.mid", new Blob([toMidiFile([{ notes: score }], grid.bpm, key, firstBar(score))], { type: "audio/midi" }))}>
+        <button type="button" className="btn-secondary" onClick={() => download("diapason-melodie.mid", new Blob([toMidiFile([{ notes: score }], grid.bpm, key, from)], { type: "audio/midi" }))}>
           Télécharger la mélodie (MIDI)
         </button>
       </section>
+      {fonts && <StudioPanel
+          fonts={fonts}
+          take={take}
+          score={score}
+          from={from}
+          bpm={grid.bpm}
+          origin={grid.origin}
+          scale={key}
+          edited={edited}
+          onScore={(next) => setEdits(next && { bpm: grid.bpm, notes: next })}
+        />}
     </>
   );
 }
