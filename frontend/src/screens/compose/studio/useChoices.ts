@@ -9,6 +9,7 @@ export interface Voicing {
   instrument: Instrument;
   volume: number;
   muted: boolean;
+  tune?: number;
 }
 
 export interface TrackPattern extends Voicing {
@@ -22,6 +23,7 @@ export interface StudioChoices {
   kit: Instrument;
   melody: Voicing;
   tracks: TrackPattern[];
+  voiceTune?: number;
 }
 
 const DEFAULTS: StudioChoices = {

@@ -2504,3 +2504,6 @@ input[type="range"].geq-fader:focus-visible {
   flex: 1;
   min-width: 0;
 }
+.share .finish-slider {
+  grid-template-columns: 76px 1fr 68px;
+}

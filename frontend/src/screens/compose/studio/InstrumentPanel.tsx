@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { presetName, type StudioFont } from "../../../api/studio";
-import { STEPS_PER_BAR } from "../../../audio/drumGrid";
+import { halfTones, STEPS_PER_BAR } from "../../../audio/drumGrid";
 import type { ScoreNote } from "../../../audio/hum/rhythm";
 import { clampLow, lowOf, pitchRows, type Scale } from "../../../audio/noteGrid";
 import { ConfirmModal } from "../../../components/Modal";
@@ -15,6 +15,7 @@ const MELODY = 0;
 const BASS_PROGRAM = 32;
 const MAX_VOLUME = 1.5;
 const OCTAVE = 12;
+const MAX_TUNE = 2 * OCTAVE;
 
 interface InstrumentPanelProps {
   fonts: StudioFont[];
@@ -88,6 +89,7 @@ export function InstrumentPanel({ fonts, choices, onChoices, score, from, steps,
       </div>
       <InstrumentSelect label="Son" fonts={fonts} drums={false} value={voicing.instrument} onPick={(instrument) => change({ instrument })} />
       <Slider label="Volume" value={voicing.volume} max={MAX_VOLUME} step={0.05} format={(v) => `${Math.round(v * 100)} %`} onChange={(volume) => change({ volume })} />
+      <Slider label="Hauteur" value={voicing.tune ?? 0} min={-MAX_TUNE} max={MAX_TUNE} step={1} format={halfTones} onChange={(tune) => change({ tune })} />
       <div className="share-actions">
         <button type="button" className={`cs-in${voicing.muted ? " active" : ""}`} aria-pressed={voicing.muted} onClick={() => change({ muted: !voicing.muted })}>
           Muet
@@ -125,10 +127,10 @@ export function InstrumentPanel({ fonts, choices, onChoices, score, from, steps,
       </div>
       <div className="share-actions">
         <button type="button" className="cs-in" onClick={() => setLow(clampLow(low - OCTAVE))}>
-          Plus grave
+          Voir plus grave
         </button>
         <button type="button" className="cs-in" onClick={() => setLow(clampLow(low + OCTAVE))}>
-          Plus aigu
+          Voir plus aigu
         </button>
         <button type="button" className={`cs-in${chromatic ? " active" : ""}`} aria-pressed={chromatic} onClick={() => setChromatic(!chromatic)}>
           Toutes les notes

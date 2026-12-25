@@ -1,4 +1,4 @@
-import { loopSteps, PARTS, STEPS_PER_BAR, type DrumPattern, type DrumRow } from "../../../audio/drumGrid";
+import { loopSteps, PARTS, STEPS_PER_BAR, type DrumPattern, type DrumRow, halfTones } from "../../../audio/drumGrid";
 import { STEPS_PER_BEAT } from "../../../audio/hum/rhythm";
 import { Slider } from "../../console/finalize/Slider";
 
@@ -52,7 +52,7 @@ export function DrumGrid({ pattern, selected, onSelect, onChange }: DrumGridProp
           Muet
         </button>
       </div>
-      <Slider label="Hauteur" value={row.tune} min={-MAX_TUNE} max={MAX_TUNE} step={1} format={(v) => `${v > 0 ? "+" : ""}${v} ½ ton`} onChange={(tune) => onChange(selected, { tune })} />
+      <Slider label="Hauteur" value={row.tune} min={-MAX_TUNE} max={MAX_TUNE} step={1} format={halfTones} onChange={(tune) => onChange(selected, { tune })} />
       <Slider label="Volume" value={row.volume} max={MAX_VOLUME} step={0.05} format={(v) => `${Math.round(v * 100)} %`} onChange={(volume) => onChange(selected, { volume })} />
     </>
   );
