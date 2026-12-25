@@ -59,6 +59,11 @@ export class Playback {
     this.update({ playing: false });
   }
 
+  halt = () => {
+    if (this.state.playing) this.pause();
+    this.endSolo();
+  };
+
   private endSolo() {
     const i = this.state.solo;
     if (i === null) return;

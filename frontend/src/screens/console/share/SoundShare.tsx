@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { peakDbOf, RATE } from "../../../audio/master";
 import { bounce } from "../../../audio/mixer/bounce";
 import { renderTracks } from "../../../audio/stems";
+import { encodeWav } from "../../../audio/wav";
 import { useConsole } from "../context";
 import { download } from "./download";
 
@@ -18,7 +20,9 @@ export function SoundShare({ buffers, shifts }: ShareSource) {
     setBusy(true);
     setStatus("");
     try {
-      const { wav, clipped } = await bounce(mix, buffers ?? (await renderTracks()), shifts);
+      const channels = await bounce(mix, buffers ?? (await renderTracks()), shifts);
+      const wav = encodeWav(channels, RATE);
+      const clipped = peakDbOf(channels) > 0;
       download("diapason-mix.wav", wav);
       const size = `${Math.max(1, Math.round(wav.size / 1e6))} Mo`;
       setStatus(clipped ? `Téléchargé (${size}), mais le mix sature : baisse le Main et recommence.` : `Téléchargé (${size}).`);

@@ -1418,8 +1418,7 @@ input[type="range"].geq-fader:focus-visible {
   cursor: pointer;
   font-family: var(--font-body);
 }
-.own-tracks input,
-.share input[type="file"] {
+.own-tracks input[type="file"] {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1652,6 +1651,59 @@ input[type="range"].geq-fader:focus-visible {
 }
 .share [role="status"]:empty {
   display: none;
+}
+.finish-wave {
+  width: 100%;
+  height: 56px;
+  stroke: var(--accent);
+  stroke-width: 0.6;
+}
+.finish-cut {
+  fill: rgb(21 23 28 / 72%);
+  stroke: none;
+}
+.finish-envelope {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.finish-slider {
+  display: grid;
+  grid-template-columns: 76px 1fr 60px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.finish-slider output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.finish-levels {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 13px;
+}
+.finish-levels div {
+  display: flex;
+  gap: 8px;
+}
+.finish-levels dt {
+  width: 48px;
+  color: var(--text-dim);
+}
+.finish-levels dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.share h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .btn-danger {
   padding: 11px 18px;

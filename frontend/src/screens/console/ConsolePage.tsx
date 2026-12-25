@@ -9,6 +9,7 @@ import { ChallengePanel } from "./panels/ChallengePanel";
 import { OwnTracksPanel } from "./panels/OwnTracksPanel";
 import { durationOf } from "./Playback";
 import { nameOf } from "./selection";
+import { FinalizeButton } from "./finalize/FinalizeButton";
 import { ShareButton } from "./share/ShareButton";
 import { Transport } from "./transport/Transport";
 import { useConsoleState, type SheetName } from "./useConsoleState";
@@ -42,6 +43,7 @@ export function ConsolePage() {
         <ConsoleIntro />
         <OwnTracksPanel {...ownTracks}>
           <ShareButton buffers={transport.buffers} shifts={transport.shifts} disabled={ownTracks.loading} />
+          <FinalizeButton buffers={transport.buffers} shifts={transport.shifts} disabled={ownTracks.loading} onOpen={playback.halt} />
         </OwnTracksPanel>
         {!own && <ChallengePanel controls={desk.challenge} mix={mix} />}
         <Transport
