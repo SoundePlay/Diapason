@@ -1,7 +1,6 @@
-import { RATE } from "../../../audio/master";
+import { RATE } from "./master";
 
-export type Side = "before" | "after";
-export type Sound = Record<Side, Float32Array[]>;
+export type Sound<S extends string> = Record<S, Float32Array[]>;
 
 function toBuffer(channels: Float32Array[]) {
   const buffer = new AudioBuffer({ numberOfChannels: channels.length, length: channels[0].length, sampleRate: RATE });
@@ -9,21 +8,21 @@ function toBuffer(channels: Float32Array[]) {
   return buffer;
 }
 
-export class Preview {
+export class Preview<S extends string> {
   private ctx: AudioContext | null = null;
   private node: AudioBufferSourceNode | null = null;
-  private side: Side | null = null;
+  private side: S | null = null;
   private startedAt = 0;
-  private sound: Sound | null = null;
+  private sound: Sound<S> | null = null;
 
-  constructor(private readonly publish: (side: Side | null) => void) {}
+  constructor(private readonly publish: (side: S | null) => void) {}
 
-  swap(sound: Sound) {
+  swap(sound: Sound<S>) {
     this.sound = sound;
     if (this.side) this.play(this.side);
   }
 
-  play(side: Side) {
+  play(side: S) {
     const ctx = (this.ctx ??= new AudioContext({ sampleRate: RATE }));
     const buffer = toBuffer(this.sound![side]);
     const offset = this.node ? (ctx.currentTime - this.startedAt) % buffer.duration : 0;

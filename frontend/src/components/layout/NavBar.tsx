@@ -21,6 +21,9 @@ function NavLinks() {
       <NavLink to="/console" className="nav-link">
         Console
       </NavLink>
+      <NavLink to="/composer" className="nav-link">
+        Composer
+      </NavLink>
     </div>
   );
 }

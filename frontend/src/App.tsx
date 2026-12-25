@@ -10,6 +10,7 @@ import { GateMatchModule } from "./modules/gate/GateMatchModule";
 import { InstrumentRecognitionModule } from "./modules/instrument-recognition/InstrumentRecognitionModule";
 import { InstrumentRoleModule } from "./modules/instrument-role/InstrumentRoleModule";
 import { PresenceDetectionModule } from "./modules/presence-detection/PresenceDetectionModule";
+import { ComposePage } from "./screens/compose/ComposePage";
 import { ConsolePage } from "./screens/console/ConsolePage";
 import { CreditsPage } from "./screens/CreditsPage";
 import { HomePage } from "./screens/home/HomePage";
@@ -29,6 +30,7 @@ export function App() {
         <Route path="gate-match" element={<GateMatchModule />} />
         <Route path="effect-id" element={<EffectIdModule />} />
         <Route path="console" element={<ConsolePage />} />
+        <Route path="composer" element={<ComposePage />} />
         <Route path="credits" element={<CreditsPage />} />
       </Route>
     </Routes>
