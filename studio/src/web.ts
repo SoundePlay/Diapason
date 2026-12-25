@@ -2,9 +2,12 @@ import { createReadStream, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import { z } from "zod";
+import type { ChatEvent } from "../../frontend/src/audio/change";
 import { stepSeconds } from "../../frontend/src/audio/hum/rhythm";
+import { chat, chatRequest, checkKey, MODELS, reason } from "./chat";
 import { inWork } from "./files";
 import { trustedHost } from "./host";
+import { forgetKey, readKey, saveKey } from "./key";
 import { trackWav } from "./render";
 import { track } from "./schema";
 import { presetsOf, soundfonts } from "./sounds";
@@ -61,6 +64,38 @@ async function stem(request: IncomingMessage) {
   return trackWav({ ...wanted, name: "piste" }, bpm, font.file);
 }
 
+const apiKey = z.object({ key: z.string().trim().min(10).max(300) });
+
+async function claude(request: IncomingMessage, response: ServerResponse) {
+  if (request.method === "PUT") {
+    const { key } = apiKey.parse(await json(request));
+    await checkKey(key);
+    saveKey(key);
+  } else if (request.method === "DELETE") forgetKey();
+  else if (request.method !== "GET") throw new Refused(404, "Introuvable.");
+  send(response, 200, TYPES[".json"], JSON.stringify({ connected: !!readKey(), models: MODELS }));
+}
+
+async function talk(request: IncomingMessage, response: ServerResponse) {
+  const wanted = chatRequest.parse(await json(request));
+  const key = readKey();
+  if (!key) throw new Refused(401, "Connecte d'abord ta clé Claude.");
+  const stop = new AbortController();
+  response.on("close", () => stop.abort());
+  response.writeHead(200, { "content-type": "application/x-ndjson", "x-content-type-options": "nosniff" });
+  const emit = (event: ChatEvent) => void response.write(`${JSON.stringify(event)}\n`);
+  try {
+    await chat(key, wanted, emit, stop.signal);
+  } catch (error) {
+    if (!stop.signal.aborted) {
+      const message = reason(error);
+      if (!message) console.error(error);
+      emit({ type: "error", message: message ?? "Claude n'a pas pu répondre." });
+    }
+  }
+  response.end();
+}
+
 function page(path: string) {
   const file = resolve(PUBLIC, `.${path}`);
   const found = file.startsWith(PUBLIC + sep) && statSync(file, { throwIfNoEntry: false })?.isFile();
@@ -75,6 +110,8 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     return send(response, 200, TYPES[".json"], JSON.stringify(fonts));
   }
   if (request.method === "POST" && path === "/api/stem") return send(response, 200, TYPES[".wav"], await stem(request));
+  if (path === "/api/claude") return claude(request, response);
+  if (request.method === "POST" && path === "/api/chat") return talk(request, response);
   if (request.method !== "GET" || path.startsWith("/api/")) throw new Refused(404, "Introuvable.");
   const file = page(path);
   response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "x-content-type-options": "nosniff" });
@@ -85,8 +122,9 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
 
 createServer((request, response) => {
   handle(request, response).catch((error: unknown) => {
-    const status = error instanceof Refused ? error.status : error instanceof SyntaxError || error instanceof URIError || error instanceof z.ZodError ? 400 : 500;
+    const refused = reason(error);
+    const status = error instanceof Refused ? error.status : refused ? 502 : error instanceof SyntaxError || error instanceof URIError || error instanceof z.ZodError ? 400 : 500;
     if (status === 500) console.error(error);
-    send(response, status, "text/plain; charset=utf-8", status === 500 ? "Le rendu a échoué." : (error as Error).message);
+    send(response, status, "text/plain; charset=utf-8", status === 500 ? "Le serveur a échoué." : (refused ?? (error as Error).message));
   });
 }).listen(PORT, () => console.log(`Diapason est prêt : http://localhost:${PORT}/composer`));

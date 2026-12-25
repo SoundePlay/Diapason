@@ -8,11 +8,11 @@ import { Choices } from "../../console/controls/Choices";
 import { Slider } from "../../console/finalize/Slider";
 import { InstrumentSelect } from "./InstrumentSelect";
 import { NoteGrid } from "./NoteGrid";
+import { MAX_TRACKS } from "./song";
 import type { StudioChoices, TrackPattern, Voicing } from "./useChoices";
 
 const MELODY = 0;
 const BASS_PROGRAM = 32;
-const MAX_TRACKS = 8;
 const MAX_VOLUME = 1.5;
 const OCTAVE = 12;
 

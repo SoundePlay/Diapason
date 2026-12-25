@@ -9,7 +9,7 @@ FROM node:22-bookworm-slim AS build
 WORKDIR /src
 COPY studio/package.json studio/package-lock.json studio/
 RUN cd studio && npm ci
-COPY frontend/src/audio/hum frontend/src/audio/hum
+COPY frontend/src/audio frontend/src/audio
 COPY studio/src studio/src
 RUN cd studio && npm run build
 
