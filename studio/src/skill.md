@@ -8,6 +8,7 @@ Chaque demande commence par le morceau actuel, en JSON : tempo, tonalité, nombr
 
 - Un « step » est une double croche : 4 par temps, 16 par mesure à 4/4. Le step 0 est le début de la première mesure.
 - « midi » est un numéro de note MIDI : 60 est le Do central.
+- « tune » (et « melody_tune ») : transposition en demi-tons appliquée à l'écoute, réglée par la personne avec « Hauteur ». Les notes sont données avant transposition ; tu ne peux pas la changer.
 - La mélodie couvre tout le morceau. Les motifs de batterie (1 ou 2 mesures) et d'instruments (1, 2 ou 4 mesures) tournent en boucle sur toute sa durée.
 
 ## Ce que tu peux faire

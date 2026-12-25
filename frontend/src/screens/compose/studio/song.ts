@@ -27,6 +27,7 @@ export function snapshot({ choices: { pattern, kit, melody, tracks }, score, fro
     key,
     bars,
     melody_sound: presetName(fonts, melody.instrument),
+    melody_tune: melody.tune ?? 0,
     melody: score.map((n) => written({ ...n, step: n.step - from })),
     drums: {
       bars: pattern.bars,
@@ -39,7 +40,7 @@ export function snapshot({ choices: { pattern, kit, melody, tracks }, score, fro
         ]),
       ),
     },
-    instruments: tracks.map((t) => ({ id: t.id, program: t.instrument.program, sound: presetName(fonts, t.instrument), bars: t.bars, volume: t.volume, muted: t.muted, notes: t.notes.map(written) })),
+    instruments: tracks.map((t) => ({ id: t.id, program: t.instrument.program, sound: presetName(fonts, t.instrument), bars: t.bars, volume: t.volume, muted: t.muted, tune: t.tune ?? 0, notes: t.notes.map(written) })),
   };
 }
 
@@ -51,7 +52,7 @@ export function applyChange(choices: StudioChoices, change: Exclude<Change, { ki
     const old = tracks.find((t) => t.id === id);
     if (!old && tracks.length >= MAX_TRACKS) return choices;
     const instrument = { soundfont: (old ?? melody).instrument.soundfont, bank: 0, program };
-    const track = { id, instrument, bars, volume, notes, muted: false };
+    const track = { id, instrument, bars, volume, notes, muted: false, tune: old?.tune };
     return { ...choices, tracks: old ? tracks.map((t) => (t === old ? track : t)) : [...tracks, track] };
   }
   const rows = pattern.rows.map((row, i) => {

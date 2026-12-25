@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { StudioFont } from "../../../api/studio";
 import { place } from "../../../audio/clips";
-import { MOTIF_NAMES, STEPS_PER_BAR, withMotif, type DrumPattern, type DrumRow } from "../../../audio/drumGrid";
+import { halfTones, MOTIF_NAMES, STEPS_PER_BAR, withMotif, type DrumPattern, type DrumRow } from "../../../audio/drumGrid";
 import { stepSeconds, type ScoreNote } from "../../../audio/hum/rhythm";
 import { RATE } from "../../../audio/master";
 import type { Scale } from "../../../audio/noteGrid";
@@ -9,6 +9,7 @@ import { encodeWav } from "../../../audio/wav";
 import { PreviewButtons } from "../../../components/PreviewButtons";
 import { Choices } from "../../console/controls/Choices";
 import { download } from "../../console/share/download";
+import { Slider } from "../../console/finalize/Slider";
 import type { Take } from "../HumResult";
 import type { Layer } from "./arrange";
 import { ChatPanel } from "./ChatPanel";
@@ -19,6 +20,8 @@ import { useArrangement } from "./useArrangement";
 import { useChoices } from "./useChoices";
 
 type Side = "loop" | "all";
+
+const MAX_VOICE_TUNE = 12;
 
 const SIDES: [Side, string][] = [
   ["loop", "Motifs en boucle"],
@@ -50,7 +53,7 @@ interface StudioPanelProps {
 export function StudioPanel({ fonts, take, score, from, bpm, origin, scale, keyName, edited, onScore }: StudioPanelProps) {
   const [choices, setChoices] = useChoices();
   const [selected, setSelected] = useState(0);
-  const { pattern, kit } = choices;
+  const { pattern, kit, voiceTune = 0 } = choices;
   const { result, error } = useArrangement({ ...choices, fonts, take, score, from, bpm, origin });
   const steps = Math.ceil((take.channels[0].length / RATE - origin) / stepSeconds(bpm)) - from;
   const setPattern = (next: DrumPattern) => setChoices({ ...choices, pattern: next });
@@ -87,6 +90,8 @@ export function StudioPanel({ fonts, take, score, from, bpm, origin, scale, keyN
       </section>
       <section className="share">
         <h3>Multipiste</h3>
+        <Slider label="Hauteur de ta voix" value={voiceTune} min={-MAX_VOICE_TUNE} max={MAX_VOICE_TUNE} step={1} format={halfTones} onChange={(next) => setChoices({ ...choices, voiceTune: next })} />
+        <p className="exercise-sub">Ta voix monte ou descend sans changer de vitesse. 12 demi-tons font une octave : elle reste juste avec les instruments.</p>
         {result ? <PreviewButtons sides={SIDES} sound={result.sound} label="Écouter le multipiste" looping="loop" /> : !error && <p role="status">Préparation des instruments…</p>}
         <p role="status">{error}</p>
         {result && (

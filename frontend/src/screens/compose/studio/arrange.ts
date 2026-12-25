@@ -1,5 +1,5 @@
 import { presetName, studioStem, type StemRequest, type StudioFont } from "../../../api/studio";
-import { place, retune, trimmed, type Hit } from "../../../audio/clips";
+import { place, retune, transpose, trimmed, type Hit } from "../../../audio/clips";
 import { hitNote, hitSteps, loopSteps, PARTS, STEPS_PER_BAR } from "../../../audio/drumGrid";
 import { stepSeconds, type ScoreNote } from "../../../audio/hum/rhythm";
 import { RATE } from "../../../audio/master";
@@ -31,6 +31,15 @@ interface Event {
   gain: number;
 }
 
+const shifted = (midi: number, tune = 0) => Math.min(127, Math.max(0, midi + tune));
+
+let lastVoice: { take: Take; tune: number; clip: Float32Array[] } | null = null;
+
+function voiceOf(take: Take, tune: number) {
+  if (lastVoice?.take !== take || lastVoice.tune !== tune) lastVoice = { take, tune, clip: transpose(take.channels, tune) };
+  return lastVoice.clip;
+}
+
 async function clipOf(request: StemRequest) {
   const buffer = await studioStem(request);
   return trimmed([0, 1].map((c) => buffer.getChannelData(c)));
@@ -44,7 +53,7 @@ function tile(events: Event[], period: number, first: number, end: number, stepS
   return hits;
 }
 
-export async function arrange({ fonts, take, score, from, bpm, origin, pattern, kit, melody, tracks }: Setup) {
+export async function arrange({ fonts, take, score, from, bpm, origin, pattern, kit, melody, tracks, voiceTune = 0 }: Setup) {
   const step = stepSeconds(bpm);
   const start = origin + from * step;
   const length = take.channels[0].length + TAIL_SECONDS * RATE;
@@ -56,7 +65,7 @@ export async function arrange({ fonts, take, score, from, bpm, origin, pattern, 
     loop: tile(events, period, -looped, looped, step * RATE, 0),
   });
 
-  const sung = score.map((n) => ({ pitch: n.midi, step: n.step - from, steps: n.steps, velocity: Math.round(n.velocity) }));
+  const sung = score.map((n) => ({ pitch: shifted(n.midi, melody.tune), step: n.step - from, steps: n.steps, velocity: Math.round(n.velocity) }));
   const lead =
     melody.muted || !sung.length
       ? null
@@ -71,14 +80,14 @@ export async function arrange({ fonts, take, score, from, bpm, origin, pattern, 
 
   const others = tracks.map(async (track) => {
     const end = track.bars * STEPS_PER_BAR;
-    const notes = track.notes.filter((n) => n.step < end).map((n) => ({ pitch: n.midi, step: n.step, steps: Math.min(n.steps, end - n.step), velocity: n.velocity }));
+    const notes = track.notes.filter((n) => n.step < end).map((n) => ({ pitch: shifted(n.midi, track.tune), step: n.step, steps: Math.min(n.steps, end - n.step), velocity: n.velocity }));
     if (track.muted || !notes.length) return null;
     const clip = await clipOf({ ...track.instrument, drums: false, bpm, notes });
     return layer(presetName(fonts, track.instrument), [{ clip, step: 0, gain: track.volume }], end);
   });
 
-  const voice = { name: "Voix", loop: [], hits: [{ clip: take.channels, at: 0, gain: 1 }] };
-  const layers: Layer[] = [voice, lead, ...(await Promise.all([...drums, ...others]))].filter((l) => l !== null);
+  const sing = { name: "Voix", loop: [], hits: [{ clip: voiceOf(take, voiceTune), at: 0, gain: 1 }] };
+  const layers: Layer[] = [sing, lead, ...(await Promise.all([...drums, ...others]))].filter((l) => l !== null);
   return {
     layers,
     length,

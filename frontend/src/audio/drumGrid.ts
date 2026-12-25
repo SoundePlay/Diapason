@@ -1,4 +1,5 @@
 export const STEPS_PER_BAR = 16;
+export const halfTones = (semitones: number) => `${semitones > 0 ? "+" : ""}${semitones} ½ ton`;
 export const MAX_BARS = 2;
 const HIT_STEPS = 16;
 

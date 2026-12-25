@@ -25,6 +25,7 @@ const bass = { kind: "instrument" as const, id: 1, program: 33, bars: 2, volume:
 const added = applyChange(start, bass, fonts);
 assert(added.tracks.length === 1 && added.tracks[0].instrument.soundfont === "gm", "instrument added");
 assert(applyChange(added, { ...bass, bars: 4 }, fonts).tracks[0].bars === 4, "same id replaces");
+assert(applyChange({ ...added, tracks: [{ ...added.tracks[0], tune: 12 }] }, bass, fonts).tracks[0].tune === 12, "tune kept");
 assert(applyChange(added, { kind: "removeInstrument", id: 1 }, fonts).tracks.length === 0, "removed");
 let full = start;
 for (let id = 1; id <= MAX_TRACKS + 1; id++) full = applyChange(full, { ...bass, id }, fonts);
