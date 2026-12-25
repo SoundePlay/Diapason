@@ -9,6 +9,7 @@ import { ChallengePanel } from "./panels/ChallengePanel";
 import { OwnTracksPanel } from "./panels/OwnTracksPanel";
 import { durationOf } from "./Playback";
 import { nameOf } from "./selection";
+import { ShareButton } from "./share/ShareButton";
 import { Transport } from "./transport/Transport";
 import { useConsoleState, type SheetName } from "./useConsoleState";
 import { VoicePanel } from "./voice/VoicePanel";
@@ -39,7 +40,9 @@ export function ConsolePage() {
     <ConsoleContext.Provider value={value}>
       <div className="console-page">
         <ConsoleIntro />
-        <OwnTracksPanel {...ownTracks} />
+        <OwnTracksPanel {...ownTracks}>
+          <ShareButton buffers={transport.buffers} shifts={transport.shifts} disabled={ownTracks.loading} />
+        </OwnTracksPanel>
         {!own && <ChallengePanel controls={desk.challenge} mix={mix} />}
         <Transport
           buffers={transport.buffers ?? NO_BUFFERS}

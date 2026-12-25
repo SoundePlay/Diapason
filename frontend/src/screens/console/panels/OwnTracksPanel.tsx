@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react";
+import { useState, type ChangeEvent, type ReactNode } from "react";
 import { ConfirmModal } from "../../../components/Modal";
 import type { OwnSession, OwnState, OwnTracks } from "../OwnTracks";
 
@@ -46,7 +46,7 @@ function SessionInfo({ own }: { own: OwnSession | null }) {
   );
 }
 
-export function OwnTracksPanel({ tracks, own, loading, error, stored }: OwnState & { tracks: OwnTracks }) {
+export function OwnTracksPanel({ tracks, own, loading, error, stored, children }: OwnState & { tracks: OwnTracks; children?: ReactNode }) {
   return (
     <section className="own-tracks" aria-label="Tes multipistes">
       <OpenButton loading={loading} onOpen={(files) => void tracks.open(files, true)} />
@@ -61,6 +61,7 @@ export function OwnTracksPanel({ tracks, own, loading, error, stored }: OwnState
         </button>
       )}
       {stored && <RemoveButton disabled={loading} onRemove={() => void tracks.remove()} />}
+      {children}
       <SessionInfo own={own} />
       {error && <p className="error">{error}</p>}
     </section>
