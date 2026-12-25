@@ -369,6 +369,20 @@ export const HELP = {
     how: ["Sur chaque voie, onglet Groupes de mute, choisis M1 à M4.", "Appuie sur le bouton M en haut de la table."],
     watch: ["Une voie peut appartenir à plusieurs groupes : elle reste coupée tant que l'un d'eux est actif."],
   },
+  loudness: {
+    title: "Niveau final (LUFS)",
+    why: "Les plateformes et les diffuseurs mesurent le volume perçu en LUFS, pas la crête. Un morceau trop fort y est baissé, un morceau trop faible paraît mou à côté des autres.",
+    how: [
+      "Choisis la cible : −14 LUFS pour le streaming, −23 LUFS pour la radio et la télé (norme EBU R128).",
+      "Compare avant et après au même endroit : seul le volume doit changer.",
+      "Le gain s'arrête quand la crête atteint −1 dB, pour ne pas saturer.",
+    ],
+    watch: [
+      "Un mix compressé atteint la cible avec moins de gain ; un mix très dynamique bute sur le plafond de −1 dB.",
+      "Ce gain ne limite rien : pour gagner du volume sans saturer, utilise le limiteur du Main dans la table.",
+      "La mesure suit la norme ITU-R BS.1770. Sur un extrait court, elle varie un peu selon l'endroit coupé.",
+    ],
+  },
   scenes: {
     title: "Scènes",
     why: "Une photo de tous les réglages, à rappeler d'un geste : une par morceau ou par groupe.",

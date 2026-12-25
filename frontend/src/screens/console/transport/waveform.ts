@@ -1,8 +1,7 @@
 export const BINS = 300;
 const cache = new WeakMap<AudioBuffer, number[]>();
 
-function measurePeaks(buffer: AudioBuffer) {
-  const data = buffer.getChannelData(0);
+function measurePeaks(data: Float32Array) {
   const size = Math.floor(data.length / BINS);
   const stride = Math.max(1, Math.floor(size / 200));
   return Array.from({ length: BINS }, (_, b) => {
@@ -13,7 +12,7 @@ function measurePeaks(buffer: AudioBuffer) {
 }
 
 function peaks(buffer: AudioBuffer) {
-  const found = cache.get(buffer) ?? measurePeaks(buffer);
+  const found = cache.get(buffer) ?? measurePeaks(buffer.getChannelData(0));
   cache.set(buffer, found);
   return found;
 }
@@ -27,6 +26,12 @@ export function wavePath(buffers: AudioBuffer[]) {
   if (!buffers.length) return `M0 16H${BINS}`;
   const all = buffers.map(peaks);
   const mixed = all[0].map((_, b) => all.reduce((max, p) => Math.max(max, p[b]), 0));
-  const top = Math.max(...mixed) || 1;
-  return mixed.map((v, b) => barPath(v, b, top)).join("");
+  return pathOf(mixed);
 }
+
+function pathOf(values: number[]) {
+  const top = Math.max(...values) || 1;
+  return values.map((v, b) => barPath(v, b, top)).join("");
+}
+
+export const samplesPath = (data: Float32Array) => pathOf(measurePeaks(data));

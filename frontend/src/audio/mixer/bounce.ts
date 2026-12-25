@@ -1,10 +1,8 @@
-import { peakOf } from "../levels";
-import { encodeWav } from "../wav";
+import { RATE } from "../master";
 import { loadWorklets } from "../worklets";
 import { Mixer } from "./Mixer";
 import type { MixState } from "./state";
 
-const RATE = 48000;
 const LEAD_SEC = 0.2;
 
 export async function bounce(mix: MixState, buffers: AudioBuffer[], shifts: number[]) {
@@ -13,6 +11,5 @@ export async function bounce(mix: MixState, buffers: AudioBuffer[], shifts: numb
   await loadWorklets(ctx);
   new Mixer(ctx, { ...mix, listen: null }).play(buffers, 0, shifts, LEAD_SEC);
   const out = await ctx.startRendering();
-  const channels = [0, 1].map((c) => out.getChannelData(c).subarray(lead));
-  return { wav: encodeWav(channels, RATE), clipped: channels.some((samples) => peakOf(samples) > 1) };
+  return [0, 1].map((c) => out.getChannelData(c).slice(lead));
 }
