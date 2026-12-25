@@ -1682,6 +1682,9 @@ input[type="range"].geq-fader:focus-visible {
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
+.share .finish-slider {
+  grid-template-columns: 76px 1fr 68px;
+}
 .finish-levels {
   display: grid;
   gap: 4px;
@@ -2503,7 +2506,4 @@ input[type="range"].geq-fader:focus-visible {
 .chat-form input {
   flex: 1;
   min-width: 0;
-}
-.share .finish-slider {
-  grid-template-columns: 76px 1fr 68px;
 }
