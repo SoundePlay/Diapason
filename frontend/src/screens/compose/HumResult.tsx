@@ -56,7 +56,7 @@ function Tempo({ bpm, onChange }: { bpm: number; onChange: (bpm: number) => void
   );
 }
 
-export function HumResult({ take, fonts }: { take: Take; fonts: StudioFont[] | null }) {
+export function HumResult({ take, fonts, onFonts }: { take: Take; fonts: StudioFont[] | null; onFonts: (fonts: StudioFont[]) => void }) {
   const { notes, keys, grid: detected, tuningCents } = take.transcription;
   const [bpm, setBpm] = useState(detected.bpm);
   const [keyIndex, setKeyIndex] = useState(0);
@@ -100,6 +100,7 @@ export function HumResult({ take, fonts }: { take: Take; fonts: StudioFont[] | n
       </section>
       {fonts && <StudioPanel
           fonts={fonts}
+          onFonts={onFonts}
           take={take}
           score={score}
           from={from}

@@ -10,7 +10,15 @@ Depuis le dossier du dépôt :
 docker compose up --build
 ```
 
-Puis ouvre http://localhost:8080/composer. Envoie un fredonnement, retouche la mélodie note par note, ajoute d'autres instruments (basse, piano…) en posant toi-même leurs notes sur une grille, pose ta batterie (kit, son, hauteur, volume) et télécharge une piste WAV par élément, à ouvrir dans la console avec « Ouvrir mes pistes (WAV) ». Tes banques de sons en plus vont dans `studio-data/sons/`. La batterie et les instruments ajoutés sont gardés par le navigateur ; les retouches de la mélodie sont perdues si tu recharges la page.
+Puis ouvre http://localhost:8080/composer. Envoie un fredonnement, retouche la mélodie note par note, ajoute d'autres instruments (basse, piano…) en posant toi-même leurs notes sur une grille, pose ta batterie (kit, son, hauteur, volume) et télécharge une piste WAV par élément, à ouvrir dans la console avec « Ouvrir mes pistes (WAV) ». La batterie, les instruments ajoutés et tes rythmes sont gardés par le navigateur ; les retouches de la mélodie sont perdues si tu recharges la page.
+
+### Tes ajouts
+
+Uniquement des fichiers, aucun code n'est exécuté.
+
+- **Banques de sons** : « Ajouter une banque de sons » accepte les SoundFont `.sf2` et `.sf3`. Elles sont copiées dans `studio-data/sons/` et apparaissent dans les menus « Son » et « Kit ». Vérifie leur licence avant de publier un morceau.
+- **Rythmes** : sous la grille de batterie, « Mes rythmes » enregistre le motif en cours, l'exporte en MIDI et importe un MIDI (par exemple depuis FL Studio ou Ableton). La grille garde les deux premières mesures, en doubles croches, sur ses sept éléments.
+- **Skills** : « Mes skills », sous « Demander à l'IA » une fois une IA connectée, ajoute des instructions au format `.md` (8 au maximum, 20 000 caractères chacune), rangées dans `studio-data/skills/`. N'ajoute que des skills dont tu connais la source.
 
 ### Demander à l'IA (facultatif)
 

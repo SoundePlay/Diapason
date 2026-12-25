@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { StudioFont } from "../../../api/studio";
 import { place } from "../../../audio/clips";
 import { halfTones, MOTIF_NAMES, STEPS_PER_BAR, withMotif, type DrumPattern, type DrumRow } from "../../../audio/drumGrid";
@@ -16,6 +16,9 @@ import { ChatPanel } from "./ChatPanel";
 import { DrumGrid } from "./DrumGrid";
 import { InstrumentPanel } from "./InstrumentPanel";
 import { InstrumentSelect } from "./InstrumentSelect";
+import { Rhythms } from "./Rhythms";
+import { withKnownSounds } from "./song";
+import { SoundBanks } from "./SoundBanks";
 import { useArrangement } from "./useArrangement";
 import { useChoices } from "./useChoices";
 
@@ -39,6 +42,7 @@ const downloadAll = (layers: Layer[], length: number) => layers.forEach((l, i) =
 
 interface StudioPanelProps {
   fonts: StudioFont[];
+  onFonts: (fonts: StudioFont[]) => void;
   take: Take;
   score: ScoreNote[];
   from: number;
@@ -50,8 +54,9 @@ interface StudioPanelProps {
   onScore: (notes: ScoreNote[] | null) => void;
 }
 
-export function StudioPanel({ fonts, take, score, from, bpm, origin, scale, keyName, edited, onScore }: StudioPanelProps) {
-  const [choices, setChoices] = useChoices();
+export function StudioPanel({ fonts, onFonts, take, score, from, bpm, origin, scale, keyName, edited, onScore }: StudioPanelProps) {
+  const [saved, setChoices] = useChoices();
+  const choices = useMemo(() => withKnownSounds(saved, fonts), [saved, fonts]);
   const [selected, setSelected] = useState(0);
   const { pattern, kit, voiceTune = 0 } = choices;
   const { result, error } = useArrangement({ ...choices, fonts, take, score, from, bpm, origin });
@@ -87,7 +92,9 @@ export function StudioPanel({ fonts, take, score, from, bpm, origin, scale, keyN
           />
         </div>
         <DrumGrid pattern={pattern} selected={selected} onSelect={setSelected} onChange={setRow} />
+        <Rhythms pattern={pattern} bpm={bpm} onPattern={setPattern} />
       </section>
+      <SoundBanks fonts={fonts} onFonts={onFonts} />
       <section className="share">
         <h3>Multipiste</h3>
         <Slider label="Hauteur de ta voix" value={voiceTune} min={-MAX_VOICE_TUNE} max={MAX_VOICE_TUNE} step={1} format={halfTones} onChange={(next) => setChoices({ ...choices, voiceTune: next })} />

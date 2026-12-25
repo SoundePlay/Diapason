@@ -56,7 +56,7 @@ export function presetsOf(file: string): Preset[] {
         for (let sub = at + 12; sub + 8 <= at + 8 + size; ) {
           const subHead = read(sub, 8);
           const subSize = subHead.readUInt32LE(4);
-          if (subHead.toString("latin1", 0, 4) === "phdr") return parsePresets(read(sub + 8, subSize));
+          if (subHead.toString("latin1", 0, 4) === "phdr") return parsePresets(read(sub + 8, Math.min(subSize, end - sub - 8)));
           sub += 8 + subSize + (subSize & 1);
         }
       }

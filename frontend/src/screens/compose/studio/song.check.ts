@@ -1,5 +1,5 @@
 import { withMotif } from "../../../audio/drumGrid";
-import { applyChange, MAX_TRACKS, snapshot } from "./song";
+import { applyChange, MAX_TRACKS, snapshot, withKnownSounds } from "./song";
 import type { StudioChoices } from "./useChoices";
 
 const assert = (ok: boolean, what: string) => {
@@ -35,5 +35,12 @@ const seen = snapshot({ choices: added, score: [{ midi: 60, step: 20, steps: 2, 
 assert(seen.melody[0].step === 4 && seen.melody[0].velocity === 81, "melody from the first bar");
 assert(seen.drums.parts.kick.pattern === "x.......x.x.....", "drum line");
 assert(seen.instruments[0].sound === "Bass", "sound name");
+
+assert(withKnownSounds(added, fonts) === added, "known sounds untouched");
+const gone = { soundfont: "gone", bank: 0, program: 33 };
+const healed = withKnownSounds({ ...added, kit: { ...gone, bank: 128, program: 7 }, melody: { ...added.melody, instrument: gone } }, fonts);
+assert(healed.kit.soundfont === "gm" && healed.kit.program === 0, "kit of a removed bank");
+assert(healed.melody.instrument.soundfont === "gm" && healed.melody.instrument.program === 33, "sound of a removed bank");
+assert(healed.tracks[0] === added.tracks[0], "other tracks stay");
 
 console.log("song.check ok");

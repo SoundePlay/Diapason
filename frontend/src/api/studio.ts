@@ -2,6 +2,7 @@ import { RATE } from "../audio/master";
 
 export interface StudioFont {
   name: string;
+  added?: boolean;
   presets: { bank: number; program: number; name: string }[];
 }
 
@@ -31,6 +32,16 @@ export async function studioFonts(): Promise<StudioFont[] | null> {
     return null;
   }
 }
+
+async function changeBanks(method: string, name: string, body?: File) {
+  const response = await fetch(`/api/sounds/${encodeURIComponent(name)}`, { method, body });
+  if (!response.ok) throw new Error(await response.text());
+  stems.clear();
+  return (await response.json()) as StudioFont[];
+}
+
+export const addSoundfont = (file: File) => changeBanks("PUT", file.name, file);
+export const removeSoundfont = (name: string) => changeBanks("DELETE", name);
 
 async function render(body: string) {
   const response = await fetch("/api/stem", { method: "POST", headers: { "content-type": "application/json" }, body });

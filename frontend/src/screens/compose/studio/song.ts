@@ -1,8 +1,8 @@
-import { presetName, type StudioFont } from "../../../api/studio";
+import { presetName, type Instrument, type StudioFont } from "../../../api/studio";
 import { PART_IDS, type Change } from "../../../audio/change";
 import { loopSteps } from "../../../audio/drumGrid";
 import type { ScoreNote } from "../../../audio/hum/rhythm";
-import type { StudioChoices } from "./useChoices";
+import type { StudioChoices, Voicing } from "./useChoices";
 
 export const MAX_TRACKS = 8;
 const DRUM_BANK = 128;
@@ -42,6 +42,18 @@ export function snapshot({ choices: { pattern, kit, melody, tracks }, score, fro
     },
     instruments: tracks.map((t) => ({ id: t.id, program: t.instrument.program, sound: presetName(fonts, t.instrument), bars: t.bars, volume: t.volume, muted: t.muted, tune: t.tune ?? 0, notes: t.notes.map(written) })),
   };
+}
+
+export function withKnownSounds(choices: StudioChoices, fonts: StudioFont[]): StudioChoices {
+  const known = ({ soundfont }: Instrument) => fonts.some((f) => f.name === soundfont);
+  const { kit, melody, tracks } = choices;
+  if (known(kit) && known(melody.instrument) && tracks.every((t) => known(t.instrument))) return choices;
+  const soundfont = fonts[0].name;
+  const voiced = <T extends Voicing>(voicing: T): T => {
+    const { bank, program } = voicing.instrument;
+    return known(voicing.instrument) ? voicing : { ...voicing, instrument: { soundfont, bank: 0, program: bank === 0 ? program : 0 } };
+  };
+  return { ...choices, kit: known(kit) ? kit : { soundfont, bank: DRUM_BANK, program: 0 }, melody: voiced(melody), tracks: tracks.map(voiced) };
 }
 
 export function applyChange(choices: StudioChoices, change: Exclude<Change, { kind: "melody" }>, fonts: StudioFont[]): StudioChoices {

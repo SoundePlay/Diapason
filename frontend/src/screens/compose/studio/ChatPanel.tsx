@@ -5,6 +5,7 @@ import type { ChatEvent } from "../../../audio/change";
 import type { ScoreNote } from "../../../audio/hum/rhythm";
 import { ConfirmModal, Modal } from "../../../components/Modal";
 import { ConnectChatGpt, ConnectClaude } from "./ChatConnect";
+import { Skills } from "./Skills";
 import { applyChange, snapshot } from "./song";
 import type { StudioChoices } from "./useChoices";
 
@@ -208,6 +209,7 @@ export function ChatPanel({ fonts, choices, onChoices, score, from, bars, bpm, k
           {connections}
         </details>
       )}
+      <Skills disabled={busy} onChange={() => restart(chosen.value)} />
       {account}
       <ConfirmModal open={confirming} title="Annuler les changements de l'IA ?" confirmLabel="Annuler les changements" onClose={() => setConfirming(false)} onConfirm={revert}>
         Le morceau revient à son état d'avant ta dernière demande, retouches à la main faites depuis comprises.

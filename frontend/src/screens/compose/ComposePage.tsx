@@ -40,7 +40,7 @@ export function ComposePage() {
         </label>
       </div>
       <p role="status">{status}</p>
-      {take && <HumResult key={take.transcription.grid.origin} take={take} fonts={fonts} />}
+      {take && <HumResult key={take.transcription.grid.origin} take={take} fonts={fonts} onFonts={setFonts} />}
     </div>
   );
 }
