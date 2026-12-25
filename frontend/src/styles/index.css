@@ -1705,6 +1705,45 @@ input[type="range"].geq-fader:focus-visible {
   align-items: center;
   gap: 8px;
 }
+.piano-roll {
+  width: 100%;
+  height: 160px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.piano-roll line {
+  stroke: var(--border);
+  vector-effect: non-scaling-stroke;
+}
+.piano-roll line.bar {
+  stroke: var(--text-faint);
+}
+.piano-roll rect {
+  fill: var(--accent);
+}
+.compose-names {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.compose-tempo {
+  align-items: center;
+}
+.compose-tempo input {
+  width: 80px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--bg);
+  font: inherit;
+}
+.exercise-page > [role="status"]:empty {
+  display: none;
+}
+
 .btn-danger {
   padding: 11px 18px;
   border: none;

@@ -1,12 +1,17 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import { cut, finish, measure, RATE } from "../../../audio/master";
 import { encodeWav } from "../../../audio/wav";
+import { PreviewButtons } from "../../../components/PreviewButtons";
 import { Choices } from "../controls/Choices";
 import { Help } from "../help/Help";
 import { download } from "../share/download";
 import { FinishWave } from "./FinishWave";
-import { PreviewButtons } from "./PreviewButtons";
 import { Slider } from "./Slider";
+
+const SIDES: ["before" | "after", string][] = [
+  ["before", "Écouter avant"],
+  ["after", "Écouter après"],
+];
 
 const TARGETS: [string, number | null][] = [
   ["Streaming −14 LUFS", -14],
@@ -39,6 +44,7 @@ export function Finisher({ source }: { source: Float32Array[] }) {
   const raw = useMemo(() => cut(source, from, to), [source, from, to]);
   const before = useMemo(() => measure(raw), [raw]);
   const after = useMemo(() => finish(raw, { fadeIn: deferredIn, fadeOut: deferredOut, target: deferredTarget }), [raw, deferredIn, deferredOut, deferredTarget]);
+  const sound = useMemo(() => ({ before: raw, after: after.channels }), [raw, after]);
 
   return (
     <>
@@ -74,7 +80,7 @@ export function Finisher({ source }: { source: Float32Array[] }) {
       </section>
       <section className="share">
         <h3>Écouter et exporter</h3>
-        <PreviewButtons before={raw} after={after.channels} />
+        <PreviewButtons sides={SIDES} sound={sound} label="Comparer" />
         <button type="button" className="btn-secondary" onClick={() => download("diapason-final.wav", encodeWav(after.channels, RATE))}>
           Télécharger (WAV)
         </button>
