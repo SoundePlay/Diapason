@@ -5,11 +5,12 @@ interface PreviewButtonsProps<S extends string> {
   sides: [S, string][];
   sound: Sound<S>;
   label: string;
+  looping?: S;
 }
 
-export function PreviewButtons<S extends string>({ sides, sound, label }: PreviewButtonsProps<S>) {
+export function PreviewButtons<S extends string>({ sides, sound, label, looping }: PreviewButtonsProps<S>) {
   const [side, setSide] = useState<S | null>(null);
-  const [preview] = useState(() => new Preview<S>(setSide));
+  const [preview] = useState(() => new Preview<S>(setSide, looping));
   useEffect(() => () => preview.close(), [preview]);
   useEffect(() => preview.swap(sound), [preview, sound]);
   return (

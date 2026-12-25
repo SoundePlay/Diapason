@@ -15,7 +15,10 @@ export class Preview<S extends string> {
   private startedAt = 0;
   private sound: Sound<S> | null = null;
 
-  constructor(private readonly publish: (side: S | null) => void) {}
+  constructor(
+    private readonly publish: (side: S | null) => void,
+    private readonly looping?: S,
+  ) {}
 
   swap(sound: Sound<S>) {
     this.sound = sound;
@@ -29,6 +32,7 @@ export class Preview<S extends string> {
     this.halt();
     const node = ctx.createBufferSource();
     node.buffer = buffer;
+    node.loop = side === this.looping;
     node.connect(ctx.destination);
     node.onended = () => this.node === node && this.stop();
     node.start(0, offset);

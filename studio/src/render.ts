@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { keyName, PITCH_NAMES, type Mode } from "../../frontend/src/audio/hum/key";
@@ -71,6 +71,22 @@ async function stem(soundfont: string, midi: Uint8Array, seconds: number, out: s
   await run("ffmpeg", ["-loglevel", "error", "-y", "-i", raw, "-af", "apad", "-t", String(seconds), ...pcm, out]);
 }
 
+const length = (tracks: Track[], bpm: number) => {
+  const end = Math.max(0, ...tracks.flatMap((t) => t.notes.map((n) => n.step + n.steps)));
+  return Math.round((end * stepSeconds(bpm) + TAIL_SECONDS) * 1000) / 1000;
+};
+
+export async function trackWav(track: Track, bpm: number, soundfont: string) {
+  const scratch = mkdtempSync(join(tmpdir(), "studio-"));
+  try {
+    const out = join(scratch, "stem.wav");
+    await stem(soundfont, toMidiFile(parts([track]), bpm, keyOf(KEY_NAMES[0])), length([track], bpm), out, scratch);
+    return readFileSync(out);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 async function voiceStem({ file, startSeconds }: NonNullable<Song["voice"]>, seconds: number, out: string) {
   const shift = startSeconds >= 0 ? `atrim=start=${startSeconds},asetpts=PTS-STARTPTS` : `adelay=${Math.round(-startSeconds * 1000)}:all=1`;
   await run("ffmpeg", ["-loglevel", "error", "-y", "-i", inWork(file), "-af", `${shift},apad`, "-t", String(seconds), ...pcm, out]);
@@ -90,8 +106,7 @@ export async function renderSong(song: Song, fonts: Soundfont[]) {
   if (song.tracks.filter((t) => !t.drums).length > MELODIC.length) throw new Error(`${MELODIC.length} pistes mélodiques au plus.`);
   const files = song.tracks.map((t) => fontOf(t.soundfont));
   const key = keyOf(song.key);
-  const end = Math.max(0, ...song.tracks.flatMap((t) => t.notes.map((n) => n.step + n.steps)));
-  const seconds = Math.round((end * stepSeconds(song.bpm) + TAIL_SECONDS) * 1000) / 1000;
+  const seconds = length(song.tracks, song.bpm);
   const folder = join(WORK, "projets", slug(song.name));
   mkdirSync(folder, { recursive: true });
   const all = parts(song.tracks);

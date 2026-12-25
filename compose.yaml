@@ -1,0 +1,11 @@
+services:
+  diapason:
+    image: diapason-studio
+    build:
+      context: .
+      dockerfile: studio/Dockerfile
+    entrypoint: ["node", "/app/web.mjs"]
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./studio-data:/work
