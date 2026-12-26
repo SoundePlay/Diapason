@@ -65,10 +65,10 @@ En mode libre, la console propose les morceaux listés dans `catalogue.json`, à
 
 Dans l'espace, chaque morceau est un dossier et chaque piste un fichier : `culte-2026-12-21/chant-1/01 Kick.opus`. Les fichiers posés à la racine sont ignorés.
 
-Depuis le dossier du projet, sur ton ordinateur, avec la clé S3 dans les variables `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY` :
+Depuis le dossier du projet, sur ton ordinateur, avec les clés S3 OVH dans les variables `OVH_ACCESS_KEY` et `OVH_SECRET_KEY` (l'outil `aws` utilisé à l'intérieur parle à OVH, aucun compte Amazon n'est nécessaire) :
 
 ```
-docker run --rm -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -v "${PWD}/scripts:/s" node:22-bookworm sh -c "apt-get update -qq && apt-get install -qq -y awscli >/dev/null && node /s/publier-ovh.mjs"
+docker run --rm -e OVH_ACCESS_KEY -e OVH_SECRET_KEY -v "${PWD}/scripts:/s" node:22-bookworm sh -c "apt-get update -qq && apt-get install -qq -y awscli >/dev/null && node /s/publier-ovh.mjs"
 ```
 
 Cette commande liste les morceaux et leur taille sans rien changer. Ajoute `--public` avant le dernier guillemet pour publier : les pistes deviennent lisibles, `catalogue.json` est écrit et le site est autorisé à lire l'espace. **Avec `--public`, n'importe qui peut télécharger ces enregistrements** : d'abord obtenir l'accord des personnes qu'on entend. `--private` referme tout. Relance avec `--public` après chaque ajout de morceau.
