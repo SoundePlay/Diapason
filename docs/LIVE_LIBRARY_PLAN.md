@@ -63,23 +63,15 @@ dossier sert à quel exercice.
 
 En mode libre, la console propose les morceaux listés dans `catalogue.json`, à la racine de l'espace. Tant que le fichier n'est pas lisible, la liste ne s'affiche pas. Un morceau choisi n'est pas enregistré dans le navigateur et ne remplace pas « Mes pistes ». Ce fichier remplace pour l'instant le catalogue D1.
 
-1. Ranger les morceaux en dossiers, une piste par fichier : `morceaux/culte-2026-12-21/chant-1/01 Kick.opus`.
-2. `node scripts/catalogue.mjs morceaux` écrit `morceaux/catalogue.json`.
-3. Envoyer le dossier avec la clé S3, depuis ton ordinateur. **`public-read` rend ces fichiers téléchargeables par n'importe qui** : d'abord obtenir l'accord des personnes qu'on entend.
+Dans l'espace, chaque morceau est un dossier et chaque piste un fichier : `culte-2026-12-21/chant-1/01 Kick.opus`. Les fichiers posés à la racine sont ignorés.
 
-   ```
-   aws s3 cp morceaux s3://fluffy-oppenheimer-5608 --recursive --acl public-read --endpoint-url https://s3.rbx.io.cloud.ovh.net --region rbx
-   ```
+Depuis le dossier du projet, sur ton ordinateur, avec la clé S3 dans les variables `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY` :
 
-4. Autoriser le site à lire l'espace, une seule fois, avec ce `cors.json` :
+```
+docker run --rm -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -v "${PWD}/scripts:/s" node:22-bookworm sh -c "apt-get update -qq && apt-get install -qq -y awscli >/dev/null && node /s/publier-ovh.mjs"
+```
 
-   ```json
-   {"CORSRules":[{"AllowedOrigins":["https://diapason.barro-nicolas.workers.dev","http://localhost:8080"],"AllowedMethods":["GET","HEAD"],"AllowedHeaders":["*"]}]}
-   ```
-
-   ```
-   aws s3api put-bucket-cors --bucket fluffy-oppenheimer-5608 --cors-configuration file://cors.json --endpoint-url https://s3.rbx.io.cloud.ovh.net --region rbx
-   ```
+Cette commande liste les morceaux et leur taille sans rien changer. Ajoute `--public` avant le dernier guillemet pour publier : les pistes deviennent lisibles, `catalogue.json` est écrit et le site est autorisé à lire l'espace. **Avec `--public`, n'importe qui peut télécharger ces enregistrements** : d'abord obtenir l'accord des personnes qu'on entend. `--private` referme tout. Relance avec `--public` après chaque ajout de morceau.
 
 ## À faire, dans l'ordre
 
