@@ -1,4 +1,4 @@
-export const CATALOGUE_URL = "https://fluffy-oppenheimer-5608.s3.rbx.io.cloud.ovh.net/catalogue.json";
+const CATALOGUE_URL = "/library/catalogue.json";
 
 export interface Song {
   title: string;
@@ -10,11 +10,11 @@ export const songsIn = (list: unknown) =>
     ? (list as Partial<Song>[]).filter((s): s is Song => typeof s?.title === "string" && Array.isArray(s.tracks) && s.tracks.every((t) => typeof t === "string"))
     : [];
 
-export const trackUrl = (path: string) => new URL(path.split("/").map(encodeURIComponent).join("/"), CATALOGUE_URL).href;
+export const trackUrl = (path: string) => `/library/${path.split("/").map(encodeURIComponent).join("/")}`;
 
 export async function loadCatalogue() {
   try {
-    const response = await fetch(CATALOGUE_URL, { cache: "no-cache" });
+    const response = await fetch(CATALOGUE_URL);
     return response.ok ? songsIn(await response.json()) : [];
   } catch {
     return [];

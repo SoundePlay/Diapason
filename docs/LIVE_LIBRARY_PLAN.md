@@ -1,6 +1,6 @@
 # Bibliothèque de lives : plan
 
-Statut : **lecture des morceaux construite** ; l'espace est créé mais reste privé. L'outil de découpage et l'assistant restent à faire.
+Statut : **lecture des morceaux construite** ; l'espace est créé et reste privé. L'outil de découpage et l'assistant restent à faire.
 
 ## Objectif
 
@@ -61,17 +61,13 @@ dossier sert à quel exercice.
 
 ## Lecture depuis l'app (construite)
 
-En mode libre, la console propose les morceaux listés dans `catalogue.json`, à la racine de l'espace. Tant que le fichier n'est pas lisible, la liste ne s'affiche pas. Un morceau choisi n'est pas enregistré dans le navigateur et ne remplace pas « Mes pistes ». Ce fichier remplace pour l'instant le catalogue D1.
+En mode libre, la console propose les morceaux de l'espace OVH. Le Worker Cloudflare (`worker/index.mjs`) liste l'espace et transmet les pistes au site : l'espace reste privé, il n'y a rien à publier, et un dossier ajouté apparaît en une minute. Ce Worker remplace pour l'instant le catalogue D1.
 
-Dans l'espace, chaque morceau est un dossier et chaque piste un fichier : `culte-2026-12-21/chant-1/01 Kick.opus`. Les fichiers posés à la racine sont ignorés.
+Dans l'espace, chaque morceau est un dossier et chaque piste un fichier : `culte-2026-12-21/chant-1/01 Kick.opus`. Les fichiers posés à la racine et ceux qui ne sont pas de l'audio sont ignorés.
 
-Depuis le dossier du projet, sur ton ordinateur, avec les clés S3 OVH dans les variables `OVH_ACCESS_KEY` et `OVH_SECRET_KEY` (l'outil `aws` utilisé à l'intérieur parle à OVH, aucun compte Amazon n'est nécessaire) :
+Une seule fois, dans Cloudflare : Workers & Pages → `diapason` → Settings → Variables and Secrets, ajouter deux variables de type **Secret**, `OVH_ACCESS_KEY` et `OVH_SECRET_KEY`, avec les clés S3 de l'utilisateur OVH.
 
-```
-docker run --rm -e OVH_ACCESS_KEY -e OVH_SECRET_KEY -v "${PWD}/scripts:/s" node:22-bookworm sh -c "apt-get update -qq && apt-get install -qq -y awscli >/dev/null && node /s/publier-ovh.mjs"
-```
-
-Cette commande liste les morceaux et leur taille sans rien changer. Ajoute `--public` avant le dernier guillemet pour publier : les pistes deviennent lisibles, `catalogue.json` est écrit et le site est autorisé à lire l'espace. **Avec `--public`, n'importe qui peut télécharger ces enregistrements** : d'abord obtenir l'accord des personnes qu'on entend. `--private` referme tout. Relance avec `--public` après chaque ajout de morceau.
+Un morceau choisi n'est pas enregistré dans le navigateur et ne remplace pas « Mes pistes ». **Tout visiteur du site peut écouter et télécharger ces morceaux, voix comprises.**
 
 ## À faire, dans l'ordre
 

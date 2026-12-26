@@ -1,0 +1,19 @@
+import assert from "node:assert/strict";
+import { keysIn, sign, songsIn } from "./index.mjs";
+
+const headers = await sign({
+  host: "examplebucket.s3.amazonaws.com",
+  path: "/",
+  query: "max-keys=2&prefix=J",
+  region: "us-east-1",
+  accessKey: "AKIAIOSFODNN7EXAMPLE",
+  secretKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+  date: new Date("2013-05-24T00:00:00Z"),
+});
+assert.ok(headers.authorization.endsWith("Signature=34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7"));
+
+assert.deepEqual(keysIn("<Key>a &amp; b/01.wav</Key><Key>c/l&#39;eau.opus</Key>"), ["a & b/01.wav", "c/l'eau.opus"]);
+assert.deepEqual(songsIn(["culte/chant/10 Voix.wav", "culte/chant/2 Basse.wav", "racine.wav", "culte/chant/notes.txt"]), [
+  { title: "culte · chant", tracks: ["culte/chant/2 Basse.wav", "culte/chant/10 Voix.wav"] },
+]);
+console.log("worker.check ok");
