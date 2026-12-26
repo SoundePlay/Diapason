@@ -1,1 +1,3 @@
 studio-data/
+.wrangler/
+.dev.vars
