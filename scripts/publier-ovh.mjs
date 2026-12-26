@@ -7,7 +7,12 @@ const BUCKET = process.env.OVH_BUCKET ?? "fluffy-oppenheimer-5608";
 const ENDPOINT = process.env.OVH_ENDPOINT ?? "https://s3.rbx.io.cloud.ovh.net";
 const ORIGINS = ["https://diapason.barro-nicolas.workers.dev", "http://localhost:8080"];
 const mode = process.argv[2];
-const env = { ...process.env, AWS_DEFAULT_REGION: "rbx", AWS_REQUEST_CHECKSUM_CALCULATION: "when_required", AWS_RESPONSE_CHECKSUM_VALIDATION: "when_required" };
+const { OVH_ACCESS_KEY, OVH_SECRET_KEY } = process.env;
+if (!OVH_ACCESS_KEY || !OVH_SECRET_KEY) {
+  console.error("Renseigne OVH_ACCESS_KEY et OVH_SECRET_KEY avec les clés S3 de ton projet OVH.");
+  process.exit(1);
+}
+const env = { ...process.env, AWS_ACCESS_KEY_ID: OVH_ACCESS_KEY, AWS_SECRET_ACCESS_KEY: OVH_SECRET_KEY, AWS_SESSION_TOKEN: "", AWS_DEFAULT_REGION: "rbx", AWS_REQUEST_CHECKSUM_CALCULATION: "when_required", AWS_RESPONSE_CHECKSUM_VALIDATION: "when_required" };
 const s3 = (command, ...args) =>
   execFileSync("aws", ["s3api", command, "--bucket", BUCKET, "--endpoint-url", ENDPOINT, "--output", "json", ...args], { env, encoding: "utf8", maxBuffer: 64e6 });
 
