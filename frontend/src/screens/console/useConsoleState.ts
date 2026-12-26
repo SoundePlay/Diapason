@@ -37,7 +37,7 @@ export function useConsoleState() {
       setMix(next);
     },
   });
-  useMixPersistence(pending, mix, ownTracks.own ? "own" : "demo", challenge.index !== null);
+  useMixPersistence(pending, mix, ownTracks.own ? "own" : "demo", challenge.index !== null || !!ownTracks.own?.song);
 
   function pick(next: Sel) {
     setSel(next);
