@@ -1,3 +1,4 @@
+import { downloadSong, type Song } from "../../api/library";
 import type { MixState } from "../../audio/mixer/state";
 import { decodeTracks } from "../../audio/userTracks";
 import { INITIAL_MIX, mixFor } from "./challenges";
@@ -8,6 +9,7 @@ export interface OwnSession {
   seconds: number;
   cut: boolean;
   skipped: string[];
+  song?: string;
 }
 
 export interface OwnState {
@@ -40,7 +42,7 @@ export class OwnTracks {
 
   private swap(buffers: AudioBuffer[] | null, own: OwnSession | null, mix: MixState) {
     this.desk.flush();
-    saveSource(own ? "own" : "demo");
+    if (!own?.song) saveSource(own ? "own" : "demo");
     this.update({ own });
     this.desk.load(buffers, mix);
   }
@@ -56,28 +58,33 @@ export class OwnTracks {
     }
   }
 
-  private async decode(files: File[], fresh: boolean) {
+  private async decode(files: File[], fresh: boolean, song?: string) {
     const { tracks, mainDb, buffers, ...info } = await decodeTracks(new OfflineAudioContext(1, 1, 48000), files);
     if (!tracks.length) {
       this.update({ error: "Aucun fichier audio lisible. Choisis des fichiers WAV (décompresse d'abord le ZIP)." });
       return;
     }
     const flat = mixFor(tracks, mainDb);
-    this.swap(buffers, { mix: flat, ...info }, fresh ? flat : savedMix("own", flat));
-    if (fresh) await this.remember(files);
+    this.swap(buffers, { mix: flat, song, ...info }, fresh ? flat : savedMix("own", flat));
+    if (fresh && !song) await this.remember(files);
   }
 
-  open = async (files: File[], fresh: boolean) => {
-    if (!files.length) return;
+  private async load(work: () => Promise<void>) {
     this.update({ loading: true, error: "" });
     try {
-      await this.decode(files, fresh);
+      await work();
     } catch (e) {
       this.update({ error: e instanceof Error ? e.message : "Chargement impossible" });
     } finally {
       this.update({ loading: false });
     }
+  }
+
+  open = async (files: File[], fresh: boolean) => {
+    if (files.length) await this.load(() => this.decode(files, fresh));
   };
+
+  openSong = (song: Song) => this.load(async () => this.decode(await downloadSong(song), true, song.title));
 
   reopen = async () => {
     const files = await loadFiles().catch(() => undefined);
@@ -89,7 +96,7 @@ export class OwnTracks {
     await deleteFiles();
     forgetMix("own");
     this.update({ stored: false });
-    if (this.state.own) this.useDemo();
+    if (this.state.own && !this.state.own.song) this.useDemo();
   };
 
   restore() {

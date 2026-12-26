@@ -1,4 +1,5 @@
-import { useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useState, type ChangeEvent, type ReactNode } from "react";
+import { loadCatalogue, type Song } from "../../../api/library";
 import { ConfirmModal } from "../../../components/Modal";
 import type { OwnSession, OwnState, OwnTracks } from "../OwnTracks";
 
@@ -29,6 +30,24 @@ function RemoveButton({ disabled, onRemove }: { disabled: boolean; onRemove: () 
   );
 }
 
+function SongSelect({ value, disabled, onOpen }: { value: string; disabled: boolean; onOpen: (song: Song) => void }) {
+  const [songs, setSongs] = useState<Song[]>([]);
+  useEffect(() => void loadCatalogue().then(setSongs), []);
+  if (!songs.length) return null;
+  return (
+    <select className="song-select" aria-label="Morceau de la bibliothèque" value={value} disabled={disabled} onChange={(e) => onOpen(songs.find((s) => s.title === e.target.value)!)}>
+      <option value="" disabled>
+        Choisir un morceau…
+      </option>
+      {songs.map((s) => (
+        <option key={s.title} value={s.title}>
+          {s.title}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function SessionInfo({ own }: { own: OwnSession | null }) {
   if (!own) {
     return (
@@ -49,13 +68,14 @@ function SessionInfo({ own }: { own: OwnSession | null }) {
 export function OwnTracksPanel({ tracks, own, loading, error, stored, children }: OwnState & { tracks: OwnTracks; children?: ReactNode }) {
   return (
     <section className="own-tracks" aria-label="Tes multipistes">
+      <SongSelect value={own?.song ?? ""} disabled={loading} onOpen={(song) => void tracks.openSong(song)} />
       <OpenButton loading={loading} onOpen={(files) => void tracks.open(files, true)} />
       {own && (
         <button type="button" className="btn-secondary" onClick={tracks.useDemo}>
           Pistes de démo
         </button>
       )}
-      {!own && stored && (
+      {(!own || own.song) && stored && (
         <button type="button" className="btn-secondary" disabled={loading} onClick={() => void tracks.reopen()}>
           Mes pistes
         </button>

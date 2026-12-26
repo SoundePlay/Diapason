@@ -1,6 +1,6 @@
 # Bibliothèque de lives : plan
 
-Statut : **décidé, pas encore construit**. En attente du projet OVHcloud Public Cloud.
+Statut : **lecture des morceaux construite** ; l'espace est créé mais reste privé. L'outil de découpage et l'assistant restent à faire.
 
 ## Objectif
 
@@ -58,6 +58,28 @@ dossier sert à quel exercice.
 - La console charge un chant à la fois, avec un nombre de voies variable (aujourd'hui il est fixé à 6). Un chant de 5 minutes sur 24 voies décodé dépasse 1 Go de mémoire : prévoir des sections de 1 à 2 minutes, ou un chargement par morceaux.
 - Les défis actuels sont écrits pour les 6 pistes synthétiques. Sur les lives, on commence par le mode libre.
 - Assistant IA : une bulle dans la console. Le Worker appelle un modèle avec la question et l'état de la console (voies, faders, EQ, dynamique, mesures de niveau et de spectre). La clé de l'IA reste côté Worker, avec une limite de questions par jour.
+
+## Lecture depuis l'app (construite)
+
+En mode libre, la console propose les morceaux listés dans `catalogue.json`, à la racine de l'espace. Tant que le fichier n'est pas lisible, la liste ne s'affiche pas. Un morceau choisi n'est pas enregistré dans le navigateur et ne remplace pas « Mes pistes ». Ce fichier remplace pour l'instant le catalogue D1.
+
+1. Ranger les morceaux en dossiers, une piste par fichier : `morceaux/culte-2026-12-21/chant-1/01 Kick.opus`.
+2. `node scripts/catalogue.mjs morceaux` écrit `morceaux/catalogue.json`.
+3. Envoyer le dossier avec la clé S3, depuis ton ordinateur. **`public-read` rend ces fichiers téléchargeables par n'importe qui** : d'abord obtenir l'accord des personnes qu'on entend.
+
+   ```
+   aws s3 cp morceaux s3://fluffy-oppenheimer-5608 --recursive --acl public-read --endpoint-url https://s3.rbx.io.cloud.ovh.net --region rbx
+   ```
+
+4. Autoriser le site à lire l'espace, une seule fois, avec ce `cors.json` :
+
+   ```json
+   {"CORSRules":[{"AllowedOrigins":["https://diapason.barro-nicolas.workers.dev","http://localhost:8080"],"AllowedMethods":["GET","HEAD"],"AllowedHeaders":["*"]}]}
+   ```
+
+   ```
+   aws s3api put-bucket-cors --bucket fluffy-oppenheimer-5608 --cors-configuration file://cors.json --endpoint-url https://s3.rbx.io.cloud.ovh.net --region rbx
+   ```
 
 ## À faire, dans l'ordre
 
