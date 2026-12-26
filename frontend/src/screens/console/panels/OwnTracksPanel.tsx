@@ -1,7 +1,7 @@
-import { useEffect, useState, type ChangeEvent, type ReactNode } from "react";
-import { loadCatalogue, type Song } from "../../../api/library";
+import { useState, type ChangeEvent, type ReactNode } from "react";
 import { ConfirmModal } from "../../../components/Modal";
 import type { OwnSession, OwnState, OwnTracks } from "../OwnTracks";
+import { Library } from "./Library";
 
 function OpenButton({ loading, onOpen }: { loading: boolean; onOpen: (files: File[]) => void }) {
   function choose(e: ChangeEvent<HTMLInputElement>) {
@@ -30,24 +30,6 @@ function RemoveButton({ disabled, onRemove }: { disabled: boolean; onRemove: () 
   );
 }
 
-function SongSelect({ value, disabled, onOpen }: { value: string; disabled: boolean; onOpen: (song: Song) => void }) {
-  const [songs, setSongs] = useState<Song[]>([]);
-  useEffect(() => void loadCatalogue().then(setSongs), []);
-  if (!songs.length) return null;
-  return (
-    <select className="song-select" aria-label="Morceau de la bibliothèque" value={value} disabled={disabled} onChange={(e) => onOpen(songs.find((s) => s.title === e.target.value)!)}>
-      <option value="" disabled>
-        Choisir un morceau…
-      </option>
-      {songs.map((s) => (
-        <option key={s.title} value={s.title}>
-          {s.title}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 function SessionInfo({ own }: { own: OwnSession | null }) {
   if (!own) {
     return (
@@ -58,7 +40,8 @@ function SessionInfo({ own }: { own: OwnSession | null }) {
   }
   return (
     <span className="own-info">
-      {own.mix.channels.length} pistes · {own.seconds} s{own.cut ? " (coupé)" : ""}
+      {own.song && `${own.song} · `}
+      {own.mix.channels.length} piste{own.mix.channels.length > 1 ? "s" : ""} · {own.seconds} s{own.cut ? " (coupé)" : ""}
       {own.mix.main.faderDb < 0 && ` · Main ${own.mix.main.faderDb} dB`}
       {own.skipped.length > 0 && ` · ignorés : ${own.skipped.join(", ")}`}
     </span>
@@ -68,7 +51,7 @@ function SessionInfo({ own }: { own: OwnSession | null }) {
 export function OwnTracksPanel({ tracks, own, loading, error, stored, children }: OwnState & { tracks: OwnTracks; children?: ReactNode }) {
   return (
     <section className="own-tracks" aria-label="Tes multipistes">
-      <SongSelect value={own?.song ?? ""} disabled={loading} onOpen={(song) => void tracks.openSong(song)} />
+      <Library disabled={loading} onOpen={(song) => void tracks.openSong(song)} />
       <OpenButton loading={loading} onOpen={(files) => void tracks.open(files, true)} />
       {own && (
         <button type="button" className="btn-secondary" onClick={tracks.useDemo}>

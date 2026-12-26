@@ -61,7 +61,7 @@ dossier sert à quel exercice.
 
 ## Lecture depuis l'app (construite)
 
-En mode libre, la console propose les morceaux de l'espace OVH. Le Worker Cloudflare (`worker/index.mjs`) liste l'espace et transmet les pistes au site : l'espace reste privé, il n'y a rien à publier, et un dossier ajouté apparaît en une minute. Ce Worker remplace pour l'instant le catalogue D1.
+En mode libre, le bouton « Bibliothèque » de la console parcourt les dossiers de l'espace OVH et charge celui qu'on choisit. Le Worker Cloudflare (`worker/index.mjs`) liste l'espace et transmet les pistes au site : l'espace reste privé, il n'y a rien à publier, et un dossier ajouté apparaît en une minute. Ce Worker remplace pour l'instant le catalogue D1.
 
 Dans l'espace, chaque morceau est un dossier et chaque piste un fichier : `culte-2026-12-21/chant-1/01 Kick.opus`. Les fichiers posés à la racine et ceux qui ne sont pas de l'audio sont ignorés.
 
