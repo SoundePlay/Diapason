@@ -1418,14 +1418,46 @@ input[type="range"].geq-fader:focus-visible {
   cursor: pointer;
   font-family: var(--font-body);
 }
-.song-select {
-  max-width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  background: var(--bg);
-  font: 14px var(--font-body);
+.library-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 12px 0;
+}
+.library-path span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.library-path button {
+  padding: 2px 4px;
+  border: none;
+  color: var(--accent);
+  background: none;
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.library-list {
+  display: grid;
+  gap: 8px;
+  max-height: 45vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.library-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  font-family: var(--font-body);
 }
 .own-tracks input[type="file"] {
   position: absolute;
