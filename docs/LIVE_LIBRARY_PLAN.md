@@ -63,7 +63,7 @@ dossier sert à quel exercice.
 
 En mode libre, le bouton « Bibliothèque » de la console parcourt les dossiers de l'espace OVH et charge celui qu'on choisit. Le Worker Cloudflare (`worker/index.mjs`) liste l'espace et transmet les pistes au site : l'espace reste privé, il n'y a rien à publier, et un dossier ajouté apparaît en une minute. Ce Worker remplace pour l'instant le catalogue D1.
 
-Dans l'espace, chaque morceau est un dossier et chaque piste un fichier : `culte-2026-12-21/chant-1/01 Kick.opus`. Les fichiers posés à la racine et ceux qui ne sont pas de l'audio sont ignorés.
+Dans l'espace, chaque morceau est un dossier et chaque piste un fichier : `culte-2026-12-21/chant-1/01 Kick.opus`. Les fichiers posés à la racine et ceux qui ne sont pas de l'audio sont ignorés, ainsi qu'un fichier `mix` rangé à côté des pistes, car la console le jouerait par-dessus elles.
 
 Une seule fois, dans Cloudflare : Workers & Pages → `diapason` → Settings → Variables and Secrets, ajouter deux variables de type **Secret**, `OVH_ACCESS_KEY` et `OVH_SECRET_KEY`, avec les clés S3 de l'utilisateur OVH.
 
