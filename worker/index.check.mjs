@@ -16,6 +16,8 @@ assert.deepEqual(keysIn("<Key>a &amp; b/01.wav</Key><Key>c/l&#39;eau.opus</Key>"
 assert.deepEqual(songsIn(["culte/chant/10 Voix.wav", "culte/chant/2 Basse.wav", "racine.wav", "culte/chant/notes.txt"]), [
   { title: "culte · chant", tracks: ["culte/chant/2 Basse.wav", "culte/chant/10 Voix.wav"] },
 ]);
+assert.deepEqual(songsIn(["a/01-voix.wav", "a/Mix.wav", "a/02-mixette.wav", "b/mix.wav"]).map((s) => s.tracks), [["a/01-voix.wav", "a/02-mixette.wav"], ["b/mix.wav"]]);
+
 globalThis.fetch = async () => new Response("<Error><Code>AccessDenied</Code><RequestId>x</RequestId></Error>", { status: 403 });
 const refused = await worker.fetch(new Request("https://site/library/catalogue.json"), { OVH_ACCESS_KEY: "a", OVH_SECRET_KEY: "b" });
 assert.equal(await refused.text(), "OVH a répondu 403 AccessDenied");

@@ -2,6 +2,7 @@ const ENDPOINT = "https://fluffy-oppenheimer-5608.s3.rbx.io.cloud.ovh.net";
 const REGION = "rbx";
 const PREFIX = "/library/";
 const AUDIO = /^.+\/[^/]+\.(wav|flac|opus|ogg|mp3|m4a)$/i;
+const FULL_MIX = /\/mix\.[^./]+$/i;
 const EMPTY = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 const encoder = new TextEncoder();
 
@@ -50,7 +51,7 @@ export function songsIn(keys) {
     const folder = key.slice(0, key.lastIndexOf("/"));
     songs.set(folder, [...(songs.get(folder) ?? []), key]);
   }
-  return [...songs].map(([folder, tracks]) => ({ title: folder.replaceAll("/", " · "), tracks }));
+  return [...songs].map(([folder, tracks]) => ({ title: folder.replaceAll("/", " · "), tracks: tracks.length > 1 ? tracks.filter((t) => !FULL_MIX.test(t)) : tracks }));
 }
 
 async function catalogue(env) {
