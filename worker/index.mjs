@@ -58,7 +58,10 @@ async function catalogue(env) {
   let token;
   do {
     const response = await ovh(env, "", { "list-type": "2", ...(token && { "continuation-token": token }) });
-    if (!response.ok) return new Response(`OVH a répondu ${response.status}`, { status: 502 });
+    if (!response.ok) {
+      const reason = /<Code>(\w+)<\/Code>/.exec(await response.text())?.[1] ?? "";
+      return new Response(`OVH a répondu ${response.status} ${reason}`.trim(), { status: 502 });
+    }
     const xml = await response.text();
     keys.push(...keysIn(xml));
     token = /<NextContinuationToken>([^<]*)</.exec(xml)?.[1];
