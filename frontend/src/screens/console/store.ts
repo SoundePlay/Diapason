@@ -36,7 +36,7 @@ export function revive<T>(saved: unknown, fresh: T): T {
   }
   if (fresh && typeof fresh === "object") {
     const from = (saved && typeof saved === "object" ? saved : {}) as Record<string, unknown>;
-    return Object.fromEntries(Object.entries(fresh).map(([k, v]) => [k, revive(from[k], v)])) as T;
+    return Object.fromEntries(Object.entries(fresh).map(([k, v]) => [k, k === "bands" ? (v as unknown[]).map((f, i) => revive((from[k] as unknown[] | undefined)?.[i], f)) : revive(from[k], v)])) as T;
   }
   return (typeof saved === typeof fresh ? saved : fresh) as T;
 }

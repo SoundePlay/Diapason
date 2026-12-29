@@ -3,7 +3,7 @@ import { impulse } from "./impulse";
 import { Rack } from "./Rack";
 import { isReverb, type FxParams, type FxType } from "./types";
 
-const DEPTH_SCALE: Partial<Record<FxType, number>> = { phaser: 700, chorus: 0.006 };
+const DEPTH_SCALE: Partial<Record<FxType, number>> = { phaser: 700, chorus: 0.006, sub: 3 };
 const BASE_TIME_SEC: Partial<Record<FxType, number>> = { chorus: 0.015, flanger: 0.005 };
 const IMPULSE_DEBOUNCE_MS = 150;
 

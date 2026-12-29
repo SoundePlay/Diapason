@@ -41,13 +41,16 @@ export const MODULES: Record<ModuleKey, { title: string; help: HelpTopic; knobs:
     help: "multi",
     knobs: [
       { key: "lowHz", label: "Coupure 1", min: 40, max: 800, step: 1, log: true, format: exactHz },
+      { key: "midHz", label: "Coupure méd.", min: 400, max: 5000, step: 1, log: true, format: exactHz },
       { key: "highHz", label: "Coupure 2", min: 1000, max: 10000, step: 1, log: true, format: exactHz },
       { key: "ratio", label: "Ratio", min: 1, max: 10, step: 0.1, format: ratioToOne },
       threshold("lowThrDb", "Seuil grave"),
       threshold("midThrDb", "Seuil méd."),
+      threshold("hmidThrDb", "Seuil h.méd."),
       threshold("highThrDb", "Seuil aigu"),
       bandGain("lowGainDb", "Gain grave"),
       bandGain("midGainDb", "Gain méd."),
+      bandGain("hmidGainDb", "Gain h.méd."),
       bandGain("highGainDb", "Gain aigu"),
     ],
   },
@@ -91,6 +94,11 @@ export const MODULES: Record<ModuleKey, { title: string; help: HelpTopic; knobs:
     ],
   },
 };
+
+const FOUR_BAND_ONLY = ["midHz", "hmidThrDb", "hmidGainDb"];
+
+export const moduleKnobs = (key: ModuleKey, values: object) =>
+  key === "multi" && !(values as { four?: boolean }).four ? MODULES[key].knobs.filter((k) => !FOUR_BAND_ONLY.includes(k.key)) : MODULES[key].knobs;
 
 export const EQ_GAIN: KnobSpec<"gainDb"> = { key: "gainDb", label: "Gain", min: -18, max: 18, step: 0.5, bipolar: true, format: db };
 export const EQ_FREQ: KnobSpec<"freqHz"> = { key: "freqHz", label: "Freq", min: 20, max: 20000, log: true, step: 1, format: hz };

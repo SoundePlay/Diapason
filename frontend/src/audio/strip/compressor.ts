@@ -38,6 +38,7 @@ export function multiBands(m: MultiState) {
   const bands = [
     { thresholdDb: m.lowThrDb, makeupDb: m.lowGainDb, attackSec: 0.02, releaseSec: 0.2 },
     { thresholdDb: m.midThrDb, makeupDb: m.midGainDb, attackSec: 0.01, releaseSec: 0.15 },
+    ...(m.four ? [{ thresholdDb: m.hmidThrDb, makeupDb: m.hmidGainDb, attackSec: 0.005, releaseSec: 0.12 }] : []),
     { thresholdDb: m.highThrDb, makeupDb: m.highGainDb, attackSec: 0.003, releaseSec: 0.1 },
   ];
   return bands.map((band) => ({ ...band, ratio: m.ratio, kneeDb: 4, rms: false, feedback: false, dual: false, linearReleaseDbPerSec: 0, mix: 1, keyed: false }));

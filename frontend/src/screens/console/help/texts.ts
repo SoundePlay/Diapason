@@ -257,6 +257,16 @@ export const HELP = {
       "En mono, l'effet perd de sa largeur et peut creuser le son.",
     ],
   },
+  sub: {
+    title: "Sub Harmonics",
+    why: "Il fabrique une note une octave plus bas que le grave qu'on lui envoie. Une grosse caisse ou une basse maigre gagne du poids sans toucher à la voie.",
+    how: ["Envoie seulement le kick ou la basse vers cet effet.", "Monte le retour doucement, en écoutant sur une enceinte qui descend bas."],
+    settings: [["Niveau", "quantité de grave ajoutée."]],
+    watch: [
+      "Sur des petites enceintes ou un téléphone, tu ne l'entendras presque pas, mais il consomme quand même de la marge.",
+      "Sur une voix ou un instrument à accords, la note fabriquée devient fausse.",
+    ],
+  },
   group: {
     title: "Groupe",
     why: "Un vrai bus audio : les voies qu'on y route sont additionnées, puis passent ensemble par son traitement et son fader avant le Main. Exemple : toute la batterie.",
@@ -308,7 +318,7 @@ export const HELP = {
   },
   multi: {
     title: "Compresseur multibande",
-    why: "Trois compresseurs, un pour le grave, un pour le médium, un pour l'aigu. Un grave qui déborde est contenu sans écraser le reste.",
+    why: "Trois compresseurs, un pour le grave, un pour le médium, un pour l'aigu (quatre avec un réglage Multi Band Comp 4). Un grave qui déborde est contenu sans écraser le reste.",
     how: ["Place les deux coupures.", "Baisse le seuil de la seule bande qui pose problème, jusqu'à 3 à 4 dB de réduction.", "Compense avec le gain de cette bande."],
     settings: [
       ["Coupure 1 / 2", "frontières grave-médium et médium-aigu."],

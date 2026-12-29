@@ -87,8 +87,21 @@ const modulatedDelay = (withFeedback: boolean): Builder => (rack, input, output)
   return { time: [left.delayTime, right.delayTime], rate: lfo.frequency, depth: depth.gain, feedback };
 };
 
+const sub: Builder = (rack, input, output) => {
+  const divider = rack.worklet("diapason-sub");
+  const smooth = rack.filter("lowpass");
+  smooth.frequency.value = 120;
+  const level = rack.gain(0);
+  input.connect(divider).connect(smooth).connect(level).connect(output);
+  return { depth: level.gain };
+};
+
 export function builderFor(type: FxType, decaySec: number): Builder {
   switch (type) {
+    case "sub":
+      return sub;
+    case "empty":
+      return () => ({});
     case "delay":
       return echo;
     case "pingpong":

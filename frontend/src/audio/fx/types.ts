@@ -1,4 +1,4 @@
-export type FxType = "hall" | "plate" | "room" | "gated" | "delay" | "pingpong" | "chorus" | "flanger" | "phaser";
+export type FxType = "hall" | "plate" | "room" | "gated" | "delay" | "pingpong" | "chorus" | "flanger" | "phaser" | "sub" | "empty";
 
 export interface FxParams {
   decaySec: number;
@@ -22,6 +22,8 @@ export const FX_TYPES: Record<FxType, { label: string; params: (keyof FxParams)[
   chorus: { label: "Chorus", params: ["rateHz", "depth"], defaults: params({ rateHz: 0.8, depth: 0.5 }) },
   flanger: { label: "Flanger", params: ["rateHz", "depth", "feedback"], defaults: params({ rateHz: 0.25, depth: 0.7, feedback: 0.5 }) },
   phaser: { label: "Phaser", params: ["rateHz", "depth"], defaults: params({ rateHz: 0.4, depth: 0.8 }) },
+  sub: { label: "Sub Harmonics", params: ["depth"], defaults: params({ depth: 0.5 }) },
+  empty: { label: "Rack vide", params: [], defaults: params({}) },
 };
 
 export const isReverb = (type: FxType) => type === "hall" || type === "plate" || type === "room" || type === "gated";

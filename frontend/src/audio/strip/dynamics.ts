@@ -75,36 +75,54 @@ export const duck: ModuleFactory<StripState["duck"]> = (host, settings) => {
   };
 };
 
-function createCrossover(ctx: BaseAudioContext) {
+function createCrossover(ctx: BaseAudioContext, four: boolean) {
   const lowpass = () => createFilter(ctx, "lowpass", -3.01);
   const highpass = () => createFilter(ctx, "highpass", -3.01);
-  const low = [lowpass(), lowpass(), createFilter(ctx, "allpass", 0.7071)];
+  const allpass = () => createFilter(ctx, "allpass", 0.7071);
+  const low = [lowpass(), lowpass(), allpass()];
   const mid = [highpass(), highpass(), lowpass(), lowpass()];
   const high = [highpass(), highpass()];
+  const atLowHz = [low[0], low[1], mid[0], mid[1]];
+  if (!four) return { paths: [low, mid, high], atLowHz, atMidHz: [], atHighHz: [low[2], mid[2], mid[3], ...high] };
+  const upperMid = [highpass(), highpass(), lowpass(), lowpass()];
+  low.push(allpass());
+  mid.push(allpass());
+  const top = [highpass(), highpass()];
   return {
-    paths: [low, mid, high],
-    atLowHz: [low[0], low[1], mid[0], mid[1]],
-    atHighHz: [low[2], mid[2], mid[3], high[0], high[1]],
+    paths: [low, mid, upperMid, [...top, ...high]],
+    atLowHz,
+    atMidHz: [low[3], mid[2], mid[3], upperMid[0], upperMid[1], ...top],
+    atHighHz: [low[2], mid[4], upperMid[2], upperMid[3], ...high],
   };
 }
 
 export const multi: ModuleFactory<MultiState> = (host, settings) => {
   const input = host.ctx.createGain();
   const sum = host.ctx.createGain();
-  const crossover = createCrossover(host.ctx);
-  const comps = multiBands(settings).map((options) => createWorklet(host, "diapason-comp", options));
-  const reductions = comps.map(meterReduction);
-  crossover.paths.forEach((filters, i) => {
-    filters.reduce<AudioNode>((at, f) => at.connect(f), input).connect(comps[i]).connect(sum);
-  });
+  const build = (from: MultiState) => {
+    const crossover = createCrossover(host.ctx, from.four);
+    const comps = multiBands(from).map((options) => createWorklet(host, "diapason-comp", options));
+    crossover.paths.forEach((filters, i) => {
+      filters.reduce<AudioNode>((at, f) => at.connect(f), input).connect(comps[i]).connect(sum);
+    });
+    return { four: from.four, crossover, comps, reductions: comps.map(meterReduction) };
+  };
+  let bands = build(settings);
   return {
     chain: { first: input, last: sum },
     update(next) {
+      if (next.four !== bands.four) {
+        input.disconnect();
+        bands.comps.forEach((c) => c.disconnect());
+        bands = build(next);
+      }
+      const { crossover, comps } = bands;
       crossover.atLowHz.forEach((f) => host.ramp(f.frequency, next.lowHz));
+      crossover.atMidHz.forEach((f) => host.ramp(f.frequency, next.midHz));
       crossover.atHighHz.forEach((f) => host.ramp(f.frequency, next.highHz));
       multiBands(next).forEach((options, i) => comps[i].port.postMessage(options));
     },
-    reductionDb: (i) => reductions[i](),
+    reductionDb: (i) => bands.reductions[i]?.() ?? 0,
   };
 };
 
