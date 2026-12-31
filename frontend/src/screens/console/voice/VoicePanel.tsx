@@ -3,6 +3,7 @@ import { DEFAULT_STRIP } from "../../../audio/strip/state";
 import { useConsole } from "../context";
 import { PaflButton } from "../desk/buttons";
 import { Routing } from "../desk/Routing";
+import { FxLibrary } from "../library/FxLibrary";
 import { fxOf, nameOf } from "../selection";
 import { useSelectedStrip } from "../useSelectedStrip";
 import { FxEditor } from "./FxEditor";
@@ -26,7 +27,7 @@ const resetLabel = (isFx: boolean, isChannel: boolean) => {
   return isChannel ? "Remettre la voie à zéro" : "Remettre le bus à zéro";
 };
 
-function VoiceHeader() {
+function VoiceHeader({ onTab }: { onTab: (tab: Tab) => void }) {
   const { mix, sel, actions } = useConsole();
   const { change } = useSelectedStrip();
   const fx = fxOf(sel);
@@ -41,6 +42,7 @@ function VoiceHeader() {
   return (
     <div className="mx-sel-head">
       <h2>{fx !== null ? `Effet FX ${fx + 1} : ${name}` : `Traitement : ${name}`}</h2>
+      <FxLibrary onTab={onTab} />
       <button type="button" className="cs-in" onClick={reset}>
         {resetLabel(fx !== null, isChannel)}
       </button>
@@ -64,7 +66,7 @@ export function VoicePanel({ tab, onTab, focus, onFocus }: VoiceView) {
   return (
     <>
       {phone && <PhoneVoiceControls />}
-      <VoiceHeader />
+      <VoiceHeader onTab={onTab} />
       {fx !== null && <FxEditor index={fx} />}
       <ModuleTabs state={state} channel={channel} view={view} onView={onTab} />
       <ModuleView view={view} focus={focus} onFocus={onFocus} />

@@ -35,6 +35,10 @@ export class Rack {
     return this.keep(this.ctx.createChannelMerger(2));
   }
 
+  worklet(name: string) {
+    return this.keep(new AudioWorkletNode(this.ctx, name, { outputChannelCount: [1] }));
+  }
+
   lfo() {
     const node = this.keep(this.ctx.createOscillator());
     node.start();

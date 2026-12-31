@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { DEFAULT_STRIP } from "../../../audio/strip/state";
 import { Section } from "../controls/Section";
 import { SpecKnobs } from "../controls/SpecKnobs";
-import { MODULES, type ModuleKey } from "../knobSpecs";
+import { MODULES, moduleKnobs, type ModuleKey } from "../knobSpecs";
 import { useSelectedStrip } from "../useSelectedStrip";
 
 export function ModuleSection({ module, children }: { module: ModuleKey; children?: ReactNode }) {
@@ -12,7 +12,7 @@ export function ModuleSection({ module, children }: { module: ModuleKey; childre
   return (
     <Section title={spec.title} help={spec.help} on={on} onToggle={() => toggle(module)}>
       <SpecKnobs
-        specs={spec.knobs}
+        specs={moduleKnobs(module, state[module])}
         values={state[module] as unknown as Record<string, number>}
         defaults={DEFAULT_STRIP[module] as unknown as Record<string, number>}
         disabled={!on}

@@ -57,6 +57,10 @@ export interface MultiState {
   lowGainDb: number;
   midGainDb: number;
   highGainDb: number;
+  four: boolean;
+  midHz: number;
+  hmidThrDb: number;
+  hmidGainDb: number;
 }
 
 export interface StripState {
@@ -101,6 +105,8 @@ export const DEFAULT_STRIP: StripState = {
     bands: [
       { on: true, freqHz: 300, q: 1.5, thresholdDb: -30, rangeDb: 6 },
       { on: true, freqHz: 7000, q: 2, thresholdDb: -36, rangeDb: 6 },
+      { on: false, freqHz: 2500, q: 1.5, thresholdDb: -30, rangeDb: 6 },
+      { on: false, freqHz: 120, q: 1.2, thresholdDb: -24, rangeDb: 6 },
     ],
   },
   comp: {
@@ -122,7 +128,7 @@ export const DEFAULT_STRIP: StripState = {
   lpf: { on: false, freqHz: 12000 },
   delay: { on: false, ms: 0 },
   trans: { on: false, attack: 0, sustain: 0 },
-  multi: { on: false, lowHz: 200, highHz: 3000, ratio: 3, lowThrDb: -24, midThrDb: -24, highThrDb: -30, lowGainDb: 0, midGainDb: 0, highGainDb: 0 },
+  multi: { on: false, lowHz: 200, highHz: 3000, ratio: 3, lowThrDb: -24, midThrDb: -24, highThrDb: -30, lowGainDb: 0, midGainDb: 0, highGainDb: 0, four: false, midHz: 1200, hmidThrDb: -27, hmidGainDb: 0 },
   sat: { on: false, driveDb: 9, outDb: 0 },
   trem: { on: false, rateHz: 5, depth: 0.5 },
   duck: { on: false, key: -1, thresholdDb: -35, depthDb: 12, attackSec: 0.01, releaseSec: 0.4 },

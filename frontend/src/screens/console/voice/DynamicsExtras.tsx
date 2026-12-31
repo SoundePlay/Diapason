@@ -13,10 +13,11 @@ export function GateSection() {
 }
 
 export function MultiSection() {
-  const { read } = useSelectedStrip();
+  const { state, read } = useSelectedStrip();
+  const names = state.multi.four ? ["Grave", "Bas méd.", "Haut méd.", "Aigu"] : ["Grave", "Médium", "Aigu"];
   return (
     <ModuleSection module="multi">
-      {["Grave", "Médium", "Aigu"].map((label, band) => (
+      {names.map((label, band) => (
         <div key={label} className="multi-gr">
           <span className="knob-label">{label}</span>
           <GrMeter read={read((s) => s.multiGrDb(band), 0)} />

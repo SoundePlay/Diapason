@@ -3,7 +3,7 @@ import { peakOf } from "../../../audio/levels";
 import { effectiveFaderDb, type BusState, type ChannelState, type MixState } from "../../../audio/mixer/state";
 import { COMP_MODELS, FADER_MIN_DB, GEQ_FREQS, type StripState } from "../../../audio/strip/state";
 import { db, fader, geqBand, hz, pan } from "../format";
-import { COMP_OUTPUT, COMP_RATIO, COMP_TIMING, compThreshold, FX_KNOBS, LIMITER_KNOBS, MODULES, type KnobShape, type ModuleKey } from "../knobSpecs";
+import { COMP_OUTPUT, COMP_RATIO, COMP_TIMING, compThreshold, FX_KNOBS, LIMITER_KNOBS, MODULES, moduleKnobs, type KnobShape, type ModuleKey } from "../knobSpecs";
 
 const list = (parts: (string | false)[]) => parts.filter(Boolean).join(" ; ");
 
@@ -11,7 +11,7 @@ const knobs = (specs: (KnobShape & { key: string })[], values: object) =>
   specs.map((k) => `${k.label} ${k.format((values as Record<string, number>)[k.key])}`).join(", ");
 
 const modules = (strip: StripState) =>
-  (Object.keys(MODULES) as ModuleKey[]).map((key) => strip[key].on && `${MODULES[key].title} (${knobs(MODULES[key].knobs, strip[key])})`);
+  (Object.keys(MODULES) as ModuleKey[]).map((key) => strip[key].on && `${MODULES[key].title} (${knobs(moduleKnobs(key, strip[key]), strip[key])})`);
 
 function eq({ eq: { on, bands } }: StripState) {
   const moved = bands.filter((b) => b.gainDb !== 0);

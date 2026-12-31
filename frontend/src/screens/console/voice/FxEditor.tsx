@@ -11,7 +11,7 @@ import { tapTempoMs } from "../tempo";
 const TEMPO_NOTES: [string, number][] = [["1/4", 1], ["1/8 pointée", 0.75], ["1/8", 0.5]];
 
 const fxHelp = (t: FxType): HelpTopic =>
-  t === "delay" || t === "pingpong" ? "delay" : t === "chorus" || t === "flanger" || t === "phaser" ? "mod" : "reverb";
+  t === "sub" ? "sub" : t === "empty" ? "sends" : t === "delay" || t === "pingpong" ? "delay" : t === "chorus" || t === "flanger" || t === "phaser" ? "mod" : "reverb";
 
 function TempoButtons({ onTime }: { onTime: (timeMs: number) => void }) {
   const { own } = useConsole();
@@ -72,7 +72,7 @@ function FxParamKnobs({ index }: { index: number }) {
           <Knob
             {...spec}
             key={key}
-            label={key === "decaySec" && fx.type === "gated" ? "Gate" : spec.label}
+            label={key === "decaySec" && fx.type === "gated" ? "Gate" : key === "depth" && fx.type === "sub" ? "Niveau" : spec.label}
             value={fx.params[key]}
             defaultValue={FX_TYPES[fx.type].defaults[key]}
             onChange={(v) => setParam(key, v)}

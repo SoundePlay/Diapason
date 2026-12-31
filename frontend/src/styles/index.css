@@ -1148,11 +1148,12 @@ input[type="range"].fader::-moz-range-thumb {
 }
 .mx-sel-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
   margin-bottom: 10px;
 }
-.mx-sel-head h2 {
+.mx-sel-head > h2 {
   margin: 0;
   font-family: var(--font-display);
   font-size: 18px;
@@ -1458,6 +1459,30 @@ input[type="range"].geq-fader:focus-visible {
   overflow-wrap: anywhere;
   cursor: pointer;
   font-family: var(--font-body);
+}
+.fx-library {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 10px;
+  margin-top: 12px;
+}
+.fx-library .library-list {
+  gap: 4px;
+  max-height: none;
+}
+.fx-library .library-list button {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.fx-library-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
 }
 .own-tracks input[type="file"] {
   position: absolute;
@@ -2287,7 +2312,7 @@ input[type="range"].geq-fader:focus-visible {
   min-height: 40px;
   min-width: 44px;
 }
-.sheet .mx-sel-head h2 {
+.sheet .mx-sel-head > h2 {
   display: none;
 }
 
