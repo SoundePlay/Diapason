@@ -51,7 +51,7 @@ function SessionInfo({ own }: { own: OwnSession | null }) {
 export function OwnTracksPanel({ tracks, own, loading, error, stored, children }: OwnState & { tracks: OwnTracks; children?: ReactNode }) {
   return (
     <section className="own-tracks" aria-label="Tes multipistes">
-      <Library disabled={loading} onOpen={(song) => void tracks.openSong(song)} />
+      <Library disabled={loading} onOpen={(song, excerpt) => void tracks.openSong(song, excerpt)} />
       <OpenButton loading={loading} onOpen={(files) => void tracks.open(files, true)} />
       {own && (
         <button type="button" className="btn-secondary" onClick={tracks.useDemo}>
