@@ -1,4 +1,4 @@
-import { downloadSong, type Song } from "../../api/library";
+import { downloadSong, type Excerpt, type Song } from "../../api/library";
 import type { MixState } from "../../audio/mixer/state";
 import { decodeTracks } from "../../audio/userTracks";
 import { INITIAL_MIX, mixFor } from "./challenges";
@@ -84,7 +84,8 @@ export class OwnTracks {
     if (files.length) await this.load(() => this.decode(files, fresh));
   };
 
-  openSong = (song: Song) => this.load(async () => this.decode(await downloadSong(song), true, song.title));
+  openSong = (song: Song, excerpt: Excerpt) =>
+    this.load(async () => this.decode(await downloadSong(song, excerpt), true, excerpt.start ? `${song.title} (dès ${excerpt.start / 60} min)` : song.title));
 
   reopen = async () => {
     const files = await loadFiles().catch(() => undefined);

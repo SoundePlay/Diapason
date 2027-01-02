@@ -21,4 +21,8 @@ assert.deepEqual(songsIn(["a/01-voix.wav", "a/Mix.wav", "a/02-mixette.wav", "b/m
 globalThis.fetch = async () => new Response("<Error><Code>AccessDenied</Code><RequestId>x</RequestId></Error>", { status: 403 });
 const refused = await worker.fetch(new Request("https://site/library/catalogue.json"), { OVH_ACCESS_KEY: "a", OVH_SECRET_KEY: "b" });
 assert.equal(await refused.text(), "OVH a répondu 403 AccessDenied");
+globalThis.fetch = async (_, { headers }) => new Response("ab", { status: 206, headers: { "content-range": `${headers.range}/9` } });
+const part = await worker.fetch(new Request("https://site/library/a/b.wav", { headers: { range: "bytes=0-1" } }), { OVH_ACCESS_KEY: "a", OVH_SECRET_KEY: "b" });
+assert.equal(part.status, 206);
+assert.equal(part.headers.get("content-range"), "bytes=0-1/9");
 console.log("worker.check ok");

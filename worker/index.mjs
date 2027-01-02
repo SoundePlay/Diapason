@@ -31,12 +31,12 @@ export async function sign({ host, path, query, region, accessKey, secretKey, da
   };
 }
 
-async function ovh(env, key, params = {}) {
+async function ovh(env, key, params = {}, range) {
   const endpoint = new URL(env.OVH_ENDPOINT ?? ENDPOINT);
   const path = `${endpoint.pathname.replace(/\/$/, "")}/${key.split("/").map(encode).join("/")}`;
   const query = Object.keys(params).sort().map((name) => `${encode(name)}=${encode(params[name])}`).join("&");
   const headers = await sign({ host: endpoint.host, path, query, region: REGION, accessKey: env.OVH_ACCESS_KEY, secretKey: env.OVH_SECRET_KEY, date: new Date() });
-  return fetch(`${endpoint.origin}${path}${query && `?${query}`}`, { headers });
+  return fetch(`${endpoint.origin}${path}${query && `?${query}`}`, { headers: { ...headers, ...(range && { range }) } });
 }
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -70,12 +70,19 @@ async function catalogue(env) {
   return Response.json(songsIn(keys), { headers: { "cache-control": "public, max-age=60" } });
 }
 
-async function track(env, key) {
+async function track(env, key, range) {
   if (!AUDIO.test(key)) return new Response("Introuvable", { status: 404 });
-  const response = await ovh(env, key);
+  const response = await ovh(env, key, {}, range);
   if (!response.ok) return new Response("Introuvable", { status: 404 });
+  const part = response.headers.get("content-range");
   return new Response(response.body, {
-    headers: { "content-type": "application/octet-stream", "x-content-type-options": "nosniff", "cache-control": "public, max-age=86400" },
+    status: response.status,
+    headers: {
+      "content-type": "application/octet-stream",
+      "x-content-type-options": "nosniff",
+      "cache-control": part ? "no-store" : "public, max-age=86400",
+      ...(part && { "content-range": part }),
+    },
   });
 }
 
@@ -90,6 +97,6 @@ export default {
     } catch {
       return new Response("Introuvable", { status: 404 });
     }
-    return key === "catalogue.json" ? catalogue(env) : track(env, key);
+    return key === "catalogue.json" ? catalogue(env) : track(env, key, request.headers.get("range"));
   },
 };
